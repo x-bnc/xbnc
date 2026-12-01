@@ -58,7 +58,7 @@ static const qa_t ES[] = {
     {"¿Qué deporte practica Rafa Nadal?", "Tenis"},
     {"¿Cuál es el planeta más grande del sistema solar?", "Júpiter"},
     {"¿Cuántos grados tiene un ángulo recto?", "90"},
-    {"¿Cómo se llama la red de IRC con el servicio X?", "Undernet"},
+    {"¿Qué servicio guarda los nicks registrados en muchas redes IRC?", "NickServ"},
     {"¿Cuál es la capital de Italia?", "Roma"},
     {"¿Qué animal es el símbolo de la paz?", "Paloma"},
     {"¿Cuál es el desierto cálido más grande del mundo?", "Sahara"},
@@ -90,7 +90,7 @@ static const qa_t EN[] = {
     {"What is the largest country in the world?", "Russia"},
     {"What is the largest planet in the solar system?", "Jupiter"},
     {"How many degrees are in a right angle?", "90"},
-    {"Which IRC network has the X service?", "Undernet"},
+    {"Which service keeps registered nicks on many IRC networks?", "NickServ"},
     {"What is the currency of the United Kingdom?", "Pound"},
 };
 

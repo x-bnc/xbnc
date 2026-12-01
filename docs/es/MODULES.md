@@ -2,7 +2,7 @@
 
 # Módulos
 
-*Parte de la documentación de xBNC 1.0.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Los módulos son funciones nativas de xBNC, compiladas dentro del programa, que se activan y configuran **por red**: en el panel (*Módulos*), con la API o desde IRC con `/msg *status`. Los cambios se aplican al momento, sin reconectar. Toda la configuración se valida (tipos, rangos, longitudes, sin caracteres de control). Las contraseñas y claves se guardan cifradas y el panel no las vuelve a mostrar: para cambiarlas se escriben de nuevo.
 
@@ -26,17 +26,17 @@ Tipos de ajuste: **sí/no** (en `*status`, `true`, `on` o `1` para sí y `false`
 
 `services` · *nuevo en 1.0*
 
-Te identifica con X (Undernet), NickServ, Q o AuthServ al conectar y oculta tu IP antes de entrar en los canales.
+Te identifica con X, NickServ, Q o AuthServ al conectar y oculta tu IP antes de entrar en los canales.
 
-En Undernet usa Login on Connect: la cuenta va en la contraseña del servidor y tu IP real no llega a verse. Si la red ya tiene contraseña de servidor, se identifica con /msg X login después de conectar. Los canales esperan a que la red confirme el inicio de sesión. Con «Ocultar mi IP», nunca se entra en ningún canal antes de que la red oculte tu IP, aunque tarde más que la espera (/msg \*status joinnow entra igualmente). La contraseña se guarda cifrada y no se vuelve a mostrar.
+Con X usa Login on Connect: la cuenta va en la contraseña del servidor y tu IP real no llega a verse. Si la red ya tiene contraseña de servidor, se identifica con /msg X login después de conectar. Los canales esperan a que la red confirme el inicio de sesión. Con «Ocultar mi IP», nunca se entra en ningún canal antes de que la red oculte tu IP, aunque tarde más que la espera (/msg \*status joinnow entra igualmente). La contraseña se guarda cifrada y no se vuelve a mostrar.
 
 | Ajuste | Tipo | Por defecto | Detalle |
 | --- | --- | --- | --- |
-| Servicio (`service`) | opción | auto | Opciones: `auto` Automático según la red, `x` X (Undernet), `nickserv` NickServ (Libera, Rizon, EvilNet…), `q` Q (QuakeNet), `authserv` AuthServ (GameSurge, AfterNet). |
+| Servicio (`service`) | opción | auto | Opciones: `auto` Automático según la red, `x` X (CService), `nickserv` NickServ (Anope, Atheme…), `q` Q, `authserv` AuthServ (srvx). |
 | Cuenta (`account`) | texto | vacío | Tu nombre de cuenta en el servicio. Con NickServ puede quedar vacío si es tu nick. |
 | Contraseña (`password`) | secreto | vacío |   |
 | Ocultar mi IP (modo +x) (`hide_host`) | sí/no | sí | En X, Q y AuthServ. En el resto de redes lo hace la propia red. |
-| Identificarse al conectar (Login on Connect) (`login_on_connect`) | sí/no | sí | Solo Undernet: la IP real no llega a verse nunca. |
+| Identificarse al conectar (Login on Connect) (`login_on_connect`) | sí/no | sí | Solo con X: la IP real nunca se muestra. |
 | Esperar antes de entrar en los canales (segundos) (`wait`) | número (0–120) | 15 | Hasta que la red confirme el inicio de sesión. 0: no esperar. Con «Ocultar mi IP», los canales siempre esperan a que la IP esté oculta. |
 | Recuperar mi nick si está ocupado (`recover_nick`) | sí/no | sí | Con NickServ: pide el nick (REGAIN o GHOST) al identificarte. |
 
@@ -62,7 +62,7 @@ Lo intenta como mucho tres veces cada diez minutos por canal. Necesitas acceso e
 
 | Ajuste | Tipo | Por defecto | Detalle |
 | --- | --- | --- | --- |
-| Servicio de canales (`service`) | opción | auto | Opciones: `auto` Automático según la red, `x` X (Undernet), `chanserv` ChanServ, `q` Q (QuakeNet). |
+| Servicio de canales (`service`) | opción | auto | Opciones: `auto` Automático según la red, `x` X (CService), `chanserv` ChanServ, `q` Q. |
 | Pedir que me quiten el ban (`unban`) | sí/no | sí |   |
 | Entrar cuando me inviten a uno de mis canales (`join_invites`) | sí/no | sí |   |
 
@@ -84,7 +84,7 @@ Desde IRC: `/msg *status enable invite` y `/msg *status get invite`
 
 Te identifica en la red con un certificado en lugar de una contraseña. Permite SASL EXTERNAL.
 
-Genera un certificado, añade su huella a tu cuenta de la red y reconecta. En Libera.Chat: conéctate identificado y escribe /msg NickServ CERT ADD. Solo funciona con TLS.
+Genera un certificado, añade su huella a tu cuenta de la red y reconecta. Con NickServ: conecta identificado y escribe /msg NickServ CERT ADD. Solo funciona con TLS.
 
 | Ajuste | Tipo | Por defecto | Detalle |
 | --- | --- | --- | --- |
@@ -216,7 +216,7 @@ Desde IRC: `/msg *status enable autocycle` y `/msg *status get autocycle`
 
 `detach` · *nuevo en 1.0*
 
-Canales que siguen guardando todo pero no aparecen en tu cliente. Vuelven a aparecer si te mencionan.
+Canales que siguen grabándolo todo pero no aparecen en tu cliente. Vuelven si alguien te menciona, si aparecen ciertos nicks o palabras, o cuando el canal se anima.
 
 Desde tu cliente: /quote DETACH #canal para desacoplar y /join #canal para volver a verlo. Al volver se muestran los últimos mensajes.
 
@@ -225,6 +225,9 @@ Desde tu cliente: /quote DETACH #canal para desacoplar y /join #canal para volve
 | Canales (`channels`) | lista | vacío | Uno por línea. Admite \* (por ejemplo #\*-bots). |
 | Mostrar el canal si mencionan mi nick (`on_mention`) | sí/no | sí |   |
 | Mostrar el canal si escribe alguno de estos nicks (`nicks`) | lista | vacío | Uno por línea. |
+| Mostrar el canal si alguien escribe una de estas palabras (`words`) | lista | vacío | Una palabra o frase por línea. Da igual mayúsculas o minúsculas. |
+| Mostrar el canal cuando se anima (`busy`) | número (0–1000) | 0 | Número de mensajes que lo hace volver. 0: nunca. |
+| …en cuántos minutos (`busy_minutes`) | número (1–120) | 5 |   |
 
 **Ejemplo**
 
@@ -276,7 +279,7 @@ Te marca como ausente cuando cierras todos tus clientes y, al volver, te resume 
 | Mensaje de ausencia (`message`) | texto | vacío | Vacío: «Ausente» en tu idioma. |
 | Esperar antes de marcarte ausente (segundos) (`delay`) | número (0–3600) | 60 |   |
 | Al volver, avisarme de los privados y menciones recibidos (`summary`) | sí/no | sí |   |
-| Nick mientras estás ausente (`nick`) | texto | vacío | Vacío: no lo cambia. {nick} es tu nick, por ejemplo {nick}\|away. Se recorta a lo que permita la red (12 caracteres en Undernet). |
+| Nick mientras estás ausente (`nick`) | texto | vacío | Vacío: sin cambios. {nick} es tu nick, por ejemplo {nick}\|away. Se recorta a lo que permite la red (algunas redes solo permiten 12 caracteres). |
 
 **Ejemplo**
 
@@ -344,7 +347,7 @@ Desde IRC: `/msg *status enable alias` y `/msg *status get alias`
 
 `ignore` · *nuevo en 1.0*
 
-No recibes los mensajes de quien ignoras en ningún cliente ni en el historial. En Undernet usa SILENCE para que ni siquiera lleguen.
+No recibes los mensajes de quien ignoras en ningún cliente ni en el historial. En las redes con SILENCE ni siquiera llegan.
 
 En IRC: /msg \*ignore add nick, /msg \*ignore del nick y /msg \*ignore list.
 

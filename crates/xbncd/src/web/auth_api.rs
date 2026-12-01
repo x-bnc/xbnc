@@ -234,6 +234,7 @@ async fn login_passkey(
             st.ctx.limiter.blocked_message(ip),
         ));
     }
+    super::dnsbl_check(&st.ctx, ip).await?;
     let (origin, rp_id) = site(&headers)?;
     let flow = st
         .take_flow(&req.id, "passkey.login")

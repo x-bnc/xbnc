@@ -129,6 +129,9 @@ async fn callback(
     if st.ctx.limiter.is_blocked(ip) {
         return fail(&st.ctx.limiter.blocked_message(ip));
     }
+    if let Err(e) = super::dnsbl_check(&st.ctx, ip).await {
+        return fail(&e.message);
+    }
     let Some(flow) = q.state.as_deref().and_then(|s| st.take_flow(s, "oidc")) else {
         return fail("The sign-in took too long or was already used; try again");
     };

@@ -1,6 +1,6 @@
 # Installation and first steps
 
-*Part of the xBNC 1.0.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Installation](#install)
 - [Step-by-step guide for beginners](#beginner-guide)
@@ -34,18 +34,18 @@ cd xbnc
 sudo ./scripts/install.sh
 ```
 
-That is all. The code from GitHub does not include the compiled program, so the first time the installer builds it on your server: it installs the build tools and Rust, compiles xBNC (several minutes; more on a small VPS) and installs it. If you have never set up a server, follow the [step-by-step guide](#beginner-guide).
+That is all. When the clone is exactly a published version (for example `git clone --branch v1.1.0 …`, or `main` right after a release) and has no local changes, the installer downloads the ready-made program of that version from GitHub Releases, checked against its `SHA256SUMS`, and nothing is compiled. Otherwise it builds it on your server: it installs the build tools and Rust, compiles xBNC (several minutes; more on a small VPS) and installs it. If you have never set up a server, follow the [step-by-step guide](#beginner-guide).
 
 ### With the .zip of a release
 
 Each stable version published on [GitHub Releases](https://github.com/x-bnc/xbnc/releases) also has a `.zip` with the program already built for 64-bit PCs and servers (x86\_64, the usual on a VPS), in `bin/` and checked against `bin/SHA256SUMS`. It works on any distribution from 2019 on (glibc 2.28 or later), and nothing has to be compiled:
 
 ```sh
-unzip xbnc-1.0.0.zip && cd xbnc
+unzip xbnc-1.1.0.zip && cd xbnc
 sudo ./scripts/install.sh
 ```
 
-> The .zip only exists when a stable version has been published on Releases. `git clone` always works: it just takes longer because it builds the program.
+> The .zip only exists when a stable version has been published on Releases. `git clone` always works: on a published version it downloads the same ready-made program, and on any other commit it builds it.
 
 ### The installer's questions
 
@@ -55,7 +55,7 @@ Run in a terminal without options, the installer asks:
 2. **Whether to use a domain.** No by default: xBNC works with the machine's IP, which it detects by itself. With a domain it also asks whether to request a free Let's Encrypt certificate, the e-mail address for its notices, whether port 80 can be reached from the internet (if not, the DNS provider and its credentials file) and whether to serve the panel at `https://yourdomain` with Nginx.
 3. **The ports.** One port for the panel and IRC, 8443 by default (browsers get the panel and IRC clients the bouncer, with the same certificate), or one port each: 8443 for the panel and 6697 for IRC. With Nginx it only asks for the IRC port (6697). It refuses ports that another program is already using and, for the panel, ports that browsers will not open (6667 and 6697, the usual IRC ports, are among them).
 
-With `--non-interactive`, or without a terminal, it asks nothing: it uses the options given and, without port options, puts the panel on 8443 and IRC on 6697. In every case it also adds port 6667 without SSL for the local network; `--plain-port` changes it or removes it.
+With `--non-interactive`, or without a terminal, it asks nothing: it uses the options given and, without port options, puts the panel on 8443 and IRC on 6697. In every case it also adds port 6667 without SSL for the local network; `--plain-port` changes it or removes it. That port is checked like the others: if it is in use or equal to another xBNC port, the installer offers the next free one (or turning it off).
 
 At the end it shows a summary like this one (here, installed by IP with the default answers):
 
@@ -89,7 +89,7 @@ Open the panel, enter the code and create the first administrator (it will be a 
 ### What the installer does
 
 1. Asks the questions above and, if you use a domain, checks that its DNS points to this machine and tells you which ports to open on your router.
-2. Finds the program: the ready-made one for this machine in `bin/` (only in the .zip of a release), checked against `bin/SHA256SUMS`, or it builds it (see below).
+2. Finds the program: the ready-made one for this machine in `bin/` (only in the .zip of a release, and only if it is of the version being installed), checked against `bin/SHA256SUMS`; a build of this same code already made here; the ready-made one of the release downloaded from GitHub (a clean clone of a published version); or it builds it (see below).
 3. Installs what it needs with the system's package manager: `ca-certificates` and `openssl`, plus `certbot` with Let's Encrypt and `nginx` with `--nginx`.
 4. Creates the unprivileged system user `xbnc` and the folders with their permissions.
 5. Installs the binary in `/usr/local/bin/xbncd` and the documentation in `/usr/local/share/doc/xbnc`.
@@ -124,11 +124,11 @@ Open the panel, enter the code and create the first administrator (it will be a 
 | `--non-interactive` | Ask nothing (by default it asks when run in a terminal). |
 | `--hostname NAME` | Another name for --domain (older syntax); with an IP it means --ip. |
 
-To change the ports of an existing installation, add `--reconfigure`: without it the installer keeps the configuration and refuses port options that would not apply. `--reconfigure` writes `xbnc.toml` again from the answers and options of that run, not from the current file: in a terminal it asks the questions again, and without a terminal (or with `--non-interactive`) ports you do not give take their default values (8443 for the panel and 6697 for IRC). Your own edits to `xbnc.toml` are in the copy it keeps (`xbnc.toml.bak-DATE`).
+To change the ports of an existing installation, add `--reconfigure`: without it the installer keeps the configuration and refuses port options that would not apply. `--reconfigure` writes `xbnc.toml` again from the answers and options of that run: in a terminal it asks the questions again, offering the current ports as the defaults, and without a terminal (or with `--non-interactive`) ports you do not give keep their current values. Your own edits to `xbnc.toml` are in the copy it keeps (`xbnc.toml.bak-DATE`).
 
 ### Building from the source code
 
-The installer does it by itself when there is no ready-made program for your machine (always with `git clone`), or with `--build`. It runs `scripts/prereqs.sh`, which:
+The installer does it by itself when there is no ready-made program for your machine (with `git clone`, whenever the code is not exactly a published version), or with `--build`. It runs `scripts/prereqs.sh`, which:
 
 1. Installs the C compiler, `make`, `pkg-config` and `curl` with the system's package manager: apt, dnf, yum, pacman, zypper or apk.
 2. Installs Rust with rustup, the official installer, for the owner of the xbnc folder (the user who cloned or unpacked it), in their home folder (`~/.cargo`). The Rust packaged by many distributions is too old, so it is only used if it is at least version 1.89; if not, rustup is installed alongside it. If Rust was already installed with rustup but is old, it is updated.
@@ -290,10 +290,10 @@ Open `https://bnc.example.org:8443/`, enter the code and create your account. Th
 ### Updating
 
 ```sh
-# Installed with git clone: download the changes and build them
+# Installed with git clone: download the changes and install them
 cd ~/xbnc
 git pull
-sudo ./scripts/update.sh --build
+sudo ./scripts/update.sh
 
 # Installed with the .zip: unpack the new one in an empty folder
 mkdir ~/xbnc-new && cd ~/xbnc-new
@@ -301,9 +301,7 @@ unzip ~/xbnc-NEW-VERSION.zip && cd xbnc
 sudo ./scripts/update.sh
 ```
 
-`update.sh` takes the new program the same way as the installer (the ready-made one in `bin/`, or it builds it; `--build` forces building), checks it and the configuration, makes a backup, stops the service, swaps the binary and starts it. If it does not start, it goes back to the previous binary **and** to the database from before the update (a new binary may have upgraded the schema, and an old one refuses to open a newer schema). Nothing is ever updated on its own. With `--binary PATH` it installs another binary.
-
-> After `git pull`, always use `--build`: without it, update.sh takes the program already built in `target/` by the previous installation, which is the old version.
+`update.sh` takes the new program the same way as the installer (the one that matches the code: the ready-made one, a build of this same code, or it builds it again when the code is newer; `--build` forces building), checks it and the configuration, makes a backup, stops the service, swaps the binary and starts it. If it does not start, it goes back to the previous binary **and** to the database from before the update (a new binary may have upgraded the schema, and an old one refuses to open a newer schema). Nothing is ever updated on its own. With `--binary PATH` it installs another binary.
 
 If you also want to redo the configuration (for example, to move to a domain), run `sudo ./scripts/install.sh --reconfigure` afterwards.
 
@@ -479,7 +477,7 @@ Close the IRC client, or switch off the computer, and come back after a while. Y
 | See the installed version | `xbncd --version` |
 | See the last messages of the log | `sudo journalctl -u xbnc -n 50` |
 | Restart xBNC | `sudo systemctl restart xbnc` |
-| Update to the latest version | `cd ~/xbnc && git pull && sudo ./scripts/update.sh --build` |
+| Update to the latest version | `cd ~/xbnc && git pull && sudo ./scripts/update.sh` |
 | Make a backup | `cd ~/xbnc && sudo ./scripts/backup.sh` |
 
 If something fails, look in [Common problems](TROUBLESHOOTING.md#troubleshooting). Every script is explained in [The scripts folder](#scripts).
@@ -493,7 +491,7 @@ The `scripts/` folder of the code has everything needed to install and look afte
 | Script | What it is for | How to use it |
 | --- | --- | --- |
 | `install.sh` | Installs xBNC: the program, the system user, the service, the certificate, the configuration and the firewall. Also changes an existing installation with `--reconfigure`. | `sudo ./scripts/install.sh`<br>Options in [Installation](#install). |
-| `update.sh` | Updates to a new version: checks the new program and the configuration, makes a backup, swaps the binary and restarts. If xBNC does not start, it goes back to the previous version by itself. It only runs when you call it. | `sudo ./scripts/update.sh` with the .zip.<br>`git pull` and then `sudo ./scripts/update.sh --build` with git: --build builds the new code. |
+| `update.sh` | Updates to a new version: checks the new program and the configuration, makes a backup, swaps the binary and restarts. If xBNC does not start, it goes back to the previous version by itself. It only runs when you call it. | `sudo ./scripts/update.sh` with the .zip.<br>`git pull` and then `sudo ./scripts/update.sh` with git: it uses the program that matches the new code. |
 | `backup.sh` | Makes a consistent backup while xBNC is running: the database, the secret key and `/etc/xbnc`, in a .tar.gz in `/var/backups/xbnc`. The file has permissions 0600 because it contains credentials: keep it in a safe place. | `sudo ./scripts/backup.sh [FOLDER] [--keep N]`<br>`--keep` keeps only the last N (14 by default). |
 | `restore.sh` | Restores a backup made with backup.sh. Before replacing anything it keeps the current database and key as `*.pre-restore-DATE`. | `sudo ./scripts/restore.sh FILE [--with-config] [--yes]`<br>`--with-config` also restores `/etc/xbnc`. |
 | `uninstall.sh` | Removes the service and the program. By default it keeps the configuration and the data, in case you install again. | `sudo ./scripts/uninstall.sh`<br>`--purge` also deletes the configuration, the data and the xbnc user, after asking you to type `delete` (`--purge --yes` does not ask). The backups in /var/backups/xbnc are kept. |
@@ -508,29 +506,26 @@ The `scripts/` folder of the code has everything needed to install and look afte
 ## First steps
 
 1. **Create your account** in the panel with the one-time code. The first account is a superadministrator.
-2. **Add a network** in *Networks → Add network*. The wizard has four steps: choose the network (the well-known ones come ready), your nick and name, the identification (SASL, X, Q…) and the channels.
+2. **Add a network** in *Networks → Add network*. The wizard has four steps: how the network identifies you (SASL, NickServ, X, Q, AuthServ) and its server, your nick and name, the account and the channels.
 3. **Connect your client**. The network page has the card “Connect your IRC client” with your exact details and the steps for HexChat, mIRC, WeeChat and irssi, with buttons to copy them.
 4. **Turn on modules and plugins** in *Modules*. Choose the network at the top; with many networks, “Copy to other networks” repeats the configuration.
 5. **Choose your time zone and language** in *Your account*: the time zone is used in the log files and in scheduled tasks.
 6. **Turn on two-step verification** and, if you like, a passkey, in *Your account*.
 
-### Networks ready in the wizard
+### Templates in the wizard
 
-| Network | Server | Port | TLS | Identification | Description |
-| --- | --- | --- | --- | --- | --- |
-| Undernet | `irc.undernet.org` | 6667 | no | X with Login on Connect | Classic network with all kinds of channels |
-| Libera.Chat | `irc.libera.chat` | 6697 | yes | SASL | Free software communities and open source projects |
-| freenode | `irc.freenode.net` | 6697 | yes | SASL | Historic network of projects and communities |
-| Rizon | `irc.rizon.net` | 6697 | yes | SASL or NickServ | Anime, games and all kinds of communities |
-| EvilNet | `irc.evilnet.org` | 6697 | yes | NickServ | Network with NickServ services |
-| IRCnet | `open.ircnet.net` | 6697 | yes | no NickServ | Historic network, very popular in Europe |
-| OFTC | `irc.oftc.net` | 6697 | yes | NickServ | Debian, Tor, the Linux kernel and other projects |
-| EFnet | `irc.efnet.org` | 6697 | yes | no services | One of the oldest networks |
-| QuakeNet | `irc.quakenet.org` | 6667 | no | Q | Games and European communities |
-| DALnet | `irc.dal.net` | 6697 | yes | SASL | Social and support communities |
-| hackint | `irc.hackint.org` | 6697 | yes | SASL | Hackerspaces and technical communities |
+The wizard does not ask for a network from a list: you choose how the network identifies you and type its server. Any IRC network works.
 
-> Undernet and QuakeNet do not offer TLS: the connection to the network goes over 6667 unencrypted. The connection between your client and xBNC is encrypted.
+| Template | Port | TLS | What it does |
+| --- | --- | --- | --- |
+| SASL | 6697 | yes | Account and password with SASL (SCRAM-SHA-256 or PLAIN), on networks with NickServ that support it. |
+| NickServ | 6697 | yes | IDENTIFY after connecting (Anope, Atheme and similar services). |
+| X | 6667 | no | Login on Connect: the account goes in the server password and your IP is hidden before joining channels. |
+| Q | 6667 | no | AUTH after connecting and mode +x. |
+| AuthServ | 6697 | yes | AUTH after connecting (srvx services). |
+| No account | 6697 | yes | Connect without identifying; you can add it later. |
+
+> Some networks with X or Q do not offer TLS: the connection to the network goes over 6667 unencrypted. The connection between your client and xBNC is encrypted.
 
 ### The same from the command line
 

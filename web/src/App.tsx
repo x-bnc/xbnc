@@ -2,7 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useSession } from "./lib/session";
 import { Layout } from "./components/Layout";
 import { Loading } from "./components/ui";
-import { Login, Setup } from "./pages/Auth";
+import { Login, ResetPassword, Setup } from "./pages/Auth";
 import { Dashboard } from "./pages/Dashboard";
 import { Networks, NewNetwork } from "./pages/Networks";
 import { NetworkDetail } from "./pages/NetworkDetail";
@@ -17,6 +17,8 @@ import { MentionsPage } from "./pages/Mentions";
 
 export function App() {
   const { me, loading, setupNeeded } = useSession();
+  // A password reset link works signed in or not.
+  if (window.location.pathname === "/reset") return <ResetPassword />;
   if (loading) return <Loading />;
   if (!me) return setupNeeded ? <Setup /> : <Login />;
   const p = me.permissions;

@@ -2,9 +2,12 @@
 # Updates the installed xbncd binary with automatic rollback.
 #
 #   unzip xbnc-NEW.zip && cd xbnc && sudo ./scripts/update.sh [--binary PATH] [--build]
+#   or, in a git clone:  git pull && sudo ./scripts/update.sh
 #
-# The new binary is the ready-made one in bin/ when there is one for this
-# machine, otherwise it is built (see binary.sh and prereqs.sh).
+# The new binary is chosen by binary.sh: the ready-made one in bin/, an
+# up-to-date local build, the verified release binary for a clean clone on
+# a release tag, or a fresh build (see binary.sh and prereqs.sh). A local
+# build older than the sources is never used: it is rebuilt.
 # Steps: verify the new binary, take a backup, stop, swap the binary,
 # start, and check the service. If it does not come up, the previous binary
 # AND the pre-update database are restored (a newer binary may already have

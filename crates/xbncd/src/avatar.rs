@@ -22,8 +22,14 @@ pub fn check(claimed: &str, data: &[u8]) -> Result<&'static str> {
     if data.len() > MAX_BYTES {
         bail!("The image is larger than 256 KB");
     }
-    let (mime, dims) = sniff(data).ok_or_else(|| anyhow::anyhow!("Only PNG, JPEG and WebP images are accepted"))?;
-    let claimed = claimed.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+    let (mime, dims) = sniff(data)
+        .ok_or_else(|| anyhow::anyhow!("Only PNG, JPEG and WebP images are accepted"))?;
+    let claimed = claimed
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
     if claimed != mime {
         bail!("The image does not match its type");
     }
@@ -41,7 +47,8 @@ pub fn check(claimed: &str, data: &[u8]) -> Result<&'static str> {
 fn sniff(d: &[u8]) -> Option<(&'static str, Option<(u32, u32)>)> {
     if d.starts_with(b"\x89PNG\r\n\x1a\n") {
         // IHDR is always the first chunk.
-        let dims = (d.len() >= 24 && &d[12..16] == b"IHDR").then(|| (be32(&d[16..20]), be32(&d[20..24])));
+        let dims =
+            (d.len() >= 24 && &d[12..16] == b"IHDR").then(|| (be32(&d[16..20]), be32(&d[20..24])));
         return Some(("image/png", dims));
     }
     if d.starts_with(&[0xFF, 0xD8, 0xFF]) {
@@ -137,8 +144,14 @@ mod tests {
     fn accepts_real_images() {
         assert_eq!(check("image/png", &png(256, 256)).unwrap(), "image/png");
         assert_eq!(check("image/jpeg", &jpeg(256, 256)).unwrap(), "image/jpeg");
-        assert_eq!(check("image/webp", &webp_lossless(256, 256)).unwrap(), "image/webp");
-        assert_eq!(check("image/png; charset=binary", &png(1, 1)).unwrap(), "image/png");
+        assert_eq!(
+            check("image/webp", &webp_lossless(256, 256)).unwrap(),
+            "image/webp"
+        );
+        assert_eq!(
+            check("image/png; charset=binary", &png(1, 1)).unwrap(),
+            "image/png"
+        );
     }
 
     #[test]

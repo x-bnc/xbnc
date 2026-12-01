@@ -237,6 +237,9 @@ pub const MODULES: &[ModuleInfo] = &[
             lines("channels", 200, 200),
             b("on_mention", "true"),
             lines("nicks", 100, 100),
+            lines("words", 50, 60),
+            int("busy", 0, 1000, "0"),
+            int("busy_minutes", 1, 120, "5"),
         ],
     },
     ModuleInfo {
@@ -931,6 +934,11 @@ pub struct DetachCfg {
     pub channels: Vec<String>,
     pub on_mention: bool,
     pub nicks: Vec<String>,
+    /// Words that bring the channel back (case does not matter).
+    pub words: Vec<String>,
+    /// Messages within `busy_minutes` that bring it back (0: off).
+    pub busy: u32,
+    pub busy_minutes: u64,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1295,6 +1303,13 @@ impl NetModules {
                         channels: names(c, "channels"),
                         on_mention: bool_of(c, "on_mention"),
                         nicks: names(c, "nicks"),
+                        words: str_of(c, "words")
+                            .lines()
+                            .map(|l| l.trim().to_lowercase())
+                            .filter(|l| !l.is_empty())
+                            .collect(),
+                        busy: int_of(c, "busy").clamp(0, 1000) as u32,
+                        busy_minutes: int_of(c, "busy_minutes").clamp(1, 120) as u64,
                     })
                 }
                 "flooddetach" => {

@@ -28,10 +28,19 @@ pub struct AlertSettings {
     pub memory_mb: u32,
     /// Size of the database file, in MB.
     pub database_mb: u32,
+    /// A TLS certificate of xBNC (IRC or panel) expires within this many days.
+    pub tls_days: u32,
+    /// Free space left on the disk of the data folder, in MB.
+    pub disk_free_mb: u32,
+    /// The last automatic backup failed.
+    pub backup_failed: bool,
     /// Tell connected administrators through *status.
     pub notify_irc: bool,
     /// POST alerts as JSON to this http(s) URL; empty for none.
     pub webhook_url: String,
+    /// Tell the administrators (as above) when someone signs in from an
+    /// address not seen for that account in the last 90 days.
+    pub notify_logins: bool,
 }
 
 impl Default for AlertSettings {
@@ -41,8 +50,12 @@ impl Default for AlertSettings {
             failed_logins_10min: 30,
             memory_mb: 0,
             database_mb: 0,
+            tls_days: 14,
+            disk_free_mb: 500,
+            backup_failed: true,
             notify_irc: true,
             webhook_url: String::new(),
+            notify_logins: false,
         }
     }
 }
@@ -55,6 +68,8 @@ impl AlertSettings {
         if self.failed_logins_10min > 100_000
             || self.memory_mb > 1_000_000
             || self.database_mb > 10_000_000
+            || self.tls_days > 365
+            || self.disk_free_mb > 10_000_000
         {
             anyhow::bail!("alert thresholds are out of range");
         }
@@ -83,9 +98,16 @@ pub struct Alert {
 pub struct Alerts {
     active: Mutex<Vec<Alert>>,
     down_since: Mutex<HashMap<i64, Instant>>,
+    /// The last automatic backup failure (when, why); cleared by a success.
+    backup_error: Mutex<Option<(i64, String)>>,
 }
 
 impl Alerts {
+    /// Called after each automatic backup.
+    pub fn backup_result(&self, error: Option<String>) {
+        *self.backup_error.lock().expect("alerts lock") = error.map(|e| (db::now_ms(), e));
+    }
+
     pub fn active(&self) -> Vec<Alert> {
         self.active.lock().expect("alerts lock").clone()
     }
@@ -181,6 +203,62 @@ async fn evaluate(ctx: &Arc<Ctx>, rules: &AlertSettings) -> Vec<Alert> {
             }
         }
     }
+    if rules.tls_days > 0 {
+        for path in tls_files(&ctx.config) {
+            let Some(not_after) = std::fs::read(&path).ok().and_then(|p| cert_not_after(&p)) else {
+                continue;
+            };
+            let days = (not_after - now / 1000).div_euclid(86_400);
+            if days < rules.tls_days as i64 {
+                let name = path.display().to_string();
+                out.push(Alert {
+                    kind: "tls",
+                    subject: name.clone(),
+                    message: if days < 0 {
+                        format!("The TLS certificate {name} has expired")
+                    } else {
+                        format!("The TLS certificate {name} expires in {days} days")
+                    },
+                    since: now,
+                });
+            }
+        }
+    }
+    if rules.disk_free_mb > 0 {
+        let dir = ctx
+            .config
+            .database
+            .path
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| ".".into());
+        if let Some(free) = free_bytes(&dir) {
+            let mb = free / 1_048_576;
+            if mb < rules.disk_free_mb as u64 {
+                out.push(Alert {
+                    kind: "disk",
+                    subject: dir.display().to_string(),
+                    message: format!(
+                        "Only {mb} MB free on the disk of {} (limit {} MB)",
+                        dir.display(),
+                        rules.disk_free_mb
+                    ),
+                    since: now,
+                });
+            }
+        }
+    }
+    if rules.backup_failed {
+        let last = ctx.alerts.backup_error.lock().expect("alerts lock").clone();
+        if let Some((when, why)) = last {
+            out.push(Alert {
+                kind: "backup",
+                subject: String::new(),
+                message: format!("The automatic backup failed: {why}"),
+                since: when,
+            });
+        }
+    }
     if rules.database_mb > 0 {
         if let Ok(meta) = std::fs::metadata(&ctx.config.database.path) {
             let mb = meta.len() / 1_048_576;
@@ -195,6 +273,115 @@ async fn evaluate(ctx: &Arc<Ctx>, rules: &AlertSettings) -> Vec<Alert> {
         }
     }
     out
+}
+
+/// The TLS certificate files xBNC serves (IRC listeners and the panel).
+fn tls_files(cfg: &crate::config::Config) -> Vec<std::path::PathBuf> {
+    let mut v: Vec<std::path::PathBuf> = cfg
+        .listen
+        .iter()
+        .filter_map(|l| l.tls_cert.clone())
+        .collect();
+    if let Some(w) = &cfg.web {
+        if let Some(c) = &w.tls_cert {
+            v.push(c.clone());
+        }
+    }
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// Free bytes for an ordinary user on the disk holding `dir`.
+fn free_bytes(dir: &std::path::Path) -> Option<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    let c = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+    let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
+    // SAFETY: `c` is a valid C string and `s` a writable statvfs.
+    if unsafe { libc::statvfs(c.as_ptr(), &mut s) } != 0 {
+        return None;
+    }
+    Some(s.f_bavail as u64 * s.f_frsize as u64)
+}
+
+/// When the first certificate of a PEM file expires (Unix seconds).
+pub fn cert_not_after(pem: &[u8]) -> Option<i64> {
+    use base64::Engine;
+    let text = std::str::from_utf8(pem).ok()?;
+    let start = text.find("-----BEGIN CERTIFICATE-----")? + 27;
+    let end = start + text[start..].find("-----END CERTIFICATE-----")?;
+    let b64: String = text[start..end]
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    let der = base64::engine::general_purpose::STANDARD.decode(b64).ok()?;
+    der_not_after(&der)
+}
+
+/// One DER element: (tag, contents, rest).
+fn der(b: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+    let (&tag, b) = b.split_first()?;
+    let (&l, mut b) = b.split_first()?;
+    let len = if l < 0x80 {
+        l as usize
+    } else {
+        let n = (l & 0x7f) as usize;
+        if n == 0 || n > 4 || b.len() < n {
+            return None;
+        }
+        let mut v = 0usize;
+        for &x in &b[..n] {
+            v = (v << 8) | x as usize;
+        }
+        b = &b[n..];
+        v
+    };
+    (b.len() >= len).then(|| (tag, &b[..len], &b[len..]))
+}
+
+/// notAfter of an X.509 certificate: Certificate → TBSCertificate →
+/// [version], serial, signature, issuer, validity { notBefore, notAfter }.
+fn der_not_after(cert: &[u8]) -> Option<i64> {
+    let (0x30, c, _) = der(cert)? else {
+        return None;
+    };
+    let (0x30, tbs, _) = der(c)? else { return None };
+    let mut rest = tbs;
+    let (tag, _, r) = der(rest)?;
+    if tag == 0xa0 {
+        rest = r; // explicit version
+    }
+    for _ in 0..3 {
+        rest = der(rest)?.2; // serial, signature algorithm, issuer
+    }
+    let (0x30, validity, _) = der(rest)? else {
+        return None;
+    };
+    let (_, _, r) = der(validity)?;
+    let (tag, t, _) = der(r)?;
+    let s = std::str::from_utf8(t).ok()?;
+    // UTCTime YYMMDDHHMMSSZ or GeneralizedTime YYYYMMDDHHMMSSZ.
+    let (year, rest) = match tag {
+        0x17 => {
+            let y: i32 = s.get(0..2)?.parse().ok()?;
+            (if y < 50 { 2000 + y } else { 1900 + y }, s.get(2..)?)
+        }
+        0x18 => (s.get(0..4)?.parse().ok()?, s.get(4..)?),
+        _ => return None,
+    };
+    let n = |i: usize| -> Option<u8> { rest.get(i..i + 2)?.parse().ok() };
+    let d = jiff::civil::date(year as i16, n(0)? as i8, n(2)? as i8).at(
+        n(4)? as i8,
+        n(6)? as i8,
+        n(8)? as i8,
+        0,
+    );
+    Some(
+        d.to_zoned(jiff::tz::TimeZone::UTC)
+            .ok()?
+            .timestamp()
+            .as_second(),
+    )
 }
 
 /// Runs forever, evaluating the rules every 30 seconds.
@@ -297,6 +484,24 @@ async fn announce(ctx: &Arc<Ctx>, rules: &AlertSettings, a: &Alert, firing: bool
     }
 }
 
+/// A sign-in from a new address, for the administrators (one-off: it does
+/// not stay active like the other alerts).
+pub async fn login_event(ctx: &Arc<Ctx>, username: &str, ip: std::net::IpAddr, source: &str) {
+    let rules = ctx.settings.get().alerts.clone();
+    let how = if source == "irc" {
+        "IRC client"
+    } else {
+        "panel"
+    };
+    let a = Alert {
+        kind: "login",
+        subject: format!("{username} ({ip}, {how})"),
+        message: format!("New sign-in of {username} from {ip} ({how})"),
+        since: db::now_ms(),
+    };
+    announce(ctx, &rules, &a, true).await;
+}
+
 // ------------------------------------------------------------ webhook
 
 fn parse_url(u: &str) -> Option<crate::http::Url> {
@@ -337,6 +542,32 @@ mod tests {
         assert!(parse_url("http://user:pw@x/").is_none());
         assert!(parse_url("http://x/\r\nHost: y").is_none());
         assert!(parse_url("http://:80/").is_none());
+    }
+
+    #[test]
+    fn certificate_expiry_is_read() {
+        let key = rcgen::KeyPair::generate().unwrap();
+        let cert = |y, m, d| {
+            let mut params = rcgen::CertificateParams::new(vec!["bnc.example.org".into()]).unwrap();
+            params.not_after = rcgen::date_time_ymd(y, m, d);
+            params.self_signed(&key).unwrap().pem()
+        };
+        let pem = cert(2031, 7, 4);
+        let t = cert_not_after(pem.as_bytes()).unwrap();
+        // 2031-07-04 00:00:00 UTC.
+        assert_eq!(t, 1_940_889_600);
+        let pem = cert(2061, 1, 2);
+        assert_eq!(
+            cert_not_after(pem.as_bytes()),
+            Some(2_871_849_600),
+            "GeneralizedTime after 2049"
+        );
+        assert_eq!(cert_not_after(b"not a certificate"), None);
+        assert_eq!(
+            cert_not_after(b"-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----"),
+            None
+        );
+        assert!(free_bytes(std::path::Path::new("/")).is_some());
     }
 
     #[test]

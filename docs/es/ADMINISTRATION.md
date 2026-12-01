@@ -1,6 +1,6 @@
 # Administración
 
-*Parte de la documentación de xBNC 1.0.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Línea de comandos](#cli)
 - [Alertas y monitorización](#monitoring)
@@ -77,7 +77,7 @@ sudo systemctl reload xbnc
 | Script | Uso |
 | --- | --- |
 | `scripts/install.sh` | Instala o reconfigura el servicio (ver [Instalación](INSTALL.md#install)). |
-| `scripts/update.sh [--binary RUTA] [--build]` | Actualiza el binario con copia previa y vuelta atrás automática. Después de git pull, usa --build (ver [Instalación](INSTALL.md#install)). |
+| `scripts/update.sh [--binary RUTA] [--build]` | Actualiza el binario con copia previa y vuelta atrás automática. Después de git pull usa el programa que corresponde al código nuevo; --build obliga a compilar (ver [Instalación](INSTALL.md#install)). |
 | `scripts/prereqs.sh [--check]` | Instala lo necesario para compilar xBNC (herramientas y Rust), o con --check solo dice qué falta. |
 | `scripts/backup.sh [CARPETA] [--keep N]` | Copia en caliente: base de datos, clave secreta y /etc/xbnc en un .tar.gz 0600 (en /var/backups/xbnc, conserva 14). |
 | `scripts/restore.sh ARCHIVO [--with-config] [--yes]` | Restaura una copia de backup.sh. Guarda los ficheros actuales como \*.pre-restore-FECHA. |
@@ -97,6 +97,11 @@ xBNC comprueba cada 30 segundos estas condiciones. Se ajustan en *Ajustes → Al
 | `failed_logins` | Hay N o más accesos fallidos (IRC, panel y tokens) en los últimos 10 minutos. | 30 |
 | `memory` | La memoria del proceso supera N MB. | desactivada |
 | `database` | La base de datos supera N MB. | desactivada |
+| `tls` | Un certificado TLS del panel o de un puerto IRC caduca en menos de N días (o ya ha caducado). | 14 días |
+| `disk` | El disco de la carpeta de datos tiene menos de N MB libres. | 500 MB |
+| `backup` | La última copia de seguridad automática falló (interruptor, activado por defecto). Se resuelve cuando una copia funciona. | activada |
+
+Además, con «Avisar a los administradores de entradas desde direcciones nuevas», los administradores reciben un aviso puntual `login` (por IRC y el webhook) cuando una cuenta entra desde una dirección que no ha usado en los últimos 90 días.
 
 Cuando una alerta empieza y cuando se resuelve:
 
@@ -184,7 +189,7 @@ Con `[updates] repository` (o `url`) en `xbnc.toml`, xBNC consulta una vez al d�
 
 ### Actualizar
 
-xBNC se instala desde GitHub con `git clone` o desde el .zip de una versión. Para actualizar: `git pull` en la carpeta xbnc y `sudo ./scripts/update.sh --build`, o descomprimir el nuevo .zip y ejecutar `sudo ./scripts/update.sh` (ver [Instalación](INSTALL.md#install)).
+xBNC se instala desde GitHub con `git clone` o desde el .zip de una versión. Para actualizar: `git pull` en la carpeta xbnc y `sudo ./scripts/update.sh`, o descomprimir el nuevo .zip y ejecutar `sudo ./scripts/update.sh` (ver [Instalación](INSTALL.md#install)).
 
 ### Actualizar desde el panel (instalaciones con paquete)
 

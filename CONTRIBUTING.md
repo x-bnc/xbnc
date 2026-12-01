@@ -11,6 +11,18 @@ cargo fmt --all
 
 Requirements: Rust 1.89 or later and a C compiler (SQLite is built with the project).
 
+### Security check
+
+```bash
+./scripts/security-check.sh            # every check that is installed
+./scripts/security-check.sh --fuzz 60  # also fuzz each target for 60 seconds
+```
+
+It runs cargo audit, cargo deny, strict clippy, cargo geiger, npm audit,
+shellcheck and gitleaks (each one is skipped if it is not installed) and ends
+with a summary by severity. The same script runs every week on GitHub, next to
+CodeQL and Dependabot.
+
 ### Web panel
 
 ```bash

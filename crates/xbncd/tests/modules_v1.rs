@@ -204,6 +204,32 @@ async fn detached_channels_stay_hidden_until_mentioned() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn detached_channels_come_back_on_words_or_activity() {
+    for (cfg, wake) in [
+        (
+            json!({"channels": "#test", "words": "release"}),
+            "the release is out",
+        ),
+        (json!({"channels": "#test", "busy": 3}), "tercero"),
+    ] {
+        let h = Harness::start_opts(None, &[("detach", true, cfg)]).await;
+        let mut c = Client::connect(h.addr).await;
+        c.send(&format!("PASS alice/fake@laptop:{PASSWORD}")).await;
+        c.send("NICK alice").await;
+        c.send("USER alice 0 * :Alice").await;
+        c.read_until(" 422 ").await;
+        c.drain(Duration::from_millis(300)).await;
+        h.ircd.send(":bob!b@fake PRIVMSG #test :primero");
+        h.ircd.send(":bob!b@fake PRIVMSG #test :segundo");
+        let quiet = c.drain(Duration::from_millis(400)).await;
+        assert!(!contains(&quiet, "JOIN #test"), "{quiet:#?}");
+        h.ircd.send(&format!(":bob!b@fake PRIVMSG #test :{wake}"));
+        let back = c.read_until(wake).await;
+        assert!(contains(&back, "JOIN #test"), "{back:#?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn flooding_channels_are_hidden() {
     let h = Harness::start_opts(
         None,

@@ -1,6 +1,6 @@
 # Administration
 
-*Part of the xBNC 1.0.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Command line](#cli)
 - [Alerts and monitoring](#monitoring)
@@ -78,7 +78,7 @@ sudo systemctl reload xbnc
 | Script | Use |
 | --- | --- |
 | `scripts/install.sh` | Installs or reconfigures the service (see [Installation](INSTALL.md#install)). |
-| `scripts/update.sh [--binary PATH] [--build]` | Updates the binary with a backup first and automatic rollback. After git pull, use --build (see [Installation](INSTALL.md#install)). |
+| `scripts/update.sh [--binary PATH] [--build]` | Updates the binary with a backup first and automatic rollback. After git pull it uses the program that matches the new code; --build forces building (see [Installation](INSTALL.md#install)). |
 | `scripts/prereqs.sh [--check]` | Installs what is needed to build xBNC (build tools and Rust), or with --check only says what is missing. |
 | `scripts/backup.sh [FOLDER] [--keep N]` | Live backup: database, secret key and /etc/xbnc in a 0600 .tar.gz (in /var/backups/xbnc, keeps 14). |
 | `scripts/restore.sh ARCHIVE [--with-config] [--yes]` | Restores a backup.sh copy. Keeps the current files as \*.pre-restore-DATE. |
@@ -98,6 +98,11 @@ xBNC checks these conditions every 30 seconds. They are adjusted in *Settings �
 | `failed_logins` | There are N or more failed sign-ins (IRC, panel and tokens) in the last 10 minutes. | 30 |
 | `memory` | The process memory goes over N MB. | off |
 | `database` | The database goes over N MB. | off |
+| `tls` | A TLS certificate of the panel or of an IRC port expires in fewer than N days (or has expired). | 14 days |
+| `disk` | The disk of the data folder has less than N MB free. | 500 MB |
+| `backup` | The last automatic backup failed (switch, on by default). It clears when a backup works. | on |
+
+Besides, with “Tell administrators about sign-ins from new addresses”, administrators get a one-off `login` notice (over IRC and the webhook) when an account signs in from an address it has not used in the last 90 days.
 
 When an alert starts and when it is resolved:
 
@@ -185,7 +190,7 @@ With `[updates] repository` (or `url`) in `xbnc.toml`, xBNC checks the latest pu
 
 ### Updating
 
-xBNC is installed from GitHub with `git clone` or from the .zip of a release. To update: `git pull` in the xbnc folder and `sudo ./scripts/update.sh --build`, or unpack the new .zip and run `sudo ./scripts/update.sh` (see [Installation](INSTALL.md#install)).
+xBNC is installed from GitHub with `git clone` or from the .zip of a release. To update: `git pull` in the xbnc folder and `sudo ./scripts/update.sh`, or unpack the new .zip and run `sudo ./scripts/update.sh` (see [Installation](INSTALL.md#install)).
 
 ### Updating from the panel (package installations)
 

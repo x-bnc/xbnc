@@ -2,7 +2,7 @@
 
 # API REST
 
-*Parte de la documentación de xBNC 1.0.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Todo lo que hace el panel está en la API. Base: `/api/v1`, en la misma dirección que el panel. Formato JSON; los errores son `{"error": "código", "message": "texto"}` con el código HTTP adecuado. La especificación OpenAPI 3.1 está en `GET /api/v1/openapi.json` (y en `docs/openapi.json`); un test comprueba que documenta todas las rutas.
 
@@ -70,6 +70,10 @@ curl -s -b jar -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `GET` | `/auth/oidc/callback` | Vuelta desde el proveedor de OpenID Connect. | sin sesión |
 | `POST` | `/auth/passkey/options` | Empieza a entrar con passkey (desafío WebAuthn). | sin sesión |
 | `POST` | `/auth/passkey` | Entra con la respuesta de la passkey. | sin sesión |
+| `GET` | `/auth/reset` | Si la recuperación de contraseña por correo está disponible (necesita servidor de correo y public\_url). | sin sesión |
+| `POST` | `/auth/reset/request` | Pedir un enlace de recuperación: {username}. La respuesta es la misma exista o no la cuenta. | sin sesión |
+| `POST` | `/auth/reset/check` | Si un enlace de recuperación o de invitación sigue valiendo, y cuál de los dos es. | sin sesión |
+| `POST` | `/auth/reset/confirm` | Elegir la contraseña nueva con el enlace: {token, password}. Cierra todas las sesiones. | sin sesión |
 | `GET` | `/dashboard` | Resumen del Inicio (global para administradores). | sesión o token |
 | `GET` | `/presets` | Redes conocidas para el asistente. | sesión o token |
 | `GET, POST` | `/networks` | Listar (?all=true: todas, administradores) y crear redes: {user\_id, name, host, port, tls, nick, username, realname, server\_password, sasl\_username, sasl\_password, channels, on\_connect}. | crear: user o superior |
@@ -82,6 +86,7 @@ curl -s -b jar -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `GET` | `/networks/{id}/conversations` | Conversaciones con su número de mensajes. | dueño o admin |
 | `GET, DELETE` | `/networks/{id}/history` | Buscar: target, q, sender, before\_id, from, to, limit (hasta 500), más nuevos primero. DELETE borra (?target= una conversación). | dueño o admin |
 | `GET` | `/networks/{id}/history/export` | Descargar: ?format=txt\|json y ?target=. | dueño o admin |
+| `GET, POST, DELETE` | `/networks/{id}/raw` | Tráfico en bruto: lo grabado (?since=), empezar a grabar {minutes: 1–30, por defecto 10} y parar. Las contraseñas se ocultan. | dueño o admin |
 | `GET` | `/networks/{id}/chat` | WebSocket del chat del panel: el panel como un cliente IRC más. Mensajes {line: "PRIVMSG #xbnc :hola"} en los dos sentidos. | solo el dueño, sesión |
 | `GET, PUT` | `/networks/{id}/on-connect` | Comandos al conectar: {commands: "/msg X login …"}; vacío los borra. | dueño o admin |
 | `GET, PUT, DELETE` | `/networks/{id}/cert` | Certificado de cliente: huellas SHA-1/256/512; subir {certificate, private\_key} en PEM; borrar. La clave nunca se devuelve. | dueño o admin |
@@ -97,6 +102,9 @@ curl -s -b jar -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `PUT` | `/me/language` | {language: código de un idioma instalado (en, es…) \| ""} (vacío: el del servidor). | sesión o token |
 | `PUT` | `/me/timezone` | {timezone: "Europe/Madrid"} (nombre IANA; vacío: UTC). | sesión o token |
 | `PUT` | `/me/password` | Cambiar tu contraseña (cierra tus otras sesiones). | solo sesión |
+| `GET, PUT` | `/me/email` | Tu correo de recuperación; cambiarlo o quitarlo {email, current\_password}. | solo sesión |
+| `GET, POST` | `/me/client-certs` | Certificados con los que entran tus clientes IRC; añadir uno {fingerprint (SHA-256), label, current\_password}. | solo sesión |
+| `DELETE` | `/me/client-certs/{fp}` | Quitar un certificado de cliente. | solo sesión |
 | `PUT` | `/me/avatar` | Foto de perfil: los bytes de la imagen con Content-Type image/png, image/jpeg o image/webp (como mucho 256 KB y 1024×1024 píxeles; se comprueba el formato real). | sesión o token |
 | `DELETE` | `/me/avatar` | Quitar tu foto de perfil. | sesión o token |
 | `GET` | `/users/{id}/avatar` | La foto de un usuario: la tuya, o la de cualquiera con view\_users. La dirección con ?v= está en el campo avatar de los usuarios y de /auth/me. | sesión o token |
@@ -121,11 +129,16 @@ curl -s -b jar -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `GET, POST` | `/users` | Listar y crear {username, password, role, max\_networks, max\_clients}. | ver: moderator; crear: admin |
 | `GET, PATCH, DELETE` | `/users/{id}` | Ver, cambiar {role, enabled, max\_networks, max\_clients, max\_history\_mb} (null quita el límite) y borrar. | según el rol |
 | `POST` | `/users/{id}/password` | Restablecer la contraseña (cierra sus sesiones). | admin |
+| `GET, PUT` | `/users/{id}/email` | Correo de recuperación de un usuario: verlo, cambiarlo o quitarlo. | admin |
+| `POST` | `/users/{id}/invite` | Enviar al usuario un enlace (válido 48 horas) para elegir su propia contraseña. | admin |
 | `GET` | `/users/{id}/usage` | Redes, clientes y espacio de historial usados frente a sus cuotas. | moderator |
 | `GET` | `/security` | Accesos e IPs bloqueadas. | moderator |
 | `DELETE` | `/security/blocked/{ip}` | Desbloquear una IP. | admin |
+| `POST` | `/security/dnsbl/check` | Consultar ahora una dirección en las listas de bloqueo DNS: {ip}. | admin |
 | `GET` | `/audit` | Registro de auditoría. | moderator |
 | `GET, PUT` | `/settings` | Ajustes en caliente. | ver: admin; editar: superadmin |
+| `GET, PUT, DELETE` | `/settings/smtp` | El servidor de correo guardado en el panel (la contraseña nunca se muestra); guardarlo; quitarlo (vuelve a \[smtp\] de xbnc.toml). | superadmin |
+| `POST` | `/settings/smtp/test` | Enviar un correo de prueba. | superadmin |
 | `GET` | `/system` | Versión, base de datos, escuchas y contadores. | admin |
 | `POST` | `/system/restart` | Reiniciar xBNC (el servicio lo vuelve a arrancar). | superadmin |
 | `GET` | `/alerts` | Alertas activas. | admin |

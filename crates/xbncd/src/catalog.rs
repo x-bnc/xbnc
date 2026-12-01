@@ -67,7 +67,10 @@ pub fn is_official(c: &CatalogConfig) -> bool {
 
 /// What `auto_update` would do: the installed plugins the catalogue has
 /// in a newer version, as (id, entry).
-pub fn pending_updates(installed: &[crate::db::PluginRow], entries: &[RemoteEntry]) -> Vec<RemoteEntry> {
+pub fn pending_updates(
+    installed: &[crate::db::PluginRow],
+    entries: &[RemoteEntry],
+) -> Vec<RemoteEntry> {
     entries
         .iter()
         .filter(|e| {
@@ -101,14 +104,19 @@ pub async fn auto_update_loop(
                 tracing::info!(plugins = %ids.join(", "), "plugins updated from the catalogue")
             }
             Ok(_) => {}
-            Err(e) => tracing::warn!(error = %format!("{e:#}"), "cannot check the plugin catalogue"),
+            Err(e) => {
+                tracing::warn!(error = %format!("{e:#}"), "cannot check the plugin catalogue")
+            }
         }
     }
 }
 
 /// Updates the installed plugins that have a newer version in the
 /// catalogue. Returns their ids.
-pub async fn auto_update(ctx: &Arc<crate::server::Ctx>, cfg: &CatalogConfig) -> Result<Vec<String>> {
+pub async fn auto_update(
+    ctx: &Arc<crate::server::Ctx>,
+    cfg: &CatalogConfig,
+) -> Result<Vec<String>> {
     let entries = fetch_index(cfg, ctx.tls_client.clone()).await?;
     let installed = ctx.db.call(|c| crate::db::list_plugins(c)).await?;
     let official = is_official(cfg);
@@ -128,9 +136,18 @@ pub async fn auto_update(ctx: &Arc<crate::server::Ctx>, cfg: &CatalogConfig) -> 
                 continue;
             }
         };
-        let previous = installed.iter().find(|x| x.id == e.id).map(|x| x.manifest.http_domains.clone()).unwrap_or_default();
+        let previous = installed
+            .iter()
+            .find(|x| x.id == e.id)
+            .map(|x| x.manifest.http_domains.clone())
+            .unwrap_or_default();
         crate::plugins::store_file(&ctx.plugins.dir, &e.id, &wasm)?;
-        let (m, sha, size, w2) = (p.manifest.clone(), p.sha256.clone(), wasm.len() as i64, wasm.clone());
+        let (m, sha, size, w2) = (
+            p.manifest.clone(),
+            p.sha256.clone(),
+            wasm.len() as i64,
+            wasm.clone(),
+        );
         ctx.db
             .call(move |c| {
                 crate::db::upsert_plugin(c, &m, &sha, size, "catalogue")?;
@@ -144,7 +161,12 @@ pub async fn auto_update(ctx: &Arc<crate::server::Ctx>, cfg: &CatalogConfig) -> 
                     }
                     crate::db::set_plugin_http_approved(c, &m.id, &approved)?;
                 }
-                crate::db::audit(c, "xbnc", "plugin.update_catalog", &format!("{} {}", m.id, m.version))
+                crate::db::audit(
+                    c,
+                    "xbnc",
+                    "plugin.update_catalog",
+                    &format!("{} {}", m.id, m.version),
+                )
             })
             .await?;
         ctx.plugins.insert(Arc::new(p));
@@ -205,8 +227,9 @@ pub fn sync_official(db: &crate::db::Db, reg: &crate::plugins::PluginRegistry) -
                 // never answer. On an upgrade only the domains the previous
                 // version did not ask for are added, so a domain an
                 // administrator blocked stays blocked.
-                let asked_before: &[String] =
-                    previous.map(|x| x.manifest.http_domains.as_slice()).unwrap_or(&[]);
+                let asked_before: &[String] = previous
+                    .map(|x| x.manifest.http_domains.as_slice())
+                    .unwrap_or(&[]);
                 let mut approved = crate::db::plugin_http_approved(c, id)?;
                 for d in &p.manifest.http_domains {
                     if !asked_before.contains(d) && !approved.contains(d) {
@@ -271,7 +294,10 @@ pub fn approve_official_domains_once(db: &crate::db::Db) -> usize {
         })
         .unwrap_or(0);
     if fixed > 0 {
-        tracing::info!(plugins = fixed, "approved the web domains of the official plugins");
+        tracing::info!(
+            plugins = fixed,
+            "approved the web domains of the official plugins"
+        );
     }
     fixed
 }
@@ -570,16 +596,23 @@ mod tests {
         }
         // The same version built differently is replaced by the shipped one.
         d.with(|c| {
-            c.execute("UPDATE plugins SET sha256 = 'old' WHERE id = 'dice'", [] as [&str; 0])?;
+            c.execute(
+                "UPDATE plugins SET sha256 = 'old' WHERE id = 'dice'",
+                [] as [&str; 0],
+            )?;
             Ok(())
         })
         .unwrap();
         assert_eq!(sync_official(&d, &reg), vec!["dice".to_string()]);
         assert!(sync_official(&d, &reg).is_empty());
         // An administrator blocks one; a later start keeps it blocked.
-        d.with(|c| db::set_plugin_http_approved(c, "weather", &[])).unwrap();
+        d.with(|c| db::set_plugin_http_approved(c, "weather", &[]))
+            .unwrap();
         sync_official(&d, &reg);
-        assert!(d.with(|c| db::plugin_http_approved(c, "weather")).unwrap().is_empty());
+        assert!(d
+            .with(|c| db::plugin_http_approved(c, "weather"))
+            .unwrap()
+            .is_empty());
         // An install made before the fix (no approvals, repair not run yet).
         d.with(|c| {
             db::set_plugin_http_approved(c, "news", &[])?;
@@ -588,7 +621,10 @@ mod tests {
         })
         .unwrap();
         assert_eq!(approve_official_domains_once(&d), 2);
-        assert!(!d.with(|c| db::plugin_http_approved(c, "news")).unwrap().is_empty());
+        assert!(!d
+            .with(|c| db::plugin_http_approved(c, "news"))
+            .unwrap()
+            .is_empty());
         assert_eq!(approve_official_domains_once(&d), 0);
     }
 
@@ -612,11 +648,19 @@ mod tests {
             "action": false, "outgoing": false});
         let out = inst.call(&base(msg, "es")).unwrap();
         let (id, url) = match &out.actions[..] {
-            [Action::Http { id, url, method, .. }] if method == "GET" => (id.clone(), url.clone()),
+            [Action::Http {
+                id, url, method, ..
+            }] if method == "GET" => (id.clone(), url.clone()),
             other => panic!("expected one request, got {other:?}"),
         };
-        assert!(url.starts_with("https://geocoding-api.open-meteo.com/v1/search?"), "{url}");
-        assert!(url.contains("name=Madrid") && url.contains("language=es"), "{url}");
+        assert!(
+            url.starts_with("https://geocoding-api.open-meteo.com/v1/search?"),
+            "{url}"
+        );
+        assert!(
+            url.contains("name=Madrid") && url.contains("language=es"),
+            "{url}"
+        );
         let geo = r#"{"results":[{"id":3117735,"name":"Madrid","latitude":40.4165,"longitude":-3.70256,"elevation":667.0,"feature_code":"PPLC","country_code":"ES","admin1_id":3117732,"timezone":"Europe/Madrid","population":3255944,"country_id":2510769,"country":"España","admin1":"Madrid"}],"generationtime_ms":0.6}"#;
         let ev = json!({"event": "http", "id": id, "status": 200, "body": geo, "error": null});
         let out = inst.call(&base(ev, "es")).unwrap();
@@ -624,7 +668,12 @@ mod tests {
             [Action::Http { id, url, .. }] => (id.clone(), url.clone()),
             other => panic!("expected the forecast request, got {other:?}"),
         };
-        assert!(url.starts_with("https://api.open-meteo.com/v1/forecast?latitude=40.4165&longitude=-3.70256&"), "{url}");
+        assert!(
+            url.starts_with(
+                "https://api.open-meteo.com/v1/forecast?latitude=40.4165&longitude=-3.70256&"
+            ),
+            "{url}"
+        );
         let fc = r#"{"latitude":40.4,"longitude":-3.7000003,"generationtime_ms":0.05,"utc_offset_seconds":3600,"timezone":"Europe/Madrid","timezone_abbreviation":"GMT+1","elevation":667.0,"current_units":{"time":"iso8601","interval":"seconds","temperature_2m":"°C","relative_humidity_2m":"%","weather_code":"wmo code","wind_speed_10m":"km/h"},"current":{"time":"2026-11-20T13:45","interval":900,"temperature_2m":14.3,"relative_humidity_2m":58,"weather_code":2,"wind_speed_10m":9.4},"daily_units":{"time":"iso8601","temperature_2m_max":"°C","temperature_2m_min":"°C"},"daily":{"time":["2026-11-20"],"temperature_2m_max":[16.1],"temperature_2m_min":[5.2]}}"#;
         let ev = json!({"event": "http", "id": id, "status": 200, "body": fc, "error": null});
         let out = inst.call(&base(ev, "es")).unwrap();
@@ -688,8 +737,12 @@ mod tests {
                 other => panic!("expected a request, got {other:?}"),
             }
         };
-        let item = |t: &str, l: &str| format!("<item>\n<title>\n  <![CDATA[{t}]]>\n</title>\n<link>{l}</link>\n</item>");
-        let feed = |items: &[String]| format!("<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>HN</title>{}</channel></rss>", items.concat());
+        let item = |t: &str, l: &str| {
+            format!("<item>\n<title>\n  <![CDATA[{t}]]>\n</title>\n<link>{l}</link>\n</item>")
+        };
+        let feed = |items: &[String]| {
+            format!("<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>HN</title>{}</channel></rss>", items.concat())
+        };
         let (id, url) = fetch(&mut inst);
         // Regression: with several feeds the setting was reloaded at every
         // event, so feed 1 was asked again (every minute) and feed 2 never.
@@ -705,22 +758,35 @@ mod tests {
         assert!(out.actions.is_empty());
         assert_eq!(url, "https://hnrss.org/frontpage");
         let first = feed(&[item("Old one", "https://a.example/1")]);
-        let out = inst.call(&ev(json!({"event": "http", "id": id, "status": 200, "body": first, "error": null}))).unwrap();
+        let out = inst
+            .call(&ev(
+                json!({"event": "http", "id": id, "status": 200, "body": first, "error": null}),
+            ))
+            .unwrap();
         assert!(out.actions.is_empty(), "the first look only remembers");
         // Next check: a new entry with numeric entities.
-        inst.call(&ev(json!({"event": "command", "text": "check"}))).unwrap();
+        inst.call(&ev(json!({"event": "command", "text": "check"})))
+            .unwrap();
         let (id, u2) = fetch(&mut inst);
         assert_eq!(u2, "https://hnrss.org/frontpage");
         let second = feed(&[
-            item("It&#8217;s here &#x2014; xBNC&#38;co", "https://a.example/2"),
+            item(
+                "It&#8217;s here &#x2014; xBNC&#38;co",
+                "https://a.example/2",
+            ),
             item("Old one", "https://a.example/1"),
         ]);
-        let out = inst.call(&ev(json!({"event": "http", "id": id, "status": 200, "body": second, "error": null}))).unwrap();
+        let out = inst
+            .call(&ev(
+                json!({"event": "http", "id": id, "status": 200, "body": second, "error": null}),
+            ))
+            .unwrap();
         assert_eq!(
             out.actions,
             vec![Action::Privmsg {
                 target: "#xbnc".into(),
-                text: "[News] It\u{2019}s here \u{2014} xBNC&co \u{2014} https://a.example/2".into()
+                text: "[News] It\u{2019}s here \u{2014} xBNC&co \u{2014} https://a.example/2"
+                    .into()
             }]
         );
         // The second feed is refused: the user hears it once, list shows it.
@@ -729,11 +795,23 @@ mod tests {
         let refused = json!({"event": "http", "id": id, "status": 0, "body": "",
             "error": "elsewhere.example is not an approved domain for this plugin"});
         let out = inst.call(&ev(refused.clone())).unwrap();
-        assert!(matches!(&out.actions[..], [Action::Tell(t)] if t.starts_with("Cannot read https://elsewhere.example/feed: elsewhere.example is not an approved domain")), "{:?}", out.actions);
+        assert!(
+            matches!(&out.actions[..], [Action::Tell(t)] if t.starts_with("Cannot read https://elsewhere.example/feed: elsewhere.example is not an approved domain")),
+            "{:?}",
+            out.actions
+        );
         let out = inst.call(&ev(refused)).unwrap();
         assert!(out.actions.is_empty(), "told only once");
-        let out = inst.call(&ev(json!({"event": "command", "text": "list"}))).unwrap();
-        assert!(out.actions.iter().any(|a| matches!(a, Action::Tell(t) if t.contains("elsewhere.example/feed (error: "))), "{:?}", out.actions);
+        let out = inst
+            .call(&ev(json!({"event": "command", "text": "list"})))
+            .unwrap();
+        assert!(
+            out.actions.iter().any(
+                |a| matches!(a, Action::Tell(t) if t.contains("elsewhere.example/feed (error: "))
+            ),
+            "{:?}",
+            out.actions
+        );
     }
 
     /// urltitle end to end with a YouTube oEmbed answer.
@@ -760,12 +838,18 @@ mod tests {
         };
         assert!(url.starts_with("https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"), "{url}");
         let body = r#"{"title":"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)","author_name":"Rick Astley","author_url":"https://www.youtube.com/@RickAstleyYT","type":"video","height":113,"width":200,"version":"1.0","provider_name":"YouTube","provider_url":"https://www.youtube.com/"}"#;
-        let out = inst.call(&ev(json!({"event": "http", "id": id, "status": 200, "body": body, "error": null}))).unwrap();
+        let out = inst
+            .call(&ev(
+                json!({"event": "http", "id": id, "status": 200, "body": body, "error": null}),
+            ))
+            .unwrap();
         assert_eq!(
             out.actions,
             vec![Action::Privmsg {
                 target: "#xbnc".into(),
-                text: "[YouTube] Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)".into()
+                text:
+                    "[YouTube] Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)"
+                        .into()
             }]
         );
     }
@@ -795,7 +879,10 @@ mod tests {
             manifest: Value::Null,
         };
         let list = vec![e("dice", "9.0.0"), e("seen", "1.0.0"), e("new", "1.0.0")];
-        let ids: Vec<_> = pending_updates(&installed, &list).into_iter().map(|e| e.id).collect();
+        let ids: Vec<_> = pending_updates(&installed, &list)
+            .into_iter()
+            .map(|e| e.id)
+            .collect();
         assert_eq!(ids, vec!["dice".to_string()]);
         // Without a configured catalogue and without the official key, none.
         assert!(OFFICIAL_CATALOG_KEY.is_empty() || !OFFICIAL_CATALOG_URL.is_empty());

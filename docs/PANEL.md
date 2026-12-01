@@ -1,6 +1,6 @@
 # Web panel, history and notifications
 
-*Part of the xBNC 1.0.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Web panel](#panel)
 - [History and search](#history)
@@ -13,7 +13,7 @@
 | Page | What it is for |
 | --- | --- |
 | Home | Live state of your networks (updated every 2 seconds) and, for administrators, memory, CPU, traffic, connections, blocked IPs, active alerts and new version notices. |
-| Chat | Web IRC client: channels and private conversations of all your networks, with history. The panel counts as one of your devices. |
+| Chat | Web IRC client: channels and private conversations of all your networks, with history. The panel counts as one of your devices. Clicking a person opens their options (private message and, for operators, op, voice, kick and ban); joins and parts show the address (bob (bob@203.0.113.7) joined #xbnc); an X closes a private conversation; the bell mutes notifications of a conversation. |
 | Mentions | Everything said to you in private or where your nick was written, newest first. |
 | Networks | Add (four-step wizard) and edit networks; control (connect, disconnect, reconnect); channels; connected devices (with a button to disconnect one); history with search and export; commands on connect; client certificate; the card “Connect your IRC client”. |
 | Modules | Modules and plugins of each network. A network selector that works with any number of networks, and “Copy to other networks” (modules and plugins, except the certificate). |
@@ -82,7 +82,7 @@ Besides the history, the [Log files](MODULES.md#mod-log) module writes daily tex
 
 ## Notifications
 
-In *Your account → Notifications*, xBNC tells you about mentions and private messages.
+In *Your account → Notifications*, xBNC tells you about mentions, your keywords and private messages. A step-by-step guide is in [Beginner guides](GUIDES.md#guides).
 
 | Option | What it does | Default |
 | --- | --- | --- |
@@ -90,13 +90,18 @@ In *Your account → Notifications*, xBNC tells you about mentions and private m
 | Only when I have no client connected | No notice if you have an IRC client or the panel chat open. | yes |
 | When someone writes my nick in a channel | Mentions. | yes |
 | When I get a private message | Private messages. | yes |
+| Also notify me for these words | Your own keywords, separated by commas (up to 20). Like your nick: whole words, upper or lower case. | empty |
+| Do not disturb | Hours without notifications, in your time zone (they can cross midnight, for example 23:00 to 08:00). Messages are still kept. | off |
+| Muted | Channels, private conversations or whole networks that never notify. Mute a conversation with the bell in the chat header, or a network here. | empty |
+| When someone signs in to my account | From a new address (one not used in the last 90 days), every time or never. In the panel or with an IRC client, even while you are connected. | new address |
 
 | Channel | What you need |
 | --- | --- |
 | Browser and phone (push) | Click “Turn on in this device” from the panel open on that device. On the phone, install the panel as an app first. It can be turned on on several devices. |
 | Telegram | Create a bot with @BotFather, write to it once and enter its token and your chat id (@userinfobot tells you). The panel never shows the full token again. |
+| WhatsApp | Meta's official WhatsApp Cloud API: an app at developers.facebook.com with WhatsApp, its access token (stored encrypted) and phone number id, and your number in international format. More than 24 hours after your last message to that number, WhatsApp only delivers approved templates: put the template name and language. |
 | Discord | A channel webhook: Channel settings → Integrations → Webhooks. Notifications mention nobody. |
-| E-mail | Your address. The administrator has to configure the \[smtp\] section of xbnc.toml. |
+| E-mail | Your address. It needs a mail server: the administrator sets it in *Settings → E-mail (SMTP)* (or in \[smtp\] of xbnc.toml), or you use your own with “Send my e-mails through my own mail server” (TLS or STARTTLS only). |
 | Your own web address | An https URL that receives a POST with the notification in JSON. |
 
 “Send a test notification” sends one to every configured channel. So as not to flood you, xBNC groups notifications: if many arrive in a row, those not sent are counted and the next notification says how many were skipped.

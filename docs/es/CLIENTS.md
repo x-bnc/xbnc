@@ -2,7 +2,7 @@
 
 # Conectar tu cliente IRC
 
-*Parte de la documentación de xBNC 1.0.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Sirve cualquier cliente que permita indicar servidor, puerto y contraseña de servidor. No hace falta ningún plugin.
 
@@ -101,14 +101,16 @@ xBNC detecta los errores habituales y te lo dice en el propio cliente:
 
 Cuando el cliente se conecta con SSL a un puerto sin SSL no puede mostrar ningún mensaje: lo indica el registro del servicio (`client sent TLS to a plain-text port`).
 
-### Redes sin SASL (Undernet, QuakeNet)
+### Redes sin SASL (X, Q)
 
-Algunas redes no usan SASL: te identificas con un bot de servicios, X en Undernet o Q en QuakeNet. xBNC lo hace por ti cada vez que se conecta. Activa el módulo [Login en servicios](MODULES.md#mod-services) (en el asistente, el paso *Cuenta*) con tu cuenta y tu contraseña. Si prefieres hacerlo a mano, escribe los comandos en *Configuración → Comandos al conectar*, uno por línea, como en tu cliente:
+Algunas redes no usan SASL: te identificas con un bot de servicios como X o Q. xBNC lo hace por ti cada vez que se conecta. Activa el módulo [Login en servicios](MODULES.md#mod-services) (en el asistente, el paso *Cuenta*) con tu cuenta y tu contraseña. Si prefieres hacerlo a mano, escribe los comandos en *Configuración → Comandos al conectar*, uno por línea, como en tu cliente:
 
 ```
 /mode $nick +x
-/msg x@channels.undernet.org login TU_CUENTA TU_CONTRASEÑA
+/msg x@channels.ejemplo.org login TU_CUENTA TU_CONTRASEÑA
 ```
+
+Usa la dirección completa del servicio que te dé tu red (aquí `x@channels.ejemplo.org` como ejemplo), así nadie puede hacerse pasar por él.
 
 Se envían antes de entrar en los canales y se guardan cifrados. Cuando los comandos (o el módulo, con «Ocultar mi IP») piden `+x`, xBNC no entra en ningún canal, y retiene también los JOIN de tu cliente, hasta que la red confirma el host oculto (numérico 396). Tu dirección real nunca se ve en un canal. Si el host no se oculta después de la espera (por ejemplo, porque falló el login con X), los canales siguen esperando y `*status` te dice por qué; se entra en cuanto el host se oculta, o enseguida con `/msg *status joinnow`.
 

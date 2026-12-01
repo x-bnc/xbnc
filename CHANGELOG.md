@@ -2,6 +2,53 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [1.1.0] - 2026-11-24
+
+Password reset by e-mail, the mail server set from the panel, finer notifications (keywords, do not disturb, WhatsApp), DNS blocklists, SASL SCRAM-SHA-256, sign-in with IRC client certificates and a better panel chat. Updating from 1.0.0 needs nothing special: `update.sh` upgrades the database and goes back on its own if something fails.
+
+### Added
+
+- Panel chat: clicking a person in the channel opens their options: private message and, for channel operators, give or take op and voice, kick, kick with a message and kick + ban (the reason is asked first; the ban uses `*!*@host` when the host is known). Halfops get voice, kick and ban. The member list follows mode changes live and shows every status (`@+`).
+- Panel chat: joins, parts and quits show who and from where: "bob (bob@203.0.113.7) joined #xbnc", live and in the history.
+- Panel chat: an X closes a private conversation (in the list and in its header). The history is kept, and the conversation comes back by itself when a new message arrives.
+- Mail server from the panel: superadministrators set the SMTP server in *Settings → E-mail (SMTP)* (server, port, STARTTLS/TLS/none, user, password stored encrypted, sender) with a test e-mail button, without editing `xbnc.toml` or restarting. `[smtp]` in `xbnc.toml` keeps working and is used while nothing is saved in the panel. A stored password is only reused for the same server and user.
+- Each user can send their e-mails through their own mail server (*Your account → Notifications*): only TLS or STARTTLS, ports 465, 587, 25 or 2525, public addresses only (checked again when connecting), password stored encrypted and never shown.
+- Password reset by e-mail: a recovery e-mail in *Your account* (changing it needs the current password) and "Forgot your password?" on the sign-in page. The link works once, for 30 minutes, only the newest one works, any new password cancels it, the answer is the same whether the account exists or not, and every session is closed after the change; the owner gets an e-mail telling them. It is offered only with a mail server and a public address (`public_url`). Accounts whose password lives in LDAP are not reset here.
+- E-mail when creating users: administrators can give a new user their recovery e-mail and send them an invitation (a link valid for 48 hours to choose their own password, so nobody else knows it). In *Edit* they can see and change it and send the link again. Users without a recovery e-mail see a reminder on the Home page.
+- Finer notifications (*Your account → Notifications*): your own keywords notify like your nick (whole words, any case, up to 20); do not disturb hours in your time zone (they may cross midnight); and muted conversations: a bell in the chat header mutes a channel or a private conversation, and a whole network can be muted from the settings.
+- Sign-in notices: users can be told when someone signs in to their account (panel or IRC client) from a new address (not used in the last 90 days, the default), every time, or never, through their notification channels. Administrators can also be told about sign-ins from new addresses (*Settings → Alert notifications*), over IRC and the alert webhook.
+- WhatsApp notifications through the WhatsApp Business Cloud API (*Your account → Notifications*): your access token (stored encrypted, never shown), phone number ID and destination number, as a plain message or with an approved template.
+- New administrator alerts (*Settings → Alert notifications*): TLS certificate about to expire (14 days by default), little free disk space (500 MB by default) and failed automatic backup, over IRC and the alert webhook.
+- DNS blocklists (DNSBL) in *Security*: sign-ins from addresses listed in DroneBL (or the lists you choose) are refused, on the panel and on IRC. Off by default, with exceptions (CIDR), a cache and a button to check an address. If a list does not answer, the sign-in goes ahead.
+- SASL SCRAM-SHA-256 towards IRC networks: used instead of PLAIN when the network offers it, so the password never travels; if the network refuses it, xBNC falls back to PLAIN.
+- Sign in from an IRC client with a TLS client certificate (CertFP): add its fingerprint in *Your account → IRC client certificates* (the password is asked) and connect with SASL EXTERNAL or without a password. Only on the IRC TLS port (not on the port shared with the panel).
+- Raw traffic of a network (*Networks → network → Raw traffic*): records what xBNC and the server send each other, for up to 30 minutes or 2000 lines, with passwords hidden, to find out why something fails.
+- Detached channels come back by themselves with more rules: when someone writes one of your words, or when the channel gets busy (a number of messages in a few minutes), besides mentions and chosen nicks.
+- `scripts/security-check.sh` runs cargo audit, cargo deny, strict clippy, cargo geiger, fuzzing, npm audit, shellcheck and gitleaks with a summary by severity, and GitHub runs it every week with CodeQL and Dependabot.
+
+### Changed
+
+- The network wizard is organised by services (SASL, NickServ, X, Q and AuthServ) instead of a list of networks: you choose how the network identifies you and type its server. Networks already added do not change.
+- Installer and updates in a git clone: `git pull && sudo ./scripts/update.sh` now uses the program that matches the sources. A local build older than the sources is rebuilt instead of reused, and an up-to-date build is preferred to the ready-made one in `bin/` when it is newer.
+- A clean git clone exactly on a release tag downloads the official release program for the machine (x86_64 or ARM) instead of building it, after checking it against the release `SHA256SUMS` and its version. A clone with local changes, on another commit or from another origin is built as before. The download is kept in `/var/cache/xbnc`.
+- `--reconfigure` keeps the current ports (one port, or the panel and IRC ports) as the defaults of the questions, instead of the factory ones.
+- The plain-text IRC port (`--plain-port`) is checked like the others: if it is in use or equal to another xBNC port, the installer offers the next free one (or turning it off) instead of writing a configuration that would not start.
+- The summary at the end of the installer shows the local network address only when it is a private one, and the router note only when the address is private.
+- The installer and `update.sh` no longer use a ready-made binary in `bin/` that is not of the version being installed (an old `.zip` folder updated with git), so a newer version can never be replaced by an older program.
+- Update notices check the official repository (`x-bnc/xbnc`) when no repository is configured, so they work out of the box.
+- The API description served at `/api/openapi.json` always carries the running version, and documents every new route.
+- Database schema 14 (recovery e-mail, reset and invitation links, client certificates); it is updated automatically, and `update.sh` restores the previous database if the new version does not start.
+- Panel chat scrolling: new messages no longer move the view while you read older ones (a "New messages" button takes you down), only the message box scrolls, loading earlier messages keeps your place, and channels with thousands of people stay smooth.
+- *System* on the Home page: the meters show the average of the last two minutes, the peak and the total since xBNC started, instead of the last 2-second sample (which read 0 most of the time on a quiet bouncer). Messages are counted per minute, small values show as "<1 B/s" instead of 0, and the panel chat counts as client traffic.
+
+### Fixed
+
+- Changes made from the panel or the CLI (a profile photo, settings, networks, users) are written to disk at once (SQLite `synchronous=FULL`), so they survive the machine being switched off right away, such as a virtual machine stopped from its host. The message history keeps its batched writes, so performance does not change.
+- The profile photo did not show right after signing in (it came back after reloading or changing the language): the sign-in answer now carries it, like the rest of the session.
+- E-mails with accents (Spanish texts): the subject is encoded as the standard asks (RFC 2047) and the text is sent in UTF-8 base64, so "sesión" no longer shows as "sesiÃ³n" in mail programs.
+- PostgreSQL: moving the read marker of a conversation a second time failed ("column reference ts is ambiguous"), so what was read on one device was not kept for the others. SQLite was not affected.
+- The CPU figure read close to 0 with more than one panel open (each one restarted the measurement), and memory was under-reported on machines with pages larger than 4 KiB, such as the Raspberry Pi 5.
+
 ## [1.0.0] - 2026-11-21
 
 First complete version and the first stable one, tested on real networks with the whole test plan (`testenv/real/PLAN.md`).
@@ -21,7 +68,7 @@ First complete version and the first stable one, tested on real networks with th
 - The documentation in Spanish in `docs/es/`, generated from the Spanish wiki like the English one in `docs/`.
 - `/msg *status joinnow`: joins the waiting channels at once, without waiting for the hidden host.
 - Ten new modules:
-  - Services login: Undernet's X with Login on Connect, NickServ, Q and AuthServ, waiting for the hidden host before joining channels, and nick recovery.
+  - Services login: X with Login on Connect, NickServ, Q and AuthServ, waiting for the hidden host before joining channels, and nick recovery.
   - Invite and unban with X, ChanServ or Q.
   - Character encoding (Latin-1 and Windows-1252).
   - Detached channels (`/quote DETACH #channel`).
@@ -29,7 +76,7 @@ First complete version and the first stable one, tested on real networks with th
   - Strip colours.
   - Get op back when left alone.
   - FiSH encryption (ECB and CBC) with DH1080 key exchange (`/msg *crypt`).
-  - Ignore, with SILENCE on Undernet (`/msg *ignore`).
+  - Ignore, with SILENCE where the network has it (`/msg *ignore`).
   - Scheduled tasks in your time zone.
 - Ten new official plugins: trivia, greetings, link titles, factoids, weather, RSS/Atom news, karma, quotes, bad words and games (hangman, magic 8 ball and rock-paper-scissors).
 - IRCv3 with the server: `multi-prefix`, `extended-join`, `away-notify`, `account-notify`, `account-tag`, `chghost`, `userhost-in-names`, `invite-notify`, `setname` and `cap-notify`. They are offered to clients too, and clients that do not ask for them receive the usual messages.
@@ -37,7 +84,7 @@ First complete version and the first stable one, tested on real networks with th
 - Test report (Your account and `GET /api/v1/diagnostics`): capabilities, ISUPPORT and login state of each network, without passwords or messages.
 - Security policy (`SECURITY.md`) and real-network test plan (`testenv/real/PLAN.md`).
 - Complete documentation in English in `docs/` (installation, clients, networks, commands, panel, modules, plugins, security, configuration, administration, data, API, architecture, threat model, performance, testing and common problems), generated from the English wiki, plus `docs/STATUS.md`. README, CONTRIBUTING, SECURITY and the test plan in English, and a “Test report” template for GitHub issues.
-- freenode and EvilNet in the network wizard. The Undernet entry uses port 6667 without TLS, because the network does not offer it.
+- Network wizard: networks with X use port 6667 without TLS when the network does not offer it.
 - Secret module settings (passwords and keys) are stored encrypted and the panel never shows them again.
 - Plugins can ask for timer events every 5 to 60 seconds (`timer_secs`).
 - Complete `*status`, with 64 commands:
@@ -67,7 +114,7 @@ First complete version and the first stable one, tested on real networks with th
 - Feed and page titles: numeric entities (`&#8217;`, `&#x2014;`) and CDATA after a line break are decoded.
 - Plugin web requests follow up to 3 redirects, only over https and only to approved sites (moved feeds, Wikipedia articles that are redirects).
 - Official plugins are replaced by the shipped ones also when the version number is the same but the file has a fix.
-- EvilNet identifies with NickServ: “Automatic” and the network wizard use it, and networks added before with the AuthServ login are sent to NickServ.
+- Networks whose services answer to NickServ identify with NickServ: “Automatic” and the network wizard use it, and networks added before with an AuthServ login are sent to NickServ.
 - Language: changing it in *Settings* did not apply to someone who had chosen a language on the sign-in page (the panel stayed in that one). Now it is saved and applied when clicked, also to whoever changes it.
 - The seen, remind, tell, poll, chanstats and antiflood plugins turned on in 0.8.0 stored “es” as their language and stayed in Spanish after switching to English. On update that old value is cleared and they answer in each user's language.
 - Automatic test of the language change in the panel (`testenv/ui/language_check.py`).
@@ -86,7 +133,7 @@ First complete version and the first stable one, tested on real networks with th
 
 ### Security
 
-- Services login: on networks without NickServ (IRCnet, EFnet) the “Automatic” option never sends the password, because anyone could use that nick; xBNC says so in *status and in the log.
+- Services login: on networks without NickServ the “Automatic” option never sends the password, because anyone could use that nick; xBNC says so in *status and in the log.
 - FiSH encryption: the DH1080 key exchange accepts 5 requests per minute and 100 keys per session, and decrypted text cannot contain line breaks or null characters.
 
 ### Changed
@@ -141,7 +188,7 @@ First complete version and the first stable one, tested on real networks with th
 - Passkeys, sign-in with OpenID Connect and with LDAP.
 - PostgreSQL as the database (`database.url`), active/standby high availability (`database.ha`) and `xbncd migrate-to-postgres`.
 - ARM64 packages and Docker image; import of IPv6 servers; Grafana dashboard and Prometheus alerts.
-- Undernet: the wizard identifies with X when connecting (Login on Connect, mode +x).
+- X: the wizard identifies with X when connecting (Login on Connect, mode +x).
 
 ## [0.7.0] - 2026-11-09
 
@@ -277,7 +324,7 @@ Installation without editing files and a better experience when connecting clien
 - `lan_only` ports: they only accept clients from the local network (including Tailscale and local IPv6 addresses); the rest get a notice with the right port.
 - Clear messages in the IRC client when using a TLS port without SSL, and TLS failures logged (certificate refused, TLS against a plain-text port).
 - Commands on connect per network (like mIRC's *perform*), encrypted, written as in the client (`/msg`, `/mode`, `/quote`) with `$nick`. They are sent before joining the channels.
-- Network wizard: login with X (Undernet), Q (QuakeNet, new in the list) and NickServ (OFTC) for networks without SASL.
+- Network wizard: login with X, Q and NickServ for networks without SASL.
 - *Connect your IRC client* card with steps for HexChat, mIRC, WeeChat and irssi, a notice about self-signed certificates and the local port without SSL.
 - Explanations in the panel for the usual connection errors.
 - CLI: `xbncd info` (panel address and ports) and `xbncd setup-code`.

@@ -2,7 +2,7 @@
 
 # REST API
 
-*Part of the xBNC 1.0.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 Everything the panel does is in the API. Base: `/api/v1`, at the same address as the panel. JSON format; errors are `{"error": "code", "message": "text"}` with the right HTTP status. The OpenAPI 3.1 specification is at `GET /api/v1/openapi.json` (and in `docs/openapi.json`); a test checks that it documents every route.
 
@@ -74,6 +74,10 @@ curl -s -b jar -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `GET` | `/auth/oidc/callback` | Return from the OpenID Connect provider. | no session |
 | `POST` | `/auth/passkey/options` | Starts signing in with a passkey (WebAuthn challenge). | no session |
 | `POST` | `/auth/passkey` | Signs in with the passkey's answer. | no session |
+| `GET` | `/auth/reset` | Whether password reset by e-mail is available (needs a mail server and public\_url). | no session |
+| `POST` | `/auth/reset/request` | Ask for a reset link: {username}. The answer is the same whether the account exists or not. | no session |
+| `POST` | `/auth/reset/check` | Whether a reset or invitation link is still valid, and which of the two it is. | no session |
+| `POST` | `/auth/reset/confirm` | Choose the new password with the link: {token, password}. Closes every session. | no session |
 | `GET` | `/dashboard` | Summary of the Home page (global for administrators). | session or token |
 | `GET` | `/presets` | Well-known networks for the wizard. | session or token |
 | `GET, POST` | `/networks` | List (?all=true: every network, administrators) and create networks: {user\_id, name, host, port, tls, nick, username, realname, server\_password, sasl\_username, sasl\_password, channels, on\_connect}. | create: user or above |
@@ -86,6 +90,7 @@ curl -s -b jar -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `GET` | `/networks/{id}/conversations` | Conversations with their number of messages. | owner or admin |
 | `GET, DELETE` | `/networks/{id}/history` | Search: target, q, sender, before\_id, from, to, limit (up to 500), newest first. DELETE deletes (?target= one conversation). | owner or admin |
 | `GET` | `/networks/{id}/history/export` | Download: ?format=txt\|json and ?target=. | owner or admin |
+| `GET, POST, DELETE` | `/networks/{id}/raw` | Raw traffic: what was captured (?since=), start a capture {minutes: 1–30, default 10} and stop it. Passwords are hidden. | owner or admin |
 | `GET` | `/networks/{id}/chat` | WebSocket of the panel chat: the panel as one more IRC client. Messages {line: "PRIVMSG #xbnc :hello"} in both directions. | owner only, session |
 | `GET, PUT` | `/networks/{id}/on-connect` | Commands on connect: {commands: "/msg X login …"}; empty deletes them. | owner or admin |
 | `GET, PUT, DELETE` | `/networks/{id}/cert` | Client certificate: SHA-1/256/512 fingerprints; upload {certificate, private\_key} in PEM; delete. The key is never returned. | owner or admin |
@@ -101,6 +106,9 @@ curl -s -b jar -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `PUT` | `/me/language` | {language: code of an installed language (en, es…) \| ""} (empty: the server's). | session or token |
 | `PUT` | `/me/timezone` | {timezone: "Europe/London"} (IANA name; empty: UTC). | session or token |
 | `PUT` | `/me/password` | Change your password (closes your other sessions). | session only |
+| `GET, PUT` | `/me/email` | Your recovery e-mail; change or remove it {email, current\_password}. | session only |
+| `GET, POST` | `/me/client-certs` | Certificates your IRC clients sign in with; add one {fingerprint (SHA-256), label, current\_password}. | session only |
+| `DELETE` | `/me/client-certs/{fp}` | Remove a client certificate. | session only |
 | `PUT` | `/me/avatar` | Profile photo: the image bytes with Content-Type image/png, image/jpeg or image/webp (at most 256 KB and 1024×1024 pixels; the real format is checked). | session or token |
 | `DELETE` | `/me/avatar` | Remove your profile photo. | session or token |
 | `GET` | `/users/{id}/avatar` | A user's photo: yours, or anyone's with view\_users. The address with ?v= is in the avatar field of users and /auth/me. | session or token |
@@ -125,11 +133,16 @@ curl -s -b jar -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `GET, POST` | `/users` | List and create {username, password, role, max\_networks, max\_clients}. | see: moderator; create: admin |
 | `GET, PATCH, DELETE` | `/users/{id}` | Show, change {role, enabled, max\_networks, max\_clients, max\_history\_mb} (null removes the limit) and delete. | depends on the role |
 | `POST` | `/users/{id}/password` | Reset the password (closes their sessions). | admin |
+| `GET, PUT` | `/users/{id}/email` | A user's recovery e-mail: see it, change it or remove it. | admin |
+| `POST` | `/users/{id}/invite` | E-mail the user a link (valid 48 hours) to choose their own password. | admin |
 | `GET` | `/users/{id}/usage` | Networks, clients and history space used against their quotas. | moderator |
 | `GET` | `/security` | Sign-ins and blocked IPs. | moderator |
 | `DELETE` | `/security/blocked/{ip}` | Unblock an IP. | admin |
+| `POST` | `/security/dnsbl/check` | Look an address up in the DNS blocklists now: {ip}. | admin |
 | `GET` | `/audit` | Audit log. | moderator |
 | `GET, PUT` | `/settings` | Live settings. | see: admin; edit: superadmin |
+| `GET, PUT, DELETE` | `/settings/smtp` | The server's mail server saved in the panel (the password is never shown); save it; remove it (back to \[smtp\] of xbnc.toml). | superadmin |
+| `POST` | `/settings/smtp/test` | Send a test e-mail. | superadmin |
 | `GET` | `/system` | Version, database, listeners and counters. | admin |
 | `POST` | `/system/restart` | Restart xBNC (the service starts it again). | superadmin |
 | `GET` | `/alerts` | Active alerts. | admin |

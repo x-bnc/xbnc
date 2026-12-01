@@ -82,7 +82,10 @@ pub fn routes() -> Router<AppState> {
         .route("/users/{id}/password", post(reset_password))
         .route("/me/password", put(change_my_password))
         .route("/me/avatar", put(set_my_avatar).delete(delete_my_avatar))
-        .route("/users/{id}/avatar", get(get_avatar).delete(delete_user_avatar))
+        .route(
+            "/users/{id}/avatar",
+            get(get_avatar).delete(delete_user_avatar),
+        )
         .route("/me/totp/setup", post(totp_setup))
         .route("/me/totp/enable", post(totp_enable))
         .route("/me/totp/disable", post(totp_disable))
@@ -90,6 +93,11 @@ pub fn routes() -> Router<AppState> {
         .route("/sessions/{id}", delete(revoke_session))
         .route("/security", get(security_overview))
         .route("/security/blocked/{ip}", delete(unblock_ip))
+        .route("/security/dnsbl/check", post(dnsbl_check_ip))
+        .route(
+            "/networks/{id}/raw",
+            get(raw_read).post(raw_start).delete(raw_stop),
+        )
         .route("/audit", get(audit_log))
         .route("/settings", get(get_settings).put(put_settings))
         .route("/system", get(system_info))
@@ -400,18 +408,29 @@ struct LoginReq {
 }
 
 pub(super) async fn record_web_login(
-    ctx: &Ctx,
+    ctx: &std::sync::Arc<Ctx>,
     ip: std::net::IpAddr,
     username: &str,
     ok: bool,
     reason: &'static str,
 ) {
     let name = username.to_string();
-    let ip = ip.to_string();
-    let _ = ctx
+    let ip_s = ip.to_string();
+    // Whether this address is new for the account is decided before this
+    // sign-in is written down.
+    let known = ctx
         .db
-        .call(move |c| db::record_login(c, &ip, &name, "web", ok, reason))
-        .await;
+        .call(move |c| {
+            let known =
+                !ok || db::known_login_address(c, &name, &ip_s, crate::notify::KNOWN_ADDRESS_DAYS)?;
+            db::record_login(c, &ip_s, &name, "web", ok, reason)?;
+            Ok(known)
+        })
+        .await
+        .unwrap_or(true);
+    if ok {
+        crate::notify::login_notice(ctx, username.to_string(), ip, "web", !known);
+    }
     crate::metrics::Metrics::add(
         if ok {
             &ctx.metrics.client_logins
@@ -436,6 +455,7 @@ async fn login(
             st.ctx.limiter.blocked_message(ip),
         ));
     }
+    super::dnsbl_check(&st.ctx, ip).await?;
     let user = match crate::auth::authenticate_ctx(
         &st.ctx,
         req.username.clone(),
@@ -528,7 +548,9 @@ pub(super) async fn start_session(
         ip,
         token: None,
     };
-    let mut resp = Json(me_json(st, &auth)).into_response();
+    // The same answer as /auth/me, photo included: the panel shows it right
+    // after signing in, without waiting for a reload.
+    let mut resp = Json(full_me(st, &auth).await).into_response();
     resp.headers_mut()
         .insert(header::SET_COOKIE, session_cookie(&st.cfg, &token));
     Ok(resp)
@@ -545,7 +567,12 @@ async fn logout(State(st): State<AppState>, a: Auth) -> ApiResult<Response> {
 }
 
 async fn me(State(st): State<AppState>, a: Auth) -> Json<Value> {
-    let mut v = me_json(&st, &a);
+    Json(full_me(&st, &a).await)
+}
+
+/// Who is signed in, with the number of networks and the photo.
+async fn full_me(st: &AppState, a: &Auth) -> Value {
+    let mut v = me_json(st, a);
     let uid = a.user.id;
     let n = st
         .ctx
@@ -561,7 +588,7 @@ async fn me(State(st): State<AppState>, a: Auth) -> Json<Value> {
         .await
         .unwrap_or(None);
     v["user"]["avatar"] = json!(avatar_url(uid, ver));
-    Json(v)
+    v
 }
 
 // ------------------------------------------------------------- dashboard
@@ -652,24 +679,25 @@ async fn dashboard(State(st): State<AppState>, a: Auth) -> ApiResult<Json<Value>
     Ok(Json(v))
 }
 
-/// Well-known networks for the "add network" wizard.
+/// Templates for the "add network" wizard, by how the network identifies
+/// you (its services), not by network: the server is always typed by the
+/// user.
 async fn presets() -> Json<Value> {
     Json(json!([
-        { "name": "libera", "label": "Libera.Chat", "host": "irc.libera.chat", "port": 6697, "tls": true, "sasl": true, "description": "Free software communities and open source projects" },
-        { "name": "oftc", "label": "OFTC", "host": "irc.oftc.net", "port": 6697, "tls": true, "sasl": false, "description": "Debian, Tor, the Linux kernel and other projects",
-          "service": { "bot": "NickServ", "template": "/msg NickServ IDENTIFY {pass} {user}" } },
-        { "name": "efnet", "label": "EFnet", "host": "irc.efnet.org", "port": 6697, "tls": true, "sasl": false, "description": "One of the oldest networks" },
-        { "name": "ircnet", "label": "IRCnet", "host": "open.ircnet.net", "port": 6697, "tls": true, "sasl": false, "description": "Historic network, very popular in Europe" },
-        { "name": "freenode", "label": "freenode", "host": "irc.freenode.net", "port": 6697, "tls": true, "sasl": true, "description": "Historic network of projects and communities" },
-        { "name": "evilnet", "label": "EvilNet", "host": "irc.evilnet.org", "port": 6697, "tls": true, "sasl": false, "description": "Network with NickServ services",
+        { "name": "sasl", "label": "SASL", "host": "", "port": 6697, "tls": true, "sasl": true,
+          "description": "Account and password with SASL, the modern way, on networks with NickServ that support it" },
+        { "name": "nickserv", "label": "NickServ", "host": "", "port": 6697, "tls": true, "sasl": false,
+          "description": "Identify with NickServ after connecting (Anope, Atheme and similar services)",
           "service": { "bot": "NickServ", "template": "/msg NickServ IDENTIFY {user} {pass}" } },
-        { "name": "rizon", "label": "Rizon", "host": "irc.rizon.net", "port": 6697, "tls": true, "sasl": true, "description": "Anime, games and all kinds of communities" },
-        { "name": "undernet", "label": "Undernet", "host": "irc.undernet.org", "port": 6667, "tls": false, "sasl": false, "description": "Classic network with all kinds of channels",
+        { "name": "x", "label": "X", "host": "", "port": 6667, "tls": false, "sasl": false,
+          "description": "Log in to X while connecting (Login on Connect) and hide your IP",
           "service": { "bot": "X", "server_password": "+x! {user} {pass}" } },
-        { "name": "quakenet", "label": "QuakeNet", "host": "irc.quakenet.org", "port": 6667, "tls": false, "sasl": false, "description": "Games and European communities",
+        { "name": "q", "label": "Q", "host": "", "port": 6667, "tls": false, "sasl": false,
+          "description": "Log in to Q after connecting and hide your IP",
           "service": { "bot": "Q", "template": "/msg Q@CServe.quakenet.org AUTH {user} {pass}\n/mode $nick +x" } },
-        { "name": "dalnet", "label": "DALnet", "host": "irc.dal.net", "port": 6697, "tls": true, "sasl": true, "description": "Social and support communities" },
-        { "name": "hackint", "label": "hackint", "host": "irc.hackint.org", "port": 6697, "tls": true, "sasl": true, "description": "Hackerspaces and technical communities" }
+        { "name": "authserv", "label": "AuthServ", "host": "", "port": 6697, "tls": true, "sasl": false,
+          "description": "Log in to AuthServ after connecting (srvx services)",
+          "service": { "bot": "AuthServ", "template": "/msg AuthServ AUTH {user} {pass}" } }
     ]))
 }
 
@@ -2285,10 +2313,18 @@ async fn get_user(
 #[derive(Deserialize)]
 struct CreateUserReq {
     username: String,
+    /// Not needed with `invite`: the user chooses it from the e-mail.
+    #[serde(default)]
     password: String,
     role: Option<String>,
     max_networks: Option<i64>,
     max_clients: Option<i64>,
+    /// Recovery e-mail (optional).
+    #[serde(default)]
+    email: String,
+    /// E-mail an invitation to choose the password.
+    #[serde(default)]
+    invite: bool,
 }
 
 async fn create_user(
@@ -2302,8 +2338,21 @@ async fn create_user(
     if !a.role.can_manage_role(role) {
         return Err(ApiError::forbidden());
     }
-    crypto::check_password_policy(&req.password)?;
-    let hash = crypto::hash_password(&req.password)?;
+    let email = req.email.trim().to_string();
+    if req.invite && email.is_empty() {
+        return Err(ApiError::bad("An invitation needs an e-mail address"));
+    }
+    // Invited: a random password nobody knows until the user chooses one.
+    let password = if req.invite && req.password.is_empty() {
+        super::random_token()
+    } else {
+        req.password.clone()
+    };
+    crypto::check_password_policy(&password)?;
+    if !email.is_empty() {
+        super::mail_api::valid_email(&email)?;
+    }
+    let hash = crypto::hash_password(&password)?;
     let name = req.username.trim().to_string();
     let upd = UserUpdate {
         max_networks: Some(req.max_networks),
@@ -2326,6 +2375,18 @@ async fn create_user(
         format!("{} role={}", u.username, u.role),
     )
     .await;
+    if !email.is_empty() {
+        super::mail_api::set_email(&st, u.id, &email).await?;
+    }
+    if req.invite {
+        // The account exists either way; the panel offers to send it again.
+        if let Err(e) = super::mail_api::send_invite(&st, &a.user, &u).await {
+            return Err(ApiError::bad(format!(
+                "User {} created, but the invitation was not sent: {}",
+                u.username, e.message
+            )));
+        }
+    }
     Ok((StatusCode::CREATED, Json(user_view(&st.ctx, &u, 0))))
 }
 
@@ -2494,10 +2555,19 @@ async fn get_avatar(
     Ok((
         [
             (header::CONTENT_TYPE, mime),
-            (header::CACHE_CONTROL, "private, max-age=31536000, immutable".to_string()),
+            (
+                header::CACHE_CONTROL,
+                "private, max-age=31536000, immutable".to_string(),
+            ),
             (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
-            (header::CONTENT_SECURITY_POLICY, "default-src 'none'; sandbox".to_string()),
-            (header::CONTENT_DISPOSITION, "inline; filename=\"avatar\"".to_string()),
+            (
+                header::CONTENT_SECURITY_POLICY,
+                "default-src 'none'; sandbox".to_string(),
+            ),
+            (
+                header::CONTENT_DISPOSITION,
+                "inline; filename=\"avatar\"".to_string(),
+            ),
         ],
         data,
     )
@@ -2521,7 +2591,13 @@ async fn delete_user_avatar(
         if !a.role.can_manage_role(Role::from_db(&target.role)) {
             return Err(ApiError::forbidden());
         }
-        audit(&st.ctx, &a.user, "user.avatar_delete", target.username.clone()).await;
+        audit(
+            &st.ctx,
+            &a.user,
+            "user.avatar_delete",
+            target.username.clone(),
+        )
+        .await;
     }
     st.ctx.db.call(move |c| db::delete_avatar(c, id)).await?;
     Ok(Json(json!({ "avatar": null })))
@@ -2802,6 +2878,99 @@ async fn security_overview(
     })))
 }
 
+// ------------------------------------------------------- raw traffic
+
+#[derive(Deserialize)]
+struct RawStartReq {
+    #[serde(default = "ten")]
+    minutes: u64,
+}
+fn ten() -> u64 {
+    10
+}
+
+/// Starts (or extends) a capture of a network's raw traffic: its owner, or
+/// an administrator of every network.
+async fn raw_start(
+    State(st): State<AppState>,
+    a: Auth,
+    Path(id): Path<i64>,
+    Json(req): Json<RawStartReq>,
+) -> ApiResult<Json<Value>> {
+    let (n, owner) = load_network(&st.ctx, &a, id, true).await?;
+    st.ctx.raw.start(id, req.minutes);
+    audit(
+        &st.ctx,
+        &a.user,
+        "network.raw_capture",
+        format!(
+            "{owner}/{} {} min",
+            n.name,
+            req.minutes.clamp(1, crate::rawlog::MAX_MINUTES)
+        ),
+    )
+    .await;
+    Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Deserialize)]
+struct RawReadQuery {
+    #[serde(default)]
+    since: u64,
+}
+
+async fn raw_read(
+    State(st): State<AppState>,
+    a: Auth,
+    Path(id): Path<i64>,
+    Query(q): Query<RawReadQuery>,
+) -> ApiResult<Json<Value>> {
+    load_network(&st.ctx, &a, id, true).await?;
+    let (lines, left) = st.ctx.raw.read(id, q.since);
+    Ok(Json(json!({ "lines": lines, "seconds_left": left })))
+}
+
+async fn raw_stop(
+    State(st): State<AppState>,
+    a: Auth,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Value>> {
+    load_network(&st.ctx, &a, id, true).await?;
+    st.ctx.raw.stop(id);
+    Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Deserialize)]
+struct DnsblCheckReq {
+    ip: String,
+    /// The zones being edited (not saved yet); empty: the saved ones.
+    #[serde(default)]
+    zones: Vec<String>,
+}
+
+/// Looks an address up in the blocklists now (no cache), to try the zones.
+async fn dnsbl_check_ip(
+    State(st): State<AppState>,
+    a: Auth,
+    Json(req): Json<DnsblCheckReq>,
+) -> ApiResult<Json<Value>> {
+    a.require(Perm::ManageSecurity)?;
+    let ip: std::net::IpAddr = req
+        .ip
+        .trim()
+        .parse()
+        .map_err(|_| ApiError::bad("Invalid IP address"))?;
+    let mut s = st.ctx.settings.get().dnsbl;
+    if !req.zones.is_empty() {
+        s.zones = req.zones;
+    }
+    for z in &s.zones {
+        crate::dnsbl::parse_zone(z).map_err(|e| ApiError::bad(e.to_string()))?;
+    }
+    let zone = crate::dnsbl::check(&s, ip).await;
+    Ok(Json(json!({ "listed": zone.is_some(), "zone": zone })))
+}
+
 async fn unblock_ip(
     State(st): State<AppState>,
     a: Auth,
@@ -2855,12 +3024,16 @@ async fn put_settings(
     let old = st.ctx.settings.get();
     st.ctx.settings.save(&st.ctx.db, new.clone()).await?;
     st.ctx.apply_settings();
+    if old.dnsbl != new.dnsbl {
+        // New zones or exceptions: forget the old answers.
+        st.ctx.dnsbl.clear();
+    }
     let mut changed = Vec::new();
     let (o, n) = (
         serde_json::to_value(&old).unwrap_or_default(),
         serde_json::to_value(&new).unwrap_or_default(),
     );
-    for section in ["history", "limits", "general", "alerts"] {
+    for section in ["history", "limits", "general", "alerts", "dnsbl"] {
         if let (Some(os), Some(ns)) = (o[section].as_object(), n[section].as_object()) {
             for (k, v) in ns {
                 if os.get(k) != Some(v) {
@@ -2919,9 +3092,13 @@ async fn system_info(State(st): State<AppState>, a: Auth) -> ApiResult<Json<Valu
 }
 
 async fn openapi() -> Response {
-    (
-        [(header::CONTENT_TYPE, "application/json")],
-        include_str!("../../../../docs/openapi.json"),
-    )
-        .into_response()
+    // The version shown is always the running one.
+    static DOC: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    let doc = DOC.get_or_init(|| {
+        let mut v: Value =
+            serde_json::from_str(include_str!("../../../../docs/openapi.json")).unwrap_or_default();
+        v["info"]["version"] = json!(crate::network::VERSION);
+        v.to_string()
+    });
+    ([(header::CONTENT_TYPE, "application/json")], doc.clone()).into_response()
 }

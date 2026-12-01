@@ -29,6 +29,11 @@ struct Resp {
 
 impl T {
     async fn new() -> T {
+        T::new_with("").await
+    }
+
+    /// With extra lines for the `[web]` section.
+    async fn new_with(web_extra: &str) -> T {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("xbnc.toml");
         std::fs::write(
@@ -43,6 +48,7 @@ impl T {
                 address = "127.0.0.1:0"
                 [web]
                 address = "127.0.0.1:0"
+                {web_extra}
                 [limits]
                 login_max_failures = 3
                 "#,
@@ -813,7 +819,7 @@ async fn settings_apply_live() {
     );
 
     let sys = t.get(&root, "/api/v1/system").await;
-    assert_eq!(sys.body["database"]["schema_version"], 11);
+    assert_eq!(sys.body["database"]["schema_version"], 14);
     let dash = t.get(&root, "/api/v1/dashboard").await;
     assert_eq!(dash.body["scope"], "global");
     assert!(dash.body["system"]["users"].as_i64().unwrap() >= 2);
@@ -919,6 +925,11 @@ async fn panel_and_openapi_are_served() {
         .req(Method::GET, "/api/v1/openapi.json", None, None, None)
         .await;
     assert!(spec.body["openapi"].as_str().unwrap().starts_with("3."));
+    assert_eq!(
+        spec.body["info"]["version"],
+        xbncd::network::VERSION,
+        "the running version"
+    );
     assert_eq!(
         t.req(Method::GET, "/api/v1/health", None, None, None)
             .await
@@ -1665,46 +1676,701 @@ async fn profile_photos() {
             if let Some(c) = csrf {
                 b = b.header("x-csrf-token", c);
             }
-            let r = app.oneshot(b.body(Body::from(body)).unwrap()).await.unwrap();
+            let r = app
+                .oneshot(b.body(Body::from(body)).unwrap())
+                .await
+                .unwrap();
             let st = r.status();
             let bytes = r.into_body().collect().await.unwrap().to_bytes();
-            (st, serde_json::from_slice::<Value>(&bytes).unwrap_or(Value::Null))
+            (
+                st,
+                serde_json::from_slice::<Value>(&bytes).unwrap_or(Value::Null),
+            )
         }
     };
     // Without the CSRF token nothing is stored.
     let (st, _) = put("image/png", png.clone(), None).await;
     assert_eq!(st, StatusCode::FORBIDDEN);
     // Not an image, or not the type it claims.
-    let (st, b) = put("image/png", b"<svg onload=alert(1)>".to_vec(), Some(s.csrf.clone())).await;
+    let (st, b) = put(
+        "image/png",
+        b"<svg onload=alert(1)>".to_vec(),
+        Some(s.csrf.clone()),
+    )
+    .await;
     assert_eq!(st, StatusCode::BAD_REQUEST, "{b}");
     let (st, _) = put("image/jpeg", png.clone(), Some(s.csrf.clone())).await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
     let (st, b) = put("image/png", png.clone(), Some(s.csrf.clone())).await;
     assert_eq!(st, StatusCode::OK, "{b}");
     let url = b["avatar"].as_str().unwrap().to_string();
-    assert!(url.starts_with(&format!("/api/v1/users/{ana}/avatar?v=")), "{url}");
-    let me = t.req(Method::GET, "/api/v1/auth/me", Some(&s.cookie), None, None).await;
+    assert!(
+        url.starts_with(&format!("/api/v1/users/{ana}/avatar?v=")),
+        "{url}"
+    );
+    let me = t
+        .req(Method::GET, "/api/v1/auth/me", Some(&s.cookie), None, None)
+        .await;
     assert_eq!(me.body["user"]["avatar"], url.as_str());
+    // Signing in again answers with the photo too (whatever the language:
+    // the panel shows it straight away, without a reload).
+    for lang in ["", "es", "en"] {
+        let r = t
+            .send(
+                &s,
+                Method::PUT,
+                "/api/v1/me/language",
+                json!({ "language": lang }),
+            )
+            .await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.raw);
+        let r = t
+            .req(
+                Method::POST,
+                "/api/v1/auth/login",
+                None,
+                None,
+                Some(json!({"username": "ana", "password": PW})),
+            )
+            .await;
+        assert_eq!(
+            r.body["user"]["avatar"],
+            url.as_str(),
+            "language {lang:?}: {}",
+            r.raw
+        );
+    }
     let got = t.req(Method::GET, &url, Some(&s.cookie), None, None).await;
     assert_eq!(got.status, StatusCode::OK);
     assert_eq!(got.headers[header::CONTENT_TYPE], "image/png");
     assert_eq!(got.headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
-    assert!(got.headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap().contains("sandbox"));
+    assert!(got.headers[header::CONTENT_SECURITY_POLICY]
+        .to_str()
+        .unwrap()
+        .contains("sandbox"));
     // Another user cannot fetch it; an administrator can, and sees it listed.
     let bob = t.login("bob").await;
-    let r = t.req(Method::GET, &url, Some(&bob.cookie), None, None).await;
+    let r = t
+        .req(Method::GET, &url, Some(&bob.cookie), None, None)
+        .await;
     assert_eq!(r.status, StatusCode::FORBIDDEN);
     let boss = t.login("boss").await;
-    assert_eq!(t.req(Method::GET, &url, Some(&boss.cookie), None, None).await.status, StatusCode::OK);
-    let users = t.req(Method::GET, "/api/v1/users", Some(&boss.cookie), None, None).await;
-    let row = users.body.as_array().unwrap().iter().find(|u| u["id"] == ana).unwrap().clone();
+    assert_eq!(
+        t.req(Method::GET, &url, Some(&boss.cookie), None, None)
+            .await
+            .status,
+        StatusCode::OK
+    );
+    let users = t
+        .req(Method::GET, "/api/v1/users", Some(&boss.cookie), None, None)
+        .await;
+    let row = users
+        .body
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["id"] == ana)
+        .unwrap()
+        .clone();
     assert_eq!(row["avatar"], url.as_str());
     // The administrator removes it.
     let r = t
-        .req(Method::DELETE, &format!("/api/v1/users/{ana}/avatar"), Some(&boss.cookie), Some(&boss.csrf), None)
+        .req(
+            Method::DELETE,
+            &format!("/api/v1/users/{ana}/avatar"),
+            Some(&boss.cookie),
+            Some(&boss.csrf),
+            None,
+        )
         .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.raw);
-    assert_eq!(t.req(Method::GET, &url, Some(&s.cookie), None, None).await.status, StatusCode::NOT_FOUND);
-    let me = t.req(Method::GET, "/api/v1/auth/me", Some(&s.cookie), None, None).await;
+    assert_eq!(
+        t.req(Method::GET, &url, Some(&s.cookie), None, None)
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
+    let me = t
+        .req(Method::GET, "/api/v1/auth/me", Some(&s.cookie), None, None)
+        .await;
     assert!(me.body["user"]["avatar"].is_null());
+}
+
+/// A tiny SMTP server that keeps every message it receives (whole
+/// sessions, so the AUTH line can be checked too).
+async fn fake_smtp() -> (u16, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    let got = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let g = got.clone();
+    tokio::spawn(async move {
+        loop {
+            let Ok((s, _)) = l.accept().await else { return };
+            let g = g.clone();
+            tokio::spawn(async move {
+                let mut s = BufReader::new(s);
+                s.get_mut().write_all(b"220 hi\r\n").await.unwrap();
+                let mut all = String::new();
+                let mut in_data = false;
+                loop {
+                    let mut line = String::new();
+                    if s.read_line(&mut line).await.unwrap_or(0) == 0 {
+                        break;
+                    }
+                    all.push_str(&line);
+                    if in_data {
+                        if line == ".\r\n" {
+                            in_data = false;
+                            s.get_mut().write_all(b"250 queued\r\n").await.unwrap();
+                        }
+                        continue;
+                    }
+                    let reply: &[u8] = if line.starts_with("EHLO") {
+                        b"250-hi\r\n250 AUTH PLAIN\r\n"
+                    } else if line.starts_with("AUTH") {
+                        b"235 ok\r\n"
+                    } else if line.starts_with("DATA") {
+                        in_data = true;
+                        b"354 go\r\n"
+                    } else if line.starts_with("QUIT") {
+                        let _ = s.get_mut().write_all(b"221 bye\r\n").await;
+                        break;
+                    } else {
+                        b"250 ok\r\n"
+                    };
+                    s.get_mut().write_all(reply).await.unwrap();
+                }
+                g.lock().unwrap().push(all);
+            });
+        }
+    });
+    (port, got)
+}
+
+/// Waits until the fake server has `n` messages.
+async fn mails(got: &std::sync::Arc<std::sync::Mutex<Vec<String>>>, n: usize) -> Vec<String> {
+    for _ in 0..100 {
+        if got.lock().unwrap().len() >= n {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    got.lock().unwrap().clone()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn mail_server_and_password_reset() {
+    let t = T::new_with(r#"public_url = "https://bnc.example.org""#).await;
+    let (port, got) = fake_smtp().await;
+    t.add_user("boss", "superadmin");
+    t.add_user("ana", "user");
+    let boss = t.login("boss").await;
+    let ana = t.login("ana").await;
+
+    // No mail server yet: no reset links either.
+    let r = t.get(&boss, "/api/v1/settings/smtp").await;
+    assert_eq!(r.body["source"], "none", "{}", r.raw);
+    let r = t
+        .req(Method::GET, "/api/v1/auth/reset", None, None, None)
+        .await;
+    assert_eq!(r.body["available"], false);
+    // Only superadministrators see or change the mail server.
+    let r = t.get(&ana, "/api/v1/settings/smtp").await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+
+    let smtp = |pw: &str, host: &str| {
+        json!({"host": host, "port": port, "security": "none", "username": "mailer",
+               "password": pw, "from": "xbnc@example.org"})
+    };
+    let r = t
+        .send(
+            &boss,
+            Method::PUT,
+            "/api/v1/settings/smtp",
+            smtp("", "127.0.0.1"),
+        )
+        .await;
+    assert_eq!(
+        r.status,
+        StatusCode::BAD_REQUEST,
+        "a new server needs its password"
+    );
+    let r = t
+        .send(
+            &boss,
+            Method::PUT,
+            "/api/v1/settings/smtp",
+            smtp("s3cret", "127.0.0.1"),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.raw);
+    let r = t.get(&boss, "/api/v1/settings/smtp").await;
+    assert_eq!(r.body["source"], "panel");
+    assert_eq!(r.body["smtp"]["password_set"], true);
+    assert!(!r.raw.contains("s3cret"), "the password is never sent back");
+    // The same server keeps its password; another server does not get it.
+    let r = t
+        .send(
+            &boss,
+            Method::PUT,
+            "/api/v1/settings/smtp",
+            smtp("", "127.0.0.1"),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.raw);
+    let r = t
+        .send(
+            &boss,
+            Method::PUT,
+            "/api/v1/settings/smtp",
+            smtp("", "localhost"),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let bad = json!({"host": "evil\r\nhost", "port": port, "security": "none", "username": "",
+                     "password": "", "from": "xbnc@example.org"});
+    let r = t
+        .send(&boss, Method::PUT, "/api/v1/settings/smtp", bad)
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+
+    // Test e-mail through the stored server, with its stored password.
+    let r = t
+        .send(
+            &boss,
+            Method::POST,
+            "/api/v1/settings/smtp/test",
+            json!({"to": "boss@example.org"}),
+        )
+        .await;
+    assert_eq!(r.body["ok"], true, "{}", r.raw);
+    let m = mails(&got, 1).await;
+    assert!(m[0].contains("RCPT TO:<boss@example.org>"), "{}", m[0]);
+    assert!(m[0].contains("Subject: xBNC: test e-mail"), "{}", m[0]);
+    use base64::Engine;
+    let auth = base64::engine::general_purpose::STANDARD.encode("\0mailer\0s3cret");
+    assert!(m[0].contains(&format!("AUTH PLAIN {auth}")), "{}", m[0]);
+
+    // Recovery address: changing it needs the password.
+    let r = t
+        .send(
+            &ana,
+            Method::PUT,
+            "/api/v1/me/email",
+            json!({"email": "ana@example.org", "current_password": "wrong"}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = t
+        .send(
+            &ana,
+            Method::PUT,
+            "/api/v1/me/email",
+            json!({"email": "ana@example.org", "current_password": PW}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.raw);
+    let r = t.get(&ana, "/api/v1/me/email").await;
+    assert_eq!(r.body["email"], "ana@example.org");
+    assert_eq!(r.body["reset_available"], true);
+    let r = t
+        .req(Method::GET, "/api/v1/auth/reset", None, None, None)
+        .await;
+    assert_eq!(r.body["available"], true);
+
+    // Asking for a link answers the same for an unknown account.
+    let ask = |name: &str| json!({"username": name});
+    let r1 = t
+        .req(
+            Method::POST,
+            "/api/v1/auth/reset/request",
+            None,
+            None,
+            Some(ask("nobody")),
+        )
+        .await;
+    let r2 = t
+        .req(
+            Method::POST,
+            "/api/v1/auth/reset/request",
+            None,
+            None,
+            Some(ask("ANA")),
+        )
+        .await;
+    assert_eq!(r1.status, StatusCode::OK);
+    assert_eq!(r1.raw, r2.raw);
+    let m = mails(&got, 2).await;
+    assert_eq!(m.len(), 2, "only the real account got an e-mail");
+    let mail = &m[1];
+    assert!(mail.contains("RCPT TO:<ana@example.org>"), "{mail}");
+    let at = mail
+        .find("https://bnc.example.org/reset#")
+        .expect("link in the e-mail");
+    let token: String = mail[at + "https://bnc.example.org/reset#".len()..]
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    assert!(token.len() >= 40, "{token}");
+    // A second request right away sends nothing (one link per 2 minutes).
+    t.req(
+        Method::POST,
+        "/api/v1/auth/reset/request",
+        None,
+        None,
+        Some(ask("ana")),
+    )
+    .await;
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    assert_eq!(got.lock().unwrap().len(), 2);
+
+    let check = |tok: &str| json!({"token": tok});
+    let r = t
+        .req(
+            Method::POST,
+            "/api/v1/auth/reset/check",
+            None,
+            None,
+            Some(check(&token)),
+        )
+        .await;
+    assert_eq!(r.body["valid"], true);
+    let r = t
+        .req(
+            Method::POST,
+            "/api/v1/auth/reset/check",
+            None,
+            None,
+            Some(check("nope")),
+        )
+        .await;
+    assert_eq!(r.body["valid"], false);
+    let confirm = |pw: &str| json!({"token": token, "password": pw});
+    let r = t
+        .req(
+            Method::POST,
+            "/api/v1/auth/reset/confirm",
+            None,
+            None,
+            Some(confirm("short")),
+        )
+        .await;
+    assert_eq!(
+        r.status,
+        StatusCode::BAD_REQUEST,
+        "the password rules apply"
+    );
+    let r = t
+        .req(
+            Method::POST,
+            "/api/v1/auth/reset/confirm",
+            None,
+            None,
+            Some(confirm("brand-new-pass-9")),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.raw);
+    // The old session is closed, the new password works, the link is used up.
+    let r = t.get(&ana, "/api/v1/auth/me").await;
+    assert_eq!(r.status, StatusCode::UNAUTHORIZED);
+    t.login_with("ana", "brand-new-pass-9").await;
+    let r = t
+        .req(
+            Method::POST,
+            "/api/v1/auth/reset/confirm",
+            None,
+            None,
+            Some(confirm("another-pass-99")),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    // The owner is told that the password changed.
+    let m = mails(&got, 3).await;
+    assert!(
+        m[2].contains("Subject: xBNC: your password was changed"),
+        "{}",
+        m[2]
+    );
+
+    // Removing the panel settings goes back to xbnc.toml (none here).
+    let r = t
+        .req(
+            Method::DELETE,
+            "/api/v1/settings/smtp",
+            Some(&boss.cookie),
+            Some(&boss.csrf),
+            None,
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    let r = t.get(&boss, "/api/v1/settings/smtp").await;
+    assert_eq!(r.body["source"], "none");
+    t.running.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sign_in_notices_and_own_mail_server() {
+    let t = T::new().await;
+    let (port, got) = fake_smtp().await;
+    t.add_user("boss", "superadmin");
+    t.add_user("ana", "user");
+    let boss = t.login("boss").await;
+    let smtp = json!({"host": "127.0.0.1", "port": port, "security": "none", "username": "",
+                      "password": "", "from": "xbnc@example.org"});
+    let r = t
+        .send(&boss, Method::PUT, "/api/v1/settings/smtp", smtp)
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.raw);
+
+    let ana = t.login("ana").await;
+    let r = t.get(&ana, "/api/v1/me/notifications").await;
+    assert_eq!(
+        r.body["email_available"], true,
+        "the panel mail server counts"
+    );
+    let mut s = r.body["settings"].clone();
+    assert_eq!(s["login_notice"], "new", "new addresses by default");
+    s["enabled"] = json!(true);
+    s["push"] = json!(false);
+    s["email"] = json!("ana@example.org");
+    s["login_notice"] = json!("bogus");
+    let r = t
+        .send(&ana, Method::PUT, "/api/v1/me/notifications", s.clone())
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+
+    // The user's own mail server: public, encrypted, usual ports only.
+    for (host, port, sec) in [
+        ("127.0.0.1", 587, "starttls"),
+        ("192.168.1.10", 587, "starttls"),
+        ("smtp.example.org", 587, "none"),
+        ("smtp.example.org", 22, "tls"),
+        ("bad host", 587, "tls"),
+    ] {
+        let mut own = s.clone();
+        own["login_notice"] = json!("new");
+        own["smtp_host"] = json!(host);
+        own["smtp_port"] = json!(port);
+        own["smtp_security"] = json!(sec);
+        own["smtp_username"] = json!("ana@example.org");
+        own["smtp_password"] = json!("pw");
+        let r = t
+            .send(&ana, Method::PUT, "/api/v1/me/notifications", own)
+            .await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{host}:{port} {sec}");
+    }
+    let mut own = s.clone();
+    own["login_notice"] = json!("new");
+    own["smtp_host"] = json!("smtp.example.org");
+    own["smtp_port"] = json!(465);
+    own["smtp_security"] = json!("tls");
+    own["smtp_username"] = json!("ana@example.org");
+    own["smtp_password"] = json!("own-secret");
+    let r = t
+        .send(&ana, Method::PUT, "/api/v1/me/notifications", own.clone())
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.raw);
+    assert_eq!(r.body["settings"]["smtp_password"], "…", "never sent back");
+    assert!(!r.raw.contains("own-secret"));
+    // "…" keeps it for the same server; another server needs it typed.
+    let mut keep = r.body["settings"].clone();
+    let r = t
+        .send(&ana, Method::PUT, "/api/v1/me/notifications", keep.clone())
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.raw);
+    keep["smtp_host"] = json!("smtp.other.example.org");
+    let r = t
+        .send(&ana, Method::PUT, "/api/v1/me/notifications", keep)
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    // Back to the server's mail server, telling about every sign-in.
+    let mut all = s.clone();
+    all["login_notice"] = json!("all");
+    let r = t
+        .send(&ana, Method::PUT, "/api/v1/me/notifications", all)
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.raw);
+    assert_eq!(r.body["settings"]["smtp_host"], "");
+
+    t.login("ana").await;
+    let m = mails(&got, 1).await;
+    assert_eq!(m.len(), 1, "one notice for the sign-in");
+    assert!(m[0].contains("RCPT TO:<ana@example.org>"), "{}", m[0]);
+    assert!(
+        m[0].contains("Subject: xBNC: New sign-in to ana"),
+        "{}",
+        m[0]
+    );
+    assert!(m[0].contains("127.0.0.1"), "{}", m[0]);
+
+    // "new": the same address again is not news.
+    let mut new = s.clone();
+    new["login_notice"] = json!("new");
+    let r = t
+        .send(&ana, Method::PUT, "/api/v1/me/notifications", new)
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.raw);
+    t.login("ana").await;
+    tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+    assert_eq!(got.lock().unwrap().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn invitations_and_recovery_addresses_set_by_admins() {
+    let t = T::new_with(r#"public_url = "https://bnc.example.org""#).await;
+    let (port, got) = fake_smtp().await;
+    t.add_user("boss", "superadmin");
+    t.add_user("ana", "user");
+    let boss = t.login("boss").await;
+    let ana = t.login("ana").await;
+
+    // Without a mail server an invitation cannot go out, and says why;
+    // the account is created anyway.
+    let r = t
+        .send(
+            &boss,
+            Method::POST,
+            "/api/v1/users",
+            json!({"username": "early", "email": "early@example.org", "invite": true}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.raw);
+    assert!(
+        r.raw.contains("created, but the invitation was not sent"),
+        "{}",
+        r.raw
+    );
+
+    let smtp = json!({"host": "127.0.0.1", "port": port, "security": "none", "username": "",
+                      "password": "", "from": "xbnc@example.org"});
+    assert_eq!(
+        t.send(&boss, Method::PUT, "/api/v1/settings/smtp", smtp)
+            .await
+            .status,
+        StatusCode::OK
+    );
+
+    // An invitation needs an address; bad addresses are refused before creating.
+    let r = t
+        .send(
+            &boss,
+            Method::POST,
+            "/api/v1/users",
+            json!({"username": "x1", "invite": true}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = t
+        .send(
+            &boss,
+            Method::POST,
+            "/api/v1/users",
+            json!({"username": "x2", "password": "long-enough-pass-1", "email": "not an address"}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = t.get(&boss, "/api/v1/users").await;
+    assert!(
+        !r.raw.contains("\"x2\""),
+        "nothing created for a bad address"
+    );
+
+    // Invited without a password: the e-mail carries a 48-hour link.
+    let r = t
+        .send(
+            &boss,
+            Method::POST,
+            "/api/v1/users",
+            json!({"username": "newbie", "email": "newbie@example.org", "invite": true}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.raw);
+    let id = r.body["id"].as_i64().unwrap();
+    let m = mails(&got, 1).await;
+    assert!(m[0].contains("RCPT TO:<newbie@example.org>"), "{}", m[0]);
+    assert!(m[0].contains("Subject: xBNC: your new account"), "{}", m[0]);
+    let at = m[0].find("https://bnc.example.org/reset#").unwrap();
+    let token: String = m[0][at + "https://bnc.example.org/reset#".len()..]
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    let r = t
+        .req(
+            Method::POST,
+            "/api/v1/auth/reset/check",
+            None,
+            None,
+            Some(json!({"token": token})),
+        )
+        .await;
+    assert_eq!(r.body["purpose"], "invite", "{}", r.raw);
+    let r = t
+        .req(
+            Method::POST,
+            "/api/v1/auth/reset/confirm",
+            None,
+            None,
+            Some(json!({"token": token, "password": "my-own-pass-123"})),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.raw);
+    t.login_with("newbie", "my-own-pass-123").await;
+
+    // The administrator sees and changes the address; sends the invitation again.
+    let r = t.get(&boss, &format!("/api/v1/users/{id}/email")).await;
+    assert_eq!(r.body["email"], "newbie@example.org");
+    assert_eq!(r.body["invite_available"], true);
+    let r = t
+        .send(
+            &boss,
+            Method::PUT,
+            &format!("/api/v1/users/{id}/email"),
+            json!({"email": "n2@example.org"}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.raw);
+    let r = t
+        .send(
+            &boss,
+            Method::POST,
+            &format!("/api/v1/users/{id}/invite"),
+            json!({}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.raw);
+    let m = mails(&got, 2).await;
+    assert!(m[1].contains("RCPT TO:<n2@example.org>"), "{}", m[1]);
+    // An ordinary user can do none of that for others.
+    let r = t.get(&ana, &format!("/api/v1/users/{id}/email")).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+    let r = t
+        .send(
+            &ana,
+            Method::PUT,
+            &format!("/api/v1/users/{id}/email"),
+            json!({"email": "evil@example.org"}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+    let r = t
+        .send(
+            &ana,
+            Method::POST,
+            &format!("/api/v1/users/{id}/invite"),
+            json!({}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+    // Their own address needs their xBNC password, said plainly.
+    let r = t
+        .send(
+            &ana,
+            Method::PUT,
+            "/api/v1/me/email",
+            json!({"email": "ana@example.org", "current_password": "mail-password"}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    assert!(r.raw.contains("not of the e-mail"), "{}", r.raw);
 }

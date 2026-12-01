@@ -2,7 +2,7 @@
 
 # Users, roles and security
 
-*Part of the xBNC 1.0.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 ### Roles
 
@@ -32,6 +32,7 @@ An administrator only manages roles below their own; nobody can change their own
 - Per-user quotas: networks (`max_networks`), devices (`max_clients`) and history space in MB (`max_history_mb`). Empty: the server's general value.
 - Suspending an account closes its access and disconnects its networks. Deleting it also removes its networks and history.
 - Changing or resetting the password closes the account's other panel sessions.
+- **Recovery e-mail**: each user can add one in *Your account* (changing it asks for the password), and administrators can set it when creating or editing a user and send an **invitation** (a link valid 48 hours to choose their own password). With a mail server and `public_url`, the sign-in page offers “Forgot your password?”: a link valid 30 minutes that works once, the answer is the same whether the account exists or not, and every session is closed after the change. Accounts whose password lives in LDAP are not reset here.
 
 ### Ways to sign in to the panel
 
@@ -48,6 +49,10 @@ An administrator only manages roles below their own; nobody can change their own
 | TLS | rustls, TLS 1.2 and 1.3 only. Towards the networks the certificate is verified with the system store, with no option to turn it off. A trusted certificate (addfingerprint) accepts only that exact SHA-256 fingerprint, and the signatures of the TLS handshake are still checked. |
 | Plain text | Forbidden on public addresses unless insecure = true is set explicitly. The default port without TLS only accepts the local network. |
 | Brute force | IP blocked after 5 failures in 10 minutes for 15 minutes (configurable), shared between IRC (PASS and SASL), the panel and API tokens. At most 16 unauthenticated IRC connections per IP. |
+| DNS blocklists (DNSBL) | Optional, in *Security → Blocklists (DNSBL)*: sign-ins from addresses listed in DroneBL or the lists you choose are refused, on the panel (password, passkey, OpenID Connect, tokens, reset links) and on IRC. Exceptions by CIDR, answers cached (60 minutes by default) and a button to check an address. If a list does not answer within 3 seconds, the sign-in goes ahead. |
+| IRC client certificates | An IRC client can sign in with a TLS certificate whose SHA-256 fingerprint is in *Your account → IRC client certificates* (adding one asks for the password), with SASL EXTERNAL or without a password. Only on IRC TLS ports of their own, never on the port shared with the panel. |
+| SASL towards the networks | SCRAM-SHA-256 when the network offers it (the password never travels, and the server's proof is checked), PLAIN over TLS otherwise, and EXTERNAL with a client certificate. |
+| Sign-in notices | Users can be told about sign-ins from new addresses, and administrators too, over IRC and the alert webhook. |
 | Logs | Passwords, AUTHENTICATE, OPER and messages to services (NickServ IDENTIFY, X LOGIN, Q AUTH…) are never logged, at any level. |
 | Input | Lines limited to 8703 bytes; any CR or LF inside a line cuts it, to prevent command injection; nicks, names and texts of modules and plugins validated. |
 | Resources | Limits on total connections and on clients and networks per user; bounded queues per client and towards the server; maximum registration time. |
@@ -64,7 +69,7 @@ An administrator only manages roles below their own; nobody can change their own
 | Log files | Paths built only from sanitised names (a channel cannot leave its folder), folders 0700 and files 0600. |
 | Plugins | WebAssembly in the Wasmi interpreter, with fuel (CPU) per event, 16 MB of memory, no access to files or a network of their own. Actions checked against the permissions. Only a superadministrator installs, seeing the SHA-256 fingerprint; a file that changes after installation is not loaded. Five failures in a row stop it. |
 | DCC | Offers from IRC cannot make xBNC connect to internal networks or to ports below 1024 (unless allowed). For your own sends it only connects back to your device's IP. Each port accepts a single connection, with a timeout, a size limit and closing when idle. |
-| Services login | On networks without NickServ (IRCnet, EFnet) automatic mode never sends the password. |
+| Services login | On networks without NickServ automatic mode never sends the password. |
 | Translations | Language files are data, not code: an IRC text with line breaks or control characters, or with placeholders different from the English ones, is ignored. Files of 2 MB at most and 100 languages. |
 | FiSH | Key exchange accepts 5 requests per minute and 100 keys per session; decrypted text cannot break lines. |
 | Webhooks | http(s) only, no user in the URL or control characters, certificate verified, no redirects followed, 10 s at most. |

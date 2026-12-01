@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Camera, Clock, FileDown, KeyRound, Languages, ShieldCheck, ShieldOff, StickyNote, Trash2 } from "lucide-react";
+import { Camera, Clock, FileDown, KeyRound, Languages, LifeBuoy, ShieldCheck, ShieldOff, StickyNote, Trash2 } from "lucide-react";
 import { api, errorText } from "../lib/api";
 import { useMe, useSession } from "../lib/session";
 import { useToast } from "../lib/toast";
@@ -30,6 +30,8 @@ export function ProfilePage() {
       <TimeZone />
       <Notifications />
       <ChangePassword />
+      <RecoveryEmail />
+      <ClientCerts />
       <TwoFactor />
       <Passkeys />
       <Notes />
@@ -407,6 +409,165 @@ function ChangePassword() {
         </div>
         <div className="row row-end">
           <button className="btn btn-primary" disabled={busy || mismatch}>{t("Change password")}</button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+interface ClientCert {
+  fingerprint: string;
+  label: string;
+  created_at: number;
+  last_used: number | null;
+}
+
+/** Certificates IRC clients log in with, without a password. */
+function ClientCerts() {
+  const toast = useToast();
+  const [data, setData] = useState<{ certs: ClientCert[]; available: boolean } | null>(null);
+  const [fp, setFp] = useState("");
+  const [label, setLabel] = useState("");
+  const [cur, setCur] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () =>
+    api
+      .get<{ certs: ClientCert[]; available: boolean }>("/me/client-certs")
+      .then(setData)
+      .catch(() => {});
+  useEffect(() => {
+    load();
+  }, []);
+  if (!data) return null;
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post("/me/client-certs", { fingerprint: fp, label, current_password: cur });
+      setFp("");
+      setLabel("");
+      setCur("");
+      toast.ok(t("Certificate added. Your IRC client can now connect without a password."));
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (c: ClientCert) => {
+    try {
+      await api.del(`/me/client-certs/${c.fingerprint}`);
+      await load();
+    } catch (err) {
+      toast.error(errorText(err));
+    }
+  };
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <div>
+          <h2 className="row" style={{ gap: 8 }}>
+            <KeyRound size={20} aria-hidden /> {t("IRC client certificates")}
+          </h2>
+          <p>{t("Your IRC client can log in with a certificate instead of the password: add its SHA-256 fingerprint here and connect to the SSL port without a password (or with SASL EXTERNAL).")}</p>
+        </div>
+      </div>
+      {!data.available && <Callout>{t("This server has no SSL port that asks for certificates (the port shared with the panel does not).")}</Callout>}
+      {data.certs.length > 0 && (
+        <ul className="plain-list" style={{ marginBottom: 12 }}>
+          {data.certs.map((c) => (
+            <li key={c.fingerprint} className="row">
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <b>{c.label}</b>{" "}
+                <span className="mono small faint" title={c.fingerprint}>
+                  {c.fingerprint.slice(0, 16)}…
+                </span>
+                <br />
+                <span className="small faint">{c.last_used ? t("Last used {when}", { when: formatDate(c.last_used) }) : t("Not used yet")}</span>
+              </span>
+              <button className="btn btn-ghost btn-sm" onClick={() => remove(c)} aria-label={t("Remove {name}", { name: c.label })}>
+                {t("Remove")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="stack" onSubmit={add}>
+        {error && <Callout kind="bad">{error}</Callout>}
+        <Field label={t("SHA-256 fingerprint")} value={fp} onChange={(e) => setFp(e.target.value)} mono placeholder="AB:CD:EF:…" autoComplete="off" hint={t("In HexChat: openssl x509 -in client.pem -noout -fingerprint -sha256")} />
+        <div className="grid-2">
+          <Field label={t("Name")} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder={t("Laptop")} />
+          <Field label={t("Your xBNC password")} type="password" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" hint={t("The one you use to sign in to this panel.")} />
+        </div>
+        <div className="row row-end">
+          <button className="btn btn-primary" disabled={busy || !fp.trim() || !cur}>
+            {t("Add certificate")}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+/** The address password reset links are sent to. */
+function RecoveryEmail() {
+  const toast = useToast();
+  const [saved, setSaved] = useState<{ email: string; reset_available: boolean } | null>(null);
+  const [email, setEmail] = useState("");
+  const [cur, setCur] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api
+      .get<{ email: string; reset_available: boolean }>("/me/email")
+      .then((r) => {
+        setSaved(r);
+        setEmail(r.email);
+      })
+      .catch(() => {});
+  }, []);
+  if (!saved) return null;
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.put<{ email: string }>("/me/email", { email: email.trim(), current_password: cur });
+      setSaved({ ...saved, email: r.email });
+      setCur("");
+      toast.ok(r.email ? t("Recovery e-mail saved.") : t("Recovery e-mail removed."));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const changed = email.trim() !== saved.email;
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <div>
+          <h2 className="row" style={{ gap: 8 }}>
+            <LifeBuoy size={20} aria-hidden /> {t("Recovery e-mail")}
+          </h2>
+          <p>{t("If you forget your password, the sign-in page can send a link to this address to choose a new one. Only you and xBNC see it.")}</p>
+          <p>{t("Only the address is written here, never the password of your e-mail.")}</p>
+        </div>
+      </div>
+      {!saved.reset_available && <Callout>{t("Password reset links are off on this server: it needs a mail server (Settings) and its public address (public_url).")}</Callout>}
+      <form className="stack" onSubmit={submit}>
+        {error && <Callout kind="bad">{error}</Callout>}
+        <div className="grid-2">
+          <Field label={t("E-mail")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} autoComplete="email" placeholder="you@example.org" />
+          <Field label={t("Your xBNC password")} type="password" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" required={changed} hint={t("The one you use to sign in to this panel, not the one of your e-mail. It is asked so that nobody else can change your recovery e-mail.")} />
+        </div>
+        <div className="row row-end">
+          <button className="btn btn-primary" disabled={busy || !changed || !cur}>
+            {email.trim() || !saved.email ? t("Save recovery e-mail") : t("Remove recovery e-mail")}
+          </button>
         </div>
       </form>
     </section>

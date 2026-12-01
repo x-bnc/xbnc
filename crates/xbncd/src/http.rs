@@ -93,8 +93,16 @@ pub fn redirect_target(from: &str, location: &str) -> Option<String> {
         if !u.tls {
             return None;
         }
-        let host = if u.host.contains(':') { format!("[{}]", u.host) } else { u.host };
-        let port = if u.port == 443 { String::new() } else { format!(":{}", u.port) };
+        let host = if u.host.contains(':') {
+            format!("[{}]", u.host)
+        } else {
+            u.host
+        };
+        let port = if u.port == 443 {
+            String::new()
+        } else {
+            format!(":{}", u.port)
+        };
         let next = format!("https://{host}{port}{location}");
         return Url::parse(&next).map(|_| next);
     }
@@ -328,7 +336,13 @@ mod tests {
             redirect_target(from, "https://example.org/x").as_deref(),
             Some("https://example.org/x")
         );
-        for bad in ["http://example.org/x", "//evil.example/x", "United_States", "", "https://a b"] {
+        for bad in [
+            "http://example.org/x",
+            "//evil.example/x",
+            "United_States",
+            "",
+            "https://a b",
+        ] {
             assert_eq!(redirect_target(from, bad), None, "{bad}");
         }
         assert_eq!(redirect_target("http://h/x", "/y"), None);

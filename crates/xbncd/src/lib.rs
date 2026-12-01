@@ -5,15 +5,16 @@
 
 pub mod alerts;
 pub mod auth;
+pub mod avatar;
 pub mod backup;
 pub mod bouncer;
 pub mod catalog;
-pub mod avatar;
 pub mod certs;
 pub mod config;
 pub mod crypto;
 pub mod db;
 pub mod dcc;
+pub mod dnsbl;
 pub mod downstream;
 pub mod events;
 pub mod fish;
@@ -31,8 +32,10 @@ pub mod perform;
 pub mod plugin_dev;
 pub mod plugins;
 pub mod push;
+pub mod rawlog;
 pub mod rbac;
 pub mod release;
+pub mod scram;
 pub mod server;
 pub mod settings;
 pub mod sql;

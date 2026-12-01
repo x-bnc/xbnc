@@ -1,6 +1,6 @@
 # Qué es xBNC
 
-*Parte de la documentación de xBNC 1.0.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Qué es xBNC](#intro)
 - [Cómo funciona](#how-it-works)
@@ -26,7 +26,7 @@ Se instala en un servidor propio (un VPS, una Raspberry Pi, un ordenador de casa
 
 ### Qué incluye
 
-- **Bouncer:** conexión permanente a varias redes por usuario, con TLS verificado, SASL PLAIN y EXTERNAL, reconexión automática con espera progresiva y protección anti-flood hacia el servidor.
+- **Bouncer:** conexión permanente a varias redes por usuario, con TLS verificado, SASL SCRAM-SHA-256, PLAIN y EXTERNAL, reconexión automática con espera progresiva y protección anti-flood hacia el servidor.
 - **Varios dispositivos a la vez:** lo que escribes en uno aparece en los demás, y cada uno lleva su propia cuenta de lo que ha leído.
 - **Historial:** canales y privados con búsqueda de texto completo, filtros, exportación en TXT y JSON, retención general y por canal, y cuotas por usuario.
 - **IRCv3 completo** con los servidores y con los clientes ([lista completa](IRCV3.md#ircv3)); los clientes clásicos ven el IRC de siempre.
@@ -38,7 +38,7 @@ Se instala en un servidor propio (un VPS, una Raspberry Pi, un ordenador de casa
 - **Administración:** panel web, API REST con tokens, WebSocket, métricas para Prometheus con panel de Grafana, alertas por panel, IRC y webhook.
 - **Seguridad:** Argon2id, credenciales cifradas, bloqueo de fuerza bruta, CSRF, CSP, servicio sin privilegios, plugins aislados y *fuzzing* continuo.
 
-> **Versión 1.0.0, estable.** Es la primera versión completa de xBNC, probada en redes reales antes de declararla estable. Qué se ha probado y cómo avisar de un problema: [Probado en redes reales](TESTING.md#beta).
+> **Versión 1.1.0, estable.** Es la primera versión completa de xBNC, probada en redes reales antes de declararla estable. Qué se ha probado y cómo avisar de un problema: [Probado en redes reales](TESTING.md#beta).
 
 <a id="how-it-works"></a>
 
@@ -47,10 +47,10 @@ Se instala en un servidor propio (un VPS, una Raspberry Pi, un ordenador de casa
 ```text
 Tus dispositivos                      xBNC                          Redes IRC
 
-Portátil · HexChat  ──┐      ┌─────────────────────┐       ┌──▶ Undernet
-Móvil    · Goguma   ──┼─────▶│ siempre conectado   │───────┼──▶ Libera.Chat
-Navegador · panel   ──┘      │ historial por equipo│       ├──▶ Rizon
-(apagado: no se pierde nada) │ módulos y plugins   │       └──▶ IRCnet…
+Portátil · HexChat  ──┐      ┌─────────────────────┐       ┌──▶ irc.ejemplo.org
+Móvil    · Goguma   ──┼─────▶│ siempre conectado   │───────┼──▶ irc.ejemplo.net
+Navegador · panel   ──┘      │ historial por equipo│       ├──▶ irc.ejemplo.com
+(apagado: no se pierde nada) │ módulos y plugins   │       └──▶ …
                              │ panel web y API     │
                              └─────────────────────┘
         TLS · usuario/red@dispositivo           TLS · SASL · servicios

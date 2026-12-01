@@ -4,11 +4,16 @@
 #
 # In order:
 #   1. --binary PATH, if given;
-#   2. the ready-made binary for this machine in bin/ (checked against
-#      bin/SHA256SUMS), unless --build was given or target/release/xbncd is
-#      newer (built here from changed code);
-#   3. target/release/xbncd, if it was already built;
-#   4. otherwise it builds it: scripts/prereqs.sh installs what is missing
+#   2. with --build, it builds it (step 6);
+#   3. the ready-made binary for this machine in bin/ (the .zip of a
+#      release; checked against bin/SHA256SUMS), unless target/release/xbncd
+#      was built here afterwards from the same code;
+#   4. target/release/xbncd, if it was built and no source file is newer
+#      (after "git pull" the changed files are newer, so it is rebuilt);
+#   5. a git clone exactly on a release tag (vX.Y.Z, without local changes)
+#      downloads the ready-made binary of that release from GitHub, checked
+#      against the release's SHA256SUMS and by its --version;
+#   6. otherwise it builds it: scripts/prereqs.sh installs what is missing
 #      (build tools and Rust) and cargo builds it as the owner of the
 #      source folder.
 # Sets BINARY to the result.
@@ -30,6 +35,15 @@ ready_made_binary() { # prints the path of a verified ready-made binary, or noth
     chmod 0755 "$file" 2>/dev/null || true
     if ! "$file" --version >/dev/null 2>&1; then
         note 4 bin_the_ready_made_binary_does_2 >&2
+        return 0
+    fi
+    # A bin/ left from another version (an old .zip folder updated with git)
+    # must never replace the code being installed with an older program.
+    local ver
+    ver="$(source_version)"
+    if [[ -n "$ver" ]] && ! "$file" --version 2>/dev/null \
+        | awk -v v="$ver" '{ for (i = 1; i <= NF; i++) if ($i == v) f = 1 } END { exit !f }'; then
+        note 4 bin_the_ready_made_binary_is_for "$ver" >&2
         return 0
     fi
     echo "$file"
@@ -71,6 +85,95 @@ build_from_source() {
     BINARY="$SRC_DIR/target/release/xbncd"
 }
 
+source_version() { # the version of the code (Cargo.toml of the workspace)
+    sed -n '/^\[workspace.package\]/,/^\[/{s/^version *= *"\([^"]*\)".*/\1/p}' "$SRC_DIR/Cargo.toml" | head -n1
+}
+
+built_is_current() { # target/release/xbncd exists and no source file is newer
+    local built="$SRC_DIR/target/release/xbncd" newer
+    [[ -x "$built" ]] || return 1
+    newer="$(find "$SRC_DIR/crates" "$SRC_DIR/web/dist" "$SRC_DIR/locales" "$SRC_DIR/Cargo.toml" "$SRC_DIR/Cargo.lock" \
+        -newer "$built" -type f -print -quit 2>/dev/null || true)"
+    [[ -z "$newer" ]]
+}
+
+release_slug() { # owner/repo of a github.com origin, or nothing
+    local url
+    url="$(git -c safe.directory="$SRC_DIR" -C "$SRC_DIR" remote get-url origin 2>/dev/null || true)"
+    url="${url%.git}"
+    if [[ "$url" =~ ^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/?$ || "$url" =~ ^git@github\.com:([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$ ]]; then
+        echo "${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+    fi
+}
+
+fetch() { # fetch URL FILE: https only, with a time limit
+    if command -v curl >/dev/null; then
+        curl -fsSL --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 300 -o "$2" "$1"
+    elif command -v wget >/dev/null; then
+        wget -q --https-only --timeout=60 -O "$2" "$1"
+    else
+        return 1
+    fi
+}
+
+release_binary() { # prints the path of the checked ready-made binary of this release, or nothing
+    local arch ver slug base tmp cache name g=(git -c safe.directory="$SRC_DIR" -C "$SRC_DIR")
+    case "$(uname -m)" in
+        x86_64|amd64) arch=x86_64 ;;
+        aarch64|arm64) arch=aarch64 ;;
+        *) return 0 ;;
+    esac
+    ver="$(source_version)"
+    [[ -n "$ver" ]] || return 0
+    command -v git >/dev/null || return 0
+    "${g[@]}" rev-parse --git-dir >/dev/null 2>&1 || return 0
+    "${g[@]}" tag --points-at HEAD 2>/dev/null | grep -qx "v$ver" || return 0
+    "${g[@]}" diff --quiet HEAD -- 2>/dev/null || return 0
+    slug="$(release_slug)"
+    [[ -n "$slug" ]] || return 0
+    command -v curl >/dev/null || command -v wget >/dev/null || return 0
+    name="xbncd-linux-$arch"
+    cache="${XBNC_BINARY_CACHE:-/var/cache/xbnc}/xbncd-$ver-linux-$arch"
+    if [[ -x "$cache" && "$("$cache" --version 2>/dev/null)" == *" $ver"* ]]; then
+        echo "$cache"
+        return 0
+    fi
+    base="https://github.com/$slug/releases/download/v$ver"
+    note 4 bin_downloading_the_release_binary "$ver" "$slug" >&2
+    tmp="$(mktemp -d)"
+    if fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS"; then
+        if grep -q " $name\$" "$tmp/SHA256SUMS"; then
+            # The binary is a release asset (1.1.0 and later). If it does not
+            # match, nothing else of this release is trusted.
+            if ! { fetch "$base/$name" "$tmp/$name" \
+                && (cd "$tmp" && grep " $name\$" SHA256SUMS | sha256sum -c --quiet - >/dev/null 2>&1); }; then
+                rm -f "$tmp/$name"
+            fi
+        elif command -v unzip >/dev/null && grep -q " xbnc-$ver\.zip\$" "$tmp/SHA256SUMS" \
+            && fetch "$base/xbnc-$ver.zip" "$tmp/xbnc-$ver.zip" \
+            && (cd "$tmp" && grep " xbnc-$ver\.zip\$" SHA256SUMS | sha256sum -c --quiet - >/dev/null 2>&1) \
+            && unzip -q -o "$tmp/xbnc-$ver.zip" "xbnc/bin/$name" "xbnc/bin/SHA256SUMS" -d "$tmp/z" 2>/dev/null \
+            && (cd "$tmp/z/xbnc/bin" && grep " $name\$" SHA256SUMS | sha256sum -c --quiet - >/dev/null 2>&1); then
+            mv "$tmp/z/xbnc/bin/$name" "$tmp/$name" # inside the .zip of the release (1.0.0)
+        else
+            rm -f "$tmp/$name"
+        fi
+    fi
+    if [[ -f "$tmp/$name" ]]; then
+        chmod 0755 "$tmp/$name"
+        if [[ "$("$tmp/$name" --version 2>/dev/null)" == *" $ver"* ]]; then
+            install -d -m 0755 "${cache%/*}"
+            install -m 0755 "$tmp/$name" "$cache"
+            rm -rf "$tmp"
+            echo "$cache"
+            return 0
+        fi
+    fi
+    rm -rf "$tmp"
+    note 4 bin_the_release_binary_could_not "$ver" >&2
+    return 0
+}
+
 xbnc_get_binary() { # xbnc_get_binary FORCE_BUILD(0|1)
     local force="${1:-0}" ready built="$SRC_DIR/target/release/xbncd"
     if [[ -n "${BINARY:-}" ]]; then
@@ -81,13 +184,22 @@ xbnc_get_binary() { # xbnc_get_binary FORCE_BUILD(0|1)
         return 0
     fi
     ready="$(ready_made_binary)"
-    if [[ -n "$ready" && ! ( -x "$built" && "$built" -nt "$ready" ) ]]; then
+    if [[ -n "$ready" ]] && ! { built_is_current && [[ "$built" -nt "$ready" ]]; }; then
         note 4 bin_using_the_ready_made_binary "${ready#"$SRC_DIR"/}"
         BINARY="$ready"
-    elif [[ -x "$built" ]]; then
+        return 0
+    fi
+    if built_is_current; then
         note 4 bin_using_the_built_binary_target
         BINARY="$built"
-    else
-        build_from_source
+        return 0
     fi
+    [[ -x "$built" ]] && note 4 bin_the_built_binary_is_older
+    ready="$(release_binary)"
+    if [[ -n "$ready" ]]; then
+        note 4 bin_using_the_release_binary "$ready"
+        BINARY="$ready"
+        return 0
+    fi
+    build_from_source
 }

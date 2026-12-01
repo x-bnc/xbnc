@@ -5,6 +5,7 @@ import { useToast } from "../lib/toast";
 import { useSession } from "../lib/session";
 import { UpdatePanel } from "../components/Updates";
 import { Backups } from "../components/Backups";
+import { MailServer } from "../components/MailServer";
 import { bytes, duration, formatDate } from "../lib/format";
 import { Callout, Field, Loading, Switch } from "../components/ui";
 import { getLangs, locale, setLang, t, tk, tx } from "../lib/i18n";
@@ -78,6 +79,8 @@ const FIELDS: { title: string; intro: string; items: Def[] }[] = [
       { section: "alerts", key: "failed_logins_10min", label: tk("Failed logins in 10 minutes"), help: tk("IRC, panel and API tokens together, from any address."), min: 0, max: 100000 },
       { section: "alerts", key: "memory_mb", label: tk("xBNC memory (MB)"), help: tk("Resident memory of the process."), min: 0, max: 1000000 },
       { section: "alerts", key: "database_mb", label: tk("Database size (MB)"), help: tk("If it gets close to the limit, keep history for fewer days."), min: 0, max: 10000000 },
+      { section: "alerts", key: "tls_days", label: tk("TLS certificate expires in (days)"), help: tk("The certificates of the IRC ports and the panel. A Let's Encrypt certificate that is renewed on time never gets here."), min: 0, max: 365 },
+      { section: "alerts", key: "disk_free_mb", label: tk("Free disk space below (MB)"), help: tk("On the disk of the data folder (database and backups)."), min: 0, max: 10000000 },
     ],
   },
 ];
@@ -263,6 +266,20 @@ export function SettingsPage() {
             label={t("Tell administrators over IRC")}
             description={t("A *status notice in the connected clients of every administrator and superadministrator.")}
           />
+          <Switch
+            checked={draft.alerts.backup_failed}
+            disabled={!data.editable}
+            onChange={(v) => setDraft({ ...draft, alerts: { ...draft.alerts, backup_failed: v } })}
+            label={t("Alert when an automatic backup fails")}
+            description={t("It stays active until the next automatic backup works.")}
+          />
+          <Switch
+            checked={draft.alerts.notify_logins}
+            disabled={!data.editable}
+            onChange={(v) => setDraft({ ...draft, alerts: { ...draft.alerts, notify_logins: v } })}
+            label={t("Tell administrators about sign-ins from new addresses")}
+            description={t("When someone signs in to any account (panel or IRC client) from an address not used by that account in the last 90 days. It goes over IRC and to the webhook, like the alerts.")}
+          />
           <Field
             label={t("Webhook")}
             type="url"
@@ -286,6 +303,8 @@ export function SettingsPage() {
           </div>
         )}
       </form>
+
+      {data.editable && <MailServer />}
 
       {data.editable && (
         <Backups

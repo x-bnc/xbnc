@@ -390,3 +390,187 @@ async fn plugin_catalog_one_click_install() {
         .await;
     assert_eq!(st, 404);
 }
+
+/// A tiny SMTP server; returns the port and every message (whole sessions).
+async fn fake_smtp() -> (u16, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+    use tokio::io::{AsyncBufReadExt, BufReader};
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    let got = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let g = got.clone();
+    tokio::spawn(async move {
+        loop {
+            let Ok((s, _)) = l.accept().await else { return };
+            let g = g.clone();
+            tokio::spawn(async move {
+                let mut s = BufReader::new(s);
+                s.get_mut().write_all(b"220 hi\r\n").await.unwrap();
+                let (mut all, mut data) = (String::new(), false);
+                loop {
+                    let mut line = String::new();
+                    if s.read_line(&mut line).await.unwrap_or(0) == 0 {
+                        break;
+                    }
+                    all.push_str(&line);
+                    if data {
+                        if line == ".\r\n" {
+                            data = false;
+                            s.get_mut().write_all(b"250 ok\r\n").await.unwrap();
+                        }
+                        continue;
+                    }
+                    let r: &[u8] = if line.starts_with("DATA") {
+                        data = true;
+                        b"354 go\r\n"
+                    } else if line.starts_with("QUIT") {
+                        let _ = s.get_mut().write_all(b"221 bye\r\n").await;
+                        break;
+                    } else {
+                        b"250 ok\r\n"
+                    };
+                    s.get_mut().write_all(r).await.unwrap();
+                }
+                g.lock().unwrap().push(all);
+            });
+        }
+    });
+    (port, got)
+}
+
+/// Own keywords notify like the nick; muted conversations and quiet hours
+/// do not notify.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn keywords_muting_and_quiet_hours() {
+    let h = Harness::start().await;
+    let web = h.running.as_ref().unwrap().web_addr.unwrap();
+    let http = Http::login(web).await;
+    let (_, nets) = http.call("GET", "/api/v1/networks", Value::Null).await;
+    let nid = nets[0]["id"].as_i64().unwrap();
+    let (port, got) = fake_smtp().await;
+    let (s, b) = http
+        .call(
+            "PUT",
+            "/api/v1/settings/smtp",
+            json!({"host": "127.0.0.1", "port": port, "security": "none", "username": "",
+                   "password": "", "from": "xbnc@example.org"}),
+        )
+        .await;
+    assert_eq!(s, 200, "{b}");
+    let (s, _) = http
+        .call("PUT", "/api/v1/me/timezone", json!({"timezone": "UTC"}))
+        .await;
+    assert_eq!(s, 200);
+    let (_, cur) = http
+        .call("GET", "/api/v1/me/notifications", Value::Null)
+        .await;
+    let mut base = cur["settings"].clone();
+    base["enabled"] = json!(true);
+    base["push"] = json!(false);
+    base["only_when_away"] = json!(false);
+    base["login_notice"] = json!("off");
+    base["email"] = json!("alice@example.org");
+    base["keywords"] = json!(["release"]);
+    let put = |v: Value| {
+        let http = &http;
+        async move {
+            let (s, b) = http.call("PUT", "/api/v1/me/notifications", v).await;
+            assert_eq!(s, 200, "{b}");
+        }
+    };
+    let count = || got.lock().unwrap().len();
+    let wait_for = |n: usize| {
+        let got = got.clone();
+        async move {
+            for _ in 0..100 {
+                if got.lock().unwrap().len() >= n {
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            }
+            panic!("expected {n} e-mails");
+        }
+    };
+    put(base.clone()).await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+
+    // A keyword (whole word, any case) notifies.
+    h.ircd.send(":bob!b@fake PRIVMSG #test :The RELEASE is out");
+    wait_for(1).await;
+    assert!(got.lock().unwrap()[0].contains("The RELEASE is out"));
+    // Part of a word does not.
+    h.ircd.send(":bob!b@fake PRIVMSG #test :prereleases happen");
+    tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+    assert_eq!(count(), 1);
+
+    // A muted channel stays quiet, even for the nick.
+    let mut muted = base.clone();
+    muted["muted"] = json!([format!("{nid}:#test")]);
+    put(muted).await;
+    h.ircd
+        .send(":bob!b@fake PRIVMSG #test :release again, alice");
+    tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+    assert_eq!(count(), 1, "muted");
+
+    // Quiet hours around now (UTC) stay quiet too.
+    let now = xbncd::db::now_ms() / 60_000 % 1440;
+    let hm = |m: i64| format!("{:02}:{:02}", (m.rem_euclid(1440)) / 60, m.rem_euclid(60));
+    let mut quiet = base.clone();
+    quiet["quiet_from"] = json!(hm(now - 30));
+    quiet["quiet_to"] = json!(hm(now + 30));
+    put(quiet).await;
+    h.ircd.send(":bob!b@fake PRIVMSG #test :release at night");
+    tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+    assert_eq!(count(), 1, "quiet hours");
+
+    // Back to normal: it notifies again.
+    put(base.clone()).await;
+    h.ircd.send(":bob!b@fake PRIVMSG #test :release in the day");
+    wait_for(2).await;
+}
+
+/// The raw traffic of a network, captured on demand, with passwords hidden.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn raw_traffic_capture() {
+    let mut h = Harness::start().await;
+    let web = h.running.as_ref().unwrap().web_addr.unwrap();
+    let http = Http::login(web).await;
+    let (_, nets) = http.call("GET", "/api/v1/networks", Value::Null).await;
+    let nid = nets[0]["id"].as_i64().unwrap();
+    let path = format!("/api/v1/networks/{nid}/raw");
+    let (_, r) = http.call("GET", &path, Value::Null).await;
+    assert_eq!(r["seconds_left"], 0, "nothing until started");
+    let (s, _) = http.call("POST", &path, json!({"minutes": 5})).await;
+    assert_eq!(s, 200);
+    h.ircd.send(":bob!b@fake PRIVMSG #test :raw hello");
+    let mut c = Client::connect(h.addr).await;
+    c.send(&format!("PASS alice:{PASSWORD}")).await;
+    c.send("NICK alice").await;
+    c.send("USER alice 0 * :A").await;
+    c.read_until(" 001 ").await;
+    c.send("PRIVMSG NickServ :IDENTIFY alice topsecret").await;
+    h.ircd.expect("PRIVMSG NickServ").await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let (_, r) = http.call("GET", &path, Value::Null).await;
+    let all = r.to_string();
+    assert!(
+        all.contains("raw hello") && all.contains("\"dir\":\"in\""),
+        "{all}"
+    );
+    assert!(
+        all.contains("\"dir\":\"out\"") && all.contains("NickServ"),
+        "{all}"
+    );
+    assert!(!all.contains("topsecret"), "passwords hidden: {all}");
+    assert!(r["seconds_left"].as_u64().unwrap() > 250);
+    let last = r["lines"].as_array().unwrap().last().unwrap()["seq"]
+        .as_u64()
+        .unwrap();
+    let (_, r2) = http
+        .call("GET", &format!("{path}?since={last}"), Value::Null)
+        .await;
+    assert_eq!(r2["lines"].as_array().unwrap().len(), 0);
+    let (s, _) = http.call("DELETE", &path, Value::Null).await;
+    assert_eq!(s, 200);
+    let (_, r) = http.call("GET", &path, Value::Null).await;
+    assert_eq!(r["lines"].as_array().unwrap().len(), 0);
+}

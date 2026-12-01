@@ -9,7 +9,7 @@ labels: beta
 
 **xBNC version** (panel footer or `/msg *status version`):
 
-**Network and server** (for example, Undernet, irc.undernet.org:6667):
+**Network and server** (for example, irc.example.org:6697):
 
 **IRC client and system** (for example, HexChat 2.16 on Windows):
 

@@ -2,7 +2,7 @@
 
 # Configuration (xbnc.toml)
 
-*Part of the xBNC 1.0.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 `/etc/xbnc/xbnc.toml` only holds process settings: users, networks and channels are in the database. The installer creates it for you. After editing it: `sudo xbncd check-config` and `sudo systemctl restart xbnc`. An unknown key is an error, so that a typo does not go unnoticed. What you set in *Settings* in the panel takes priority over `[history]` and `[limits]`.
 

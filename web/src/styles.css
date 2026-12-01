@@ -2019,3 +2019,92 @@ mark {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* Panel chat (1.1.0): closing private conversations, member options, jump to new messages. */
+.conv-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.conv-row .conv {
+  flex: 1;
+  min-width: 0;
+}
+.conv-close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  color: var(--ink-3);
+}
+.conv-close:hover,
+.conv-close:focus-visible {
+  color: var(--ink);
+}
+.chat-main {
+  position: relative;
+}
+.chat-jump {
+  position: absolute;
+  right: 16px;
+  bottom: 68px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 2px 8px rgba(10, 14, 30, 0.18);
+}
+.chat-member {
+  height: 28px;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  /* Rows out of view are not drawn: long lists stay smooth. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 28px;
+}
+.member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Meters (1.1.0): the chart sits at the bottom whatever the number of lines above it. */
+.meter .spark {
+  margin-top: auto;
+}
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+/* A heading for a group of controls, looking like a field label. */
+.field-title {
+  font-weight: 700;
+  font-size: var(--t-sm);
+}
+/* Raw IRC traffic (network page). */
+.raw-lines {
+  max-height: 60vh;
+  overflow: auto;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--t-sm);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+}
+.raw-line {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 8px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.raw-line time {
+  color: var(--ink-3);
+}
+.raw-in span {
+  color: var(--ok, #1a9e5b);
+}
+.raw-out span {
+  color: var(--accent, #2b50ff);
+}

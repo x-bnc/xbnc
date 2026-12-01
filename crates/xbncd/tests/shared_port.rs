@@ -118,25 +118,41 @@ async fn panel_and_irc_share_one_tls_port() {
         .unwrap();
     let resp = read_some(&mut b, "\r\n\r\n").await;
     assert!(resp.starts_with("HTTP/1.1 200"), "{resp:?}");
-    assert!(resp.to_ascii_lowercase().contains("strict-transport-security"), "{resp:?}");
+    assert!(
+        resp.to_ascii_lowercase()
+            .contains("strict-transport-security"),
+        "{resp:?}"
+    );
 
     // An IRC client gets the bouncer on the same port.
     let mut c = tls(addr).await;
-    c.write_all(b"NICK alice\r\nUSER alice 0 * :Alice\r\n").await.unwrap();
+    c.write_all(b"NICK alice\r\nUSER alice 0 * :Alice\r\n")
+        .await
+        .unwrap();
     let irc = read_some(&mut c, "\r\n").await;
-    assert!(irc.starts_with(':') || irc.starts_with("ERROR") || irc.starts_with("NOTICE"), "{irc:?}");
+    assert!(
+        irc.starts_with(':') || irc.starts_with("ERROR") || irc.starts_with("NOTICE"),
+        "{irc:?}"
+    );
     assert!(!irc.contains("HTTP/1.1"), "{irc:?}");
 
     // Plain http:// on the TLS port is sent to https://.
     let mut p = TcpStream::connect(addr).await.unwrap();
-    p.write_all(b"GET /login HTTP/1.1\r\nHost: localhost:7000\r\n\r\n").await.unwrap();
+    p.write_all(b"GET /login HTTP/1.1\r\nHost: localhost:7000\r\n\r\n")
+        .await
+        .unwrap();
     let r = read_some(&mut p, "\r\n\r\n").await;
     assert!(r.starts_with("HTTP/1.1 301"), "{r:?}");
-    assert!(r.contains("Location: https://localhost:7000/login"), "{r:?}");
+    assert!(
+        r.contains("Location: https://localhost:7000/login"),
+        "{r:?}"
+    );
 
     // An IRC client with SSL off is told to turn it on.
     let mut q = TcpStream::connect(addr).await.unwrap();
-    q.write_all(b"NICK alice\r\nUSER alice 0 * :Alice\r\n").await.unwrap();
+    q.write_all(b"NICK alice\r\nUSER alice 0 * :Alice\r\n")
+        .await
+        .unwrap();
     let r = read_some(&mut q, "\r\n").await;
     assert!(r.starts_with("ERROR") && r.contains("SSL"), "{r:?}");
 }

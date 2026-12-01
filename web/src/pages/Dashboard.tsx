@@ -6,6 +6,7 @@ import { UpdateBanner } from "../components/Updates";
 import { useMe } from "../lib/session";
 import { bytes, colorFor, duration, formatDay } from "../lib/format";
 import { useLiveData } from "../components/Layout";
+import { averageRates } from "../lib/live";
 import { Callout, Empty, Nick, Sparkline, StatePill } from "../components/ui";
 import { ConnectHelp } from "./NetworkDetail";
 import { locale, t, tx } from "../lib/i18n";
@@ -22,6 +23,39 @@ interface Dash {
     failed_logins_24h: number;
     blocked_ips: number;
   };
+}
+
+/**
+ * Messages per minute from a per-second rate: whole numbers, one decimal
+ * below 10, and "<0.1" instead of a misleading 0 for a trickle.
+ */
+function perMinute(perSecond: number): string {
+  const v = perSecond * 60;
+  if (v > 0 && v < 0.1) return `<${(0.1).toLocaleString(locale())}`;
+  return v < 10 ? v.toLocaleString(locale(), { maximumFractionDigits: 1 }) : Math.round(v).toLocaleString(locale());
+}
+
+/** Bytes per second, with "<1 B/s" instead of 0 when something moved. */
+function rate(perSecond: number): string {
+  return perSecond > 0 && perSecond < 1 ? "<1 B/s" : `${bytes(perSecond)}/s`;
+}
+
+/** A reminder to add a recovery e-mail, while password reset links work and there is none. */
+function RecoveryHint() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    api
+      .get<{ email: string; reset_available: boolean }>("/me/email")
+      .then((r) => setShow(r.reset_available && !r.email))
+      .catch(() => {});
+  }, []);
+  if (!show) return null;
+  return (
+    <Callout>
+      {t("Add a recovery e-mail so you can choose a new password if you forget it.")}{" "}
+      <Link to="/profile">{t("Add it in Your account")}</Link>
+    </Callout>
+  );
 }
 
 function greeting() {
@@ -53,7 +87,9 @@ export function Dashboard() {
   const others = all.filter((n) => n.owner !== me.user.username);
   const up = mine.filter((n) => n.state === "connected").length;
   const sys = frame?.system;
-  const last = rates[rates.length - 1];
+  // Averages over the last two minutes: a single 2-second frame is usually
+  // empty on a quiet bouncer and would show 0.
+  const avg = averageRates(rates);
 
   const summary =
     mine.length === 0
@@ -84,6 +120,7 @@ export function Dashboard() {
 
       {me.permissions.view_system && <ActiveAlerts />}
       {me.permissions.view_system && <UpdateBanner />}
+      <RecoveryHint />
 
       {!connected && frame && <p className="small faint">{t("Reconnecting to the live panel…")}</p>}
 
@@ -98,7 +135,7 @@ export function Dashboard() {
           }
         >
           {me.permissions.manage_own_networks
-            ? t("Pick Libera.Chat, OFTC or another well-known network, or type the address of any server. It takes less than a minute.")
+            ? t("Choose how the network identifies you (SASL, NickServ, X, Q…) and type its server. It takes less than a minute.")
             : t("An administrator has to set up your networks. When they do, they will show up here.")}
         </Empty>
       ) : (
@@ -147,24 +184,33 @@ export function Dashboard() {
           </div>
           <div className="meters">
             <div className="meter">
-              <span className="meter-label">{t("Messages stored per second")}</span>
-              <span className="meter-value">{last ? last.messages.toFixed(1) : "0"}</span>
-              <Sparkline values={rates.map((r) => r.messages)} label={t("Messages per second over the last two minutes")} />
+              <span className="meter-label">{t("Messages stored per minute")}</span>
+              <span className="meter-value">{avg ? perMinute(avg.messages) : "—"}</span>
+              {avg && <span className="small faint">{t("Peak: {value}", { value: perMinute(avg.peak.messages) })}</span>}
+              <span className="small faint">{t("{total} since xBNC started", { total: sys.counters.messages_stored.toLocaleString(locale()) })}</span>
+              <Sparkline values={rates.map((r) => r.messages * 60)} label={t("Messages per minute over the last two minutes")} />
             </div>
             <div className="meter">
               <span className="meter-label">{t("Incoming traffic")}</span>
-              <span className="meter-value">{bytes(last?.traffic_in ?? 0)}/s</span>
+              <span className="meter-value">{avg ? rate(avg.traffic_in) : "—"}</span>
+              {avg && <span className="small faint">{t("Peak: {value}", { value: rate(avg.peak.traffic_in) })}</span>}
+              <span className="small faint">{t("{total} since xBNC started", { total: bytes(sys.counters.bytes_from_servers + sys.counters.bytes_from_clients) })}</span>
               <Sparkline values={rates.map((r) => r.traffic_in)} color="#1A9E5B" label={t("Incoming traffic")} />
             </div>
             <div className="meter">
               <span className="meter-label">{t("Outgoing traffic")}</span>
-              <span className="meter-value">{bytes(last?.traffic_out ?? 0)}/s</span>
+              <span className="meter-value">{avg ? rate(avg.traffic_out) : "—"}</span>
+              {avg && <span className="small faint">{t("Peak: {value}", { value: rate(avg.peak.traffic_out) })}</span>}
+              <span className="small faint">{t("{total} since xBNC started", { total: bytes(sys.counters.bytes_to_servers + sys.counters.bytes_to_clients) })}</span>
               <Sparkline values={rates.map((r) => r.traffic_out)} color="#F07800" label={t("Outgoing traffic")} />
             </div>
             <div className="meter">
               <span className="meter-label">{t("Memory and CPU")}</span>
-              <span className="meter-value">
-                {bytes(sys.rss_bytes)} <span className="small muted">{(sys.cpu_percent ?? 0).toFixed(1)} %</span>
+              <span className="meter-value">{bytes(sys.rss_bytes)}</span>
+              <span className="small faint">
+                {sys.cpu_percent == null
+                  ? t("CPU: measuring…")
+                  : t("CPU: {percent} %", { percent: sys.cpu_percent.toLocaleString(locale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) })}
               </span>
               <Sparkline values={rates.map((r) => r.rss)} color="#8E2DB8" label={t("Memory used")} />
             </div>
@@ -226,6 +272,12 @@ function alertText(a: Alert) {
       return t("xBNC is using more memory than the configured limit.");
     case "database":
       return t("The database is larger than the configured size.");
+    case "tls":
+      return t("The TLS certificate {file} expires soon or has expired. Renew it.", { file: a.subject });
+    case "disk":
+      return t("Little free disk space for {folder}.", { folder: a.subject });
+    case "backup":
+      return t("The automatic backup failed. Look at Settings → Backups and the log.");
     default:
       return a.message;
   }

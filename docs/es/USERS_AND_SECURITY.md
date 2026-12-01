@@ -2,7 +2,7 @@
 
 # Usuarios, roles y seguridad
 
-*Parte de la documentación de xBNC 1.0.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 ### Roles
 
@@ -32,6 +32,7 @@ Un administrador solo gestiona roles por debajo del suyo; nadie puede cambiarse 
 - Cuotas por usuario: redes (`max_networks`), dispositivos (`max_clients`) y espacio de historial en MB (`max_history_mb`). Vacío: lo general del servidor.
 - Suspender una cuenta cierra su acceso y desconecta sus redes. Borrarla elimina también sus redes e historial.
 - Cambiar o restablecer la contraseña cierra las demás sesiones del panel de esa cuenta.
+- **Correo de recuperación**: cada usuario puede añadir uno en *Tu cuenta* (cambiarlo pide la contraseña), y los administradores pueden ponerlo al crear o editar un usuario y enviarle una **invitación** (un enlace válido 48 horas para elegir su propia contraseña). Con servidor de correo y `public_url`, la página de entrada ofrece «¿Has olvidado tu contraseña?»: un enlace válido 30 minutos que sirve una vez, la respuesta es la misma exista o no la cuenta, y se cierran todas las sesiones tras el cambio. Las cuentas cuya contraseña está en LDAP no se restablecen aquí.
 
 ### Formas de entrar al panel
 
@@ -48,6 +49,10 @@ Un administrador solo gestiona roles por debajo del suyo; nadie puede cambiarse 
 | TLS | rustls, solo TLS 1.2 y 1.3. Hacia las redes se verifica el certificado con el almacén del sistema, sin opción para desactivarlo. Un certificado de confianza (addfingerprint) solo acepta esa huella SHA-256 exacta, y se siguen comprobando las firmas del saludo TLS. |
 | Texto plano | Prohibido en direcciones públicas salvo insecure = true explícito. El puerto sin TLS por defecto solo acepta la red local. |
 | Fuerza bruta | Bloqueo de IP tras 5 fallos en 10 minutos durante 15 minutos (configurable), compartido entre IRC (PASS y SASL), el panel y los tokens de API. Máximo 16 conexiones IRC sin autenticar por IP. |
+| Listas de bloqueo DNS (DNSBL) | Opcional, en *Seguridad → Listas de bloqueo (DNSBL)*: se rechazan las entradas desde direcciones que salen en DroneBL o las listas que elijas, en el panel (contraseña, passkey, OpenID Connect, tokens, enlaces de recuperación) y en IRC. Excepciones por CIDR, respuestas en caché (60 minutos por defecto) y un botón para comprobar una dirección. Si una lista no contesta en 3 segundos, la entrada sigue adelante. |
+| Certificados del cliente IRC | Un cliente IRC puede entrar con un certificado TLS cuya huella SHA-256 esté en *Tu cuenta → Certificados del cliente IRC* (añadirlo pide la contraseña), con SASL EXTERNAL o sin contraseña. Solo en puertos TLS de IRC propios, nunca en el puerto compartido con el panel. |
+| SASL hacia las redes | SCRAM-SHA-256 cuando la red lo ofrece (la contraseña nunca viaja y se comprueba la prueba del servidor), PLAIN sobre TLS si no, y EXTERNAL con certificado de cliente. |
+| Avisos de entrada | Los usuarios pueden recibir aviso de las entradas desde direcciones nuevas, y los administradores también, por IRC y el webhook de alertas. |
 | Registros | Nunca se registran contraseñas, AUTHENTICATE, OPER ni mensajes a servicios (NickServ IDENTIFY, X LOGIN, Q AUTH…), en ningún nivel. |
 | Entrada | Líneas limitadas a 8703 bytes; cualquier CR o LF dentro de una línea la corta, para impedir inyección de comandos; nicks, nombres y textos de módulos y plugins validados. |
 | Recursos | Límites de conexiones totales, de clientes y redes por usuario; colas acotadas por cliente y hacia el servidor; tiempo máximo de registro. |
@@ -64,7 +69,7 @@ Un administrador solo gestiona roles por debajo del suyo; nadie puede cambiarse 
 | Registros en ficheros | Rutas construidas solo con nombres saneados (un canal no puede salir de su carpeta), carpetas 0700 y ficheros 0600. |
 | Plugins | WebAssembly en el intérprete Wasmi, con combustible (CPU) por evento, 16 MB de memoria, sin acceso a ficheros ni red propia. Acciones comprobadas contra los permisos. Solo un superadministrador instala, viendo la huella SHA-256; un fichero que cambia tras instalarse no se carga. Cinco fallos seguidos lo detienen. |
 | DCC | Las ofertas de IRC no pueden hacer que xBNC se conecte a redes internas ni a puertos por debajo de 1024 (salvo permiso). En tus envíos solo se conecta de vuelta a la IP de tu dispositivo. Cada puerto acepta una sola conexión, con tiempo de espera, límite de tamaño y cierre por inactividad. |
-| Login en servicios | En redes sin NickServ (IRCnet, EFnet) el modo automático nunca envía la contraseña. |
+| Login en servicios | En redes sin NickServ el modo automático nunca envía la contraseña. |
 | Traducciones | Los ficheros de idioma son datos, no código: un texto de IRC con saltos de línea o caracteres de control, o con marcadores distintos de los del inglés, se ignora. Ficheros de 2 MB como máximo y 100 idiomas. |
 | FiSH | El intercambio de claves admite 5 peticiones por minuto y 100 claves por sesión; el texto descifrado no puede romper líneas. |
 | Webhooks | Solo http(s), sin usuario en la URL ni caracteres de control, certificado verificado, sin seguir redirecciones, 10 s como máximo. |

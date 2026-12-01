@@ -312,7 +312,7 @@ function CertPanel({ networkId, editable, onReconnect }: { networkId: number; ed
       {info.present && info.fingerprints ? (
         <>
           <p className="small muted">
-            {t("Add one of these fingerprints to your network account. Most networks (Libera.Chat, Atheme or Anope) use SHA-512 or SHA-256; OFTC uses SHA-1.")}
+            {t("Add one of these fingerprints to your network account. Services such as Atheme or Anope use SHA-512 or SHA-256; some networks use SHA-1.")}
           </p>
           <div className="field">
             <label>SHA-512</label>

@@ -2,7 +2,7 @@
 
 # Comandos IRC
 
-*Parte de la documentación de xBNC 1.0.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Se escriben desde tu cliente con `/msg *servicio comando`. Las respuestas salen en tu idioma.
 
@@ -39,7 +39,7 @@ Si no se indica otra cosa, el comando lo puede usar cualquier cuenta. Los demás
 | --- | --- |
 | `status` | Estado de esta red: servidor, TLS, nick, capacidades.<br>Ejemplo: `/msg *status status` |
 | `networks` | Tus redes y su estado.<br>Ejemplo: `/msg *status networks`<br>También vale: `listnetworks` |
-| `addnetwork <nombre> <servidor> [[+]puerto]` | Añadir una red a tu cuenta. Un + delante del puerto significa TLS. Sin puerto: 6697 con TLS. Tu nick será el de esta red. Después conéctate con usuario/nombre.<br>Ejemplo: `/msg *status addnetwork libera irc.libera.chat +6697` |
+| `addnetwork <nombre> <servidor> [[+]puerto]` | Añadir una red a tu cuenta. Un + delante del puerto significa TLS. Sin puerto: 6697 con TLS. Tu nick será el de esta red. Después conéctate con usuario/nombre.<br>Ejemplo: `/msg *status addnetwork ejemplo irc.ejemplo.org +6697` |
 | `delnetwork <nombre> confirmar` | Borrar una de tus redes y su historial. Pide confirmación: repite el comando añadiendo «confirmar». No se puede deshacer.<br>Ejemplo: `/msg *status delnetwork pruebas confirmar` |
 | `setnick <nick>` | Cambiar el nick guardado de esta red.<br>Ejemplo: `/msg *status setnick y2k`<br>Solo cuentas con permiso de cambios (no el rol limitado). |
 | `connect` | Volver a conectar a la red.<br>Ejemplo: `/msg *status connect`<br>Solo cuentas con permiso de cambios (no el rol limitado). |
@@ -110,7 +110,7 @@ Si no se indica otra cosa, el comando lo puede usar cualquier cuenta. Los demás
 | `allnetworks` | Todas las redes de todos los usuarios, con su estado.<br>Ejemplo: `/msg *status allnetworks`<br>También vale: `listallusernetworks`<br>Solo administradores. |
 | `traffic` | Tráfico y mensajes desde que arrancó xBNC.<br>Ejemplo: `/msg *status traffic`<br>Solo administradores. |
 | `broadcast <mensaje>` | Enviar un aviso a todos los usuarios conectados.<br>Ejemplo: `/msg *status broadcast Reinicio a las 23:00`<br>Solo administradores. |
-| `movenetwork <usuario> <red> <usuario nuevo> [nombre nuevo]` | Pasar una red a otro usuario. La red se reconecta como el nuevo usuario, con su historial.<br>Ejemplo: `/msg *status movenetwork ana libera bob`<br>Solo administradores. |
+| `movenetwork <usuario> <red> <usuario nuevo> [nombre nuevo]` | Pasar una red a otro usuario. La red se reconecta como el nuevo usuario, con su historial.<br>Ejemplo: `/msg *status movenetwork ana ejemplo bob`<br>Solo administradores. |
 | `rehash` | Releer usuarios, redes, canales e idiomas. Para cambios hechos con la terminal (xbncd). Los cambios en xbnc.toml necesitan reiniciar.<br>Ejemplo: `/msg *status rehash`<br>También vale: `reload`<br>Solo administradores. |
 | `listports` | Puertos en los que escucha xBNC. Los puertos se configuran en xbnc.toml (o con el instalador) y necesitan reiniciar.<br>Ejemplo: `/msg *status listports`<br>Solo administradores. |
 | `saveconfig` | Guardar la configuración. No hace falta: xBNC guarda cada cambio al momento.<br>Ejemplo: `/msg *status saveconfig`<br>Solo administradores. |

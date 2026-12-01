@@ -40,6 +40,8 @@ PLAIN_PORT=6667
 SINGLE=0
 DCC_PORTS="50000-50100"
 PORTS_GIVEN=0
+PLAIN_GIVEN=0
+DCC_GIVEN=0
 FIREWALL=1
 RECONFIGURE=0
 NGINX=0
@@ -109,8 +111,8 @@ while [[ $# -gt 0 ]]; do
         --web-port) WEB_PORT="$2"; PORTS_GIVEN=1; shift 2 ;;
         --irc-port) IRC_PORT="$2"; PORTS_GIVEN=1; shift 2 ;;
         --single-port) SINGLE=1; IRC_PORT="$2"; WEB_PORT="$2"; PORTS_GIVEN=1; shift 2 ;;
-        --dcc-ports) DCC_PORTS="$2"; shift 2 ;;
-        --plain-port) PLAIN_PORT="$2"; shift 2 ;;
+        --dcc-ports) DCC_PORTS="$2"; DCC_GIVEN=1; shift 2 ;;
+        --plain-port) PLAIN_PORT="$2"; PLAIN_GIVEN=1; shift 2 ;;
         --no-firewall) FIREWALL=0; shift ;;
         --reconfigure) RECONFIGURE=1; shift ;;
         --language) shift 2 ;;
@@ -141,6 +143,35 @@ valid_dcc() {
     valid_port "$a" && valid_port "$b" && (( a >= 1024 && a <= b && b - a < 10000 ))
 }
 
+# Private (local network) addresses: 10/8, 172.16/12, 192.168/16, 169.254/16,
+# and IPv6 fc00::/7 and fe80::/10.
+is_private_ip() {
+    local ip="${1,,}"
+    [[ "$ip" =~ ^10\. || "$ip" =~ ^192\.168\. || "$ip" =~ ^169\.254\. || "$ip" =~ ^172\.(1[6-9]|2[0-9]|3[01])\. ]] && return 0
+    [[ "$ip" =~ ^f[cd][0-9a-f]{2}: || "$ip" =~ ^fe[89ab][0-9a-f]: ]]
+}
+# The ports of an existing configuration written by this installer, so
+# --reconfigure starts from them instead of the defaults. Prints
+# "single web irc plain dcc" (web is "proxy" behind Nginx; plain and dcc
+# are "off" when absent).
+current_ports() {
+    awk '
+        function port(a) { sub(/.*:/, "", a); gsub(/[" ]/, "", a); return a }
+        /^\[\[listen\]\]/ { sec = "listen"; n++; next }
+        /^\[/ { sec = $0; next }
+        sec == "listen" && /^address *=/ { addr[n] = port($0) }
+        sec == "listen" && /^tls_cert *=/ { tls[n] = 1 }
+        sec == "listen" && /^lan_only *= *true/ { lan[n] = 1 }
+        sec == "[web]" && /^address *=/ { w = $0; gsub(/^[^"]*"|".*$/, "", w) }
+        sec == "[web]" && /^shared *= *true/ { shared = 1 }
+        sec == "[dcc]" && /^ports *=/ { d = $0; gsub(/^[^"]*"|".*$/, "", d) }
+        END {
+            for (i = 1; i <= n; i++) { if (tls[i] && irc == "") irc = addr[i]; if (lan[i] && plain == "") plain = addr[i] }
+            wp = w; sub(/.*:/, "", wp)
+            printf "%d %s %s %s %s\n", shared, (w ~ /^127\.0\.0\.1:/ ? "proxy" : (wp == "" ? "-" : wp)), (irc == "" ? "-" : irc), (plain == "" ? "off" : plain), (d == "" ? "off" : d)
+        }' "$1"
+}
+
 [[ $EUID -eq 0 ]] || die run_it_as_root_sudo "$0"
 command -v systemctl >/dev/null || die systemd_is_required
 valid_port "$WEB_PORT" || die invalid_web_port "$WEB_PORT"
@@ -160,6 +191,20 @@ check_dns() {
 check_dns
 
 # ---------------------------------------------------------- questions
+
+# --reconfigure starts from the ports of the current configuration; ports
+# given as options win.
+if [[ $RECONFIGURE -eq 1 && -f /etc/xbnc/xbnc.toml ]]; then
+    read -r CUR_SINGLE CUR_WEB CUR_IRC CUR_PLAIN CUR_DCC < <(current_ports /etc/xbnc/xbnc.toml)
+    if [[ $PORTS_GIVEN -eq 0 ]] && valid_port "$CUR_IRC"; then
+        IRC_PORT="$CUR_IRC"
+        # One port is not possible behind Nginx (--nginx/--behind-proxy).
+        if [[ "$CUR_SINGLE" == 1 && $PROXY -eq 0 ]]; then SINGLE=1; WEB_PORT="$CUR_IRC"
+        elif valid_port "$CUR_WEB"; then WEB_PORT="$CUR_WEB"; fi
+    fi
+    if [[ $PLAIN_GIVEN -eq 0 ]] && { [[ "$CUR_PLAIN" == off ]] || valid_port "$CUR_PLAIN"; }; then PLAIN_PORT="$CUR_PLAIN"; fi
+    if [[ $DCC_GIVEN -eq 0 ]] && valid_dcc "$CUR_DCC"; then DCC_PORTS="$CUR_DCC"; fi
+fi
 
 # With a terminal and no --domain, ask how it will be reached.
 ask() { # ask VAR KEY [ARG...]: a free answer
@@ -233,18 +278,53 @@ if [[ $INTERACTIVE -eq 1 ]]; then
     elif [[ $PROXY -eq 0 && $PORTS_GIVEN -eq 0 ]]; then
         echo
         say ports_intro
-        if yes_no use_one_port y; then
+        one_default=y one_port=8443
+        if [[ $RECONFIGURE -eq 1 && -f /etc/xbnc/xbnc.toml ]]; then
+            if [[ $SINGLE -eq 1 ]]; then one_port="$IRC_PORT"; else one_default=n; fi
+        fi
+        if yes_no use_one_port "$one_default"; then
             SINGLE=1
-            ask_port IRC_PORT port_for_panel_and_irc 8443 web
+            ask_port IRC_PORT port_for_panel_and_irc "$one_port" web
             WEB_PORT="$IRC_PORT"
         else
+            if [[ $SINGLE -eq 1 ]]; then SINGLE=0; WEB_PORT=8443; IRC_PORT=6697; fi
             ask_port WEB_PORT port_for_panel "$WEB_PORT" web
             ask_port IRC_PORT port_for_irc "$IRC_PORT" irc
         fi
     elif [[ $PROXY -eq 1 && $PORTS_GIVEN -eq 0 ]]; then
+        # Behind Nginx the panel has its own address: no shared port.
+        SINGLE=0
         ask_port IRC_PORT port_for_irc "$IRC_PORT" irc
     fi
     echo
+fi
+# The port without SSL for the local network (6667 by default), when the
+# configuration is written now: another program, often an IRC server on the
+# same machine, may already use it, and xBNC would not start.
+plain_conflict() {
+    [[ "$PLAIN_PORT" != off ]] || return 1
+    port_busy "$PLAIN_PORT" || [[ "$PLAIN_PORT" == "$IRC_PORT" ]] || { [[ $PROXY -eq 0 && "$PLAIN_PORT" == "$WEB_PORT" ]]; }
+}
+if ! [[ -f /etc/xbnc/xbnc.toml && $RECONFIGURE -eq 0 ]] && plain_conflict; then
+    if [[ $INTERACTIVE -eq 1 ]]; then
+        say plain_port_in_use "$PLAIN_PORT"
+        suggest=off
+        for cand in 6668 6669 6670 6671 6672 6673 6674 6675 6676 6677 6678; do
+            if ! port_busy "$cand" && [[ "$cand" != "$IRC_PORT" && "$cand" != "$WEB_PORT" ]]; then suggest="$cand"; break; fi
+        done
+        while :; do
+            printf '%s [%s] ' "$(t plain_port_question)" "$suggest" >/dev/tty
+            IFS= read -r reply </dev/tty || reply=""
+            PLAIN_PORT="${reply:-$suggest}"
+            [[ "${PLAIN_PORT,,}" == off ]] && { PLAIN_PORT=off; break; }
+            if ! valid_port "$PLAIN_PORT"; then say invalid_port "$PLAIN_PORT"; continue; fi
+            if plain_conflict; then say port_in_use "$PLAIN_PORT"; continue; fi
+            break
+        done
+        echo
+    else
+        die plain_port_in_use_option "$PLAIN_PORT"
+    fi
 fi
 if [[ $SINGLE -eq 1 && $PROXY -eq 1 ]]; then die single_port_and_proxy; fi
 if [[ $PORTS_GIVEN -eq 1 && -f /etc/xbnc/xbnc.toml && $RECONFIGURE -eq 0 ]]; then die ports_need_reconfigure; fi
@@ -780,10 +860,14 @@ echo "  │"
 LANIP="$(detect_ip)"
 box irc_client_hexchat_mirc_weechat
 box_in 2 server_port_with_ssl "$PUBLIC" "$IRC_PORT"
-if [[ "$PLAIN_PORT" != off ]]; then
-    box_in 2 from_your_local_network_server "${LANIP:-$PUBLIC}" "$PLAIN_PORT"
-elif [[ -n "$LANIP" && "$LANIP" != "$PUBLIC" ]]; then
-    box_in 2 from_your_local_network_server_2 "$LANIP" "$IRC_PORT"
+# Only a private address is a "local network" one: on a VPS with a public
+# address there is no local network to connect from.
+if [[ -n "$LANIP" ]] && is_private_ip "$LANIP"; then
+    if [[ "$PLAIN_PORT" != off ]]; then
+        box_in 2 from_your_local_network_server "$LANIP" "$PLAIN_PORT"
+    elif [[ "$LANIP" != "$PUBLIC" ]]; then
+        box_in 2 from_your_local_network_server_2 "$LANIP" "$IRC_PORT"
+    fi
 fi
 box_in 2 server_password_your_user_your
 box_in 2 the_user_and_password_of
@@ -815,6 +899,7 @@ if [[ -n "$DOMAIN" ]]; then
 fi
 if [[ -z "$DOMAIN" ]]; then
     echo
-    note 2 from_outside_your_network_forward "$IRC_PORT" "$ADDRESS"
+    # The router only matters when this machine has a private address.
+    is_private_ip "$ADDRESS" && note 2 from_outside_your_network_forward "$IRC_PORT" "$ADDRESS"
     [[ $SINGLE -eq 1 ]] || note 2 better_not_expose_the_panel "$WEB_PORT"
 fi

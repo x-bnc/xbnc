@@ -178,13 +178,17 @@ export interface Settings {
     failed_logins_10min: number;
     memory_mb: number;
     database_mb: number;
+    tls_days: number;
+    disk_free_mb: number;
+    backup_failed: boolean;
     notify_irc: boolean;
     webhook_url: string;
+    notify_logins: boolean;
   };
 }
 
 export interface Alert {
-  kind: "network_down" | "failed_logins" | "memory" | "database";
+  kind: "network_down" | "failed_logins" | "memory" | "database" | "tls" | "disk" | "backup";
   subject: string;
   message: string;
   since: number;
@@ -236,6 +240,41 @@ const TRANSLATIONS: [RegExp, string][] = [
   [/^You cannot change your own role or suspend yourself$/, tk("You cannot change your own role or suspend yourself.")],
   [/^You cannot delete your own account$/, tk("You cannot delete your own account.")],
   [/^Your current password is not correct$/, tk("Your current password is not correct.")],
+  [/^Your address \((.+)\) is in the blocklist (\S+);/, tk("Your address ({1}) is in the blocklist {2}. Sign-ins from it are not accepted.")],
+  [/^dnsbl: invalid zone/, tk("One of the blocklists is not a valid zone name.")],
+  [/^dnsbl: add at least one zone$/, tk("Add at least one blocklist.")],
+  [/^dnsbl: invalid exception/, tk("One of the exceptions is not a valid address or network.")],
+  [/^That is not a SHA-256 fingerprint/, tk("That is not a SHA-256 fingerprint (64 hexadecimal digits).")],
+  [/^That certificate is already registered$/, tk("That certificate is already registered.")],
+  [/^At most 20 certificates per account$/, tk("At most 20 certificates per account.")],
+  [/^WhatsApp needs the access token/, tk("WhatsApp needs the access token, the phone number id and your number.")],
+  [/^invalid WhatsApp access token$/, tk("The WhatsApp access token is not valid.")],
+  [/^invalid WhatsApp phone number id$/, tk("The phone number id must be only digits.")],
+  [/^your WhatsApp number must be in international format/, tk("Your WhatsApp number must be in international format, like +34600111222.")],
+  [/^invalid WhatsApp template or language$/, tk("The template name may only have lower case letters, digits and _.")],
+  [/^Type the WhatsApp access token again$/, tk("Type the WhatsApp access token again.")],
+  [/^at most 20 keywords$/, tk("Up to 20 words.")],
+  [/^a keyword must have 2 to 50 characters$/, tk("Each word must have 2 to 50 characters.")],
+  [/^quiet hours need a start/, tk("Do not disturb needs a start and an end time.")],
+  [/^Your xBNC password is not correct/, tk("Your xBNC password is not correct (the one of this panel, not of the e-mail).")],
+  [/^An invitation needs an e-mail address$/, tk("An invitation needs an e-mail address.")],
+  [/^This user has no e-mail address$/, tk("This user has no e-mail address.")],
+  [/^Invitations need the public address/, tk("Invitations need a mail server and the public address of the panel (public_url).")],
+  [/^User (.+) created, but the invitation was not sent/, tk("User {1} created, but the invitation was not sent. Check the mail server in Settings and send it again from Edit.")],
+  [/^The invitation could not be sent/, tk("The invitation could not be sent. Check the mail server in Settings.")],
+  [/^Type the password of the mail server$/, tk("Type the password of the mail server.")],
+  [/^invalid e-mail address$/, tk("The e-mail address is not valid.")],
+  [/^This link is not valid any more/, tk("This link is not valid any more. Ask for a new one from the sign-in page.")],
+  [/^Too many requests; wait a few minutes/, tk("Too many requests. Wait a few minutes and try again.")],
+  [/^Type your user name$/, tk("Type your user name.")],
+  [/^the mail server port must be/, tk("The port of the mail server must be 465, 587, 25 or 2525.")],
+  [/^your own mail server must use TLS or STARTTLS$/, tk("Your own mail server must use TLS or STARTTLS.")],
+  [/^the mail server must be a public address$/, tk("The mail server must have a public address.")],
+  [/^smtp needs host and from$/, tk("The mail server needs the server and the sender address.")],
+  [/^invalid smtp\.host$/, tk("The address of the mail server is not valid.")],
+  [/^invalid smtp\.from$/, tk("The sender address is not valid.")],
+  [/^invalid smtp\.port$/, tk("The port is not valid.")],
+  [/^invalid smtp user name or password$/, tk("The user name or the password of the mail server is not valid.")],
   [/^Your password is not correct$/, tk("The password is not correct.")],
   [/^The code is not correct/, tk("The code is not correct. Check the time on your phone and try again.")],
   [/^The setup code is not correct$/, tk("The setup code is not correct.")],
@@ -265,7 +304,7 @@ const TRANSLATIONS: [RegExp, string][] = [
   [/^Cannot update: (.*)$/, tk("Cannot update: {1}")],
   // v0.8
   [/^You can only chat on your own running networks$/, tk("You can only chat on your own running networks.")],
-  [/^E-mail is not configured on this server/i, tk("E-mail is not configured on this server ([smtp] section of xbnc.toml).")],
+  [/^E-mail is not configured on this server/i, tk("This server has no mail server yet.")],
   [/^Invalid push subscription$/, tk("This browser gave invalid notification data. Try again.")],
   [/^too many devices with notifications \((\d+)\)$/, tk("There are too many devices with notifications (at most {1}). Remove one.")],
   [/^Telegram needs both the bot token and the chat id$/, tk("Telegram needs both the bot token and the chat id.")],

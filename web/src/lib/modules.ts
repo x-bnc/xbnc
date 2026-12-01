@@ -49,7 +49,7 @@ const TEXT: Record<string, Text> = {
       message: { label: tk("Away message"), help: tk("Empty: “Away” in your language."), placeholder: tk("Back soon") },
       delay: { label: tk("Wait before marking you away (seconds)") },
       summary: { label: tk("When I come back, tell me about private messages and mentions received") },
-      nick: { label: tk("Nick while you are away"), help: tk("Empty: unchanged. {nick} is your nick, for example {nick}|away. It is cut to what the network allows (12 characters on Undernet)."), placeholder: tk("{nick}|away") },
+      nick: { label: tk("Nick while you are away"), help: tk("Empty: unchanged. {nick} is your nick, for example {nick}|away. It is cut to what the network allows (some networks allow only 12 characters)."), placeholder: tk("{nick}|away") },
     },
   },
   autoop: {
@@ -99,7 +99,7 @@ const TEXT: Record<string, Text> = {
   cert: {
     name: tk("Client certificate (CertFP)"),
     summary: tk("Identifies you on the network with a certificate instead of a password. Enables SASL EXTERNAL."),
-    help: tk("Generate a certificate, add its fingerprint to your network account and reconnect. On Libera.Chat: connect identified and type /msg NickServ CERT ADD. Only works with TLS."),
+    help: tk("Generate a certificate, add its fingerprint to your network account and reconnect. With NickServ: connect identified and type /msg NickServ CERT ADD. Only works with TLS."),
     settings: { sasl_external: { label: tk("Use SASL EXTERNAL if the network offers it") } },
   },
   alias: {
@@ -150,17 +150,17 @@ const TEXT: Record<string, Text> = {
   },
   services: {
     name: tk("Services login"),
-    summary: tk("Logs you in to X (Undernet), NickServ, Q or AuthServ when connecting and hides your IP before joining channels."),
-    help: tk("On Undernet it uses Login on Connect: the account goes in the server password and your real IP is never shown. If the network already has a server password, it logs in with /msg X login after connecting. Channels wait until the network confirms the login. With “Hide my IP”, no channel is ever joined before the network hides your IP, even if that takes longer than the wait (/msg *status joinnow joins them anyway). The password is stored encrypted and never shown again."),
+    summary: tk("Logs you in to X, NickServ, Q or AuthServ when connecting and hides your IP before joining channels."),
+    help: tk("With X it uses Login on Connect: the account goes in the server password and your real IP is never shown. If the network already has a server password, it logs in with /msg X login after connecting. Channels wait until the network confirms the login. With “Hide my IP”, no channel is ever joined before the network hides your IP, even if that takes longer than the wait (/msg *status joinnow joins them anyway). The password is stored encrypted and never shown again."),
     settings: {
       service: {
         label: tk("Service"),
-        options: { auto: tk("Automatic, by network"), x: tk("X (Undernet)"), nickserv: tk("NickServ (Libera, Rizon, EvilNet…)"), q: tk("Q (QuakeNet)"), authserv: tk("AuthServ (GameSurge, AfterNet)") },
+        options: { auto: tk("Automatic, by network"), x: tk("X (CService)"), nickserv: tk("NickServ (Anope, Atheme…)"), q: tk("Q"), authserv: tk("AuthServ (srvx)") },
       },
       account: { label: tk("Account"), help: tk("Your account name on the service. With NickServ it can be empty if it is your nick.") },
       password: { label: tk("Password") },
       hide_host: { label: tk("Hide my IP (mode +x)"), help: tk("On X, Q and AuthServ. Other networks do it themselves.") },
-      login_on_connect: { label: tk("Log in while connecting (Login on Connect)"), help: tk("Undernet only: the real IP is never shown.") },
+      login_on_connect: { label: tk("Log in while connecting (Login on Connect)"), help: tk("Only with X: the real IP is never shown.") },
       wait: { label: tk("Wait before joining channels (seconds)"), help: tk("Until the network confirms the login. 0: do not wait. With “Hide my IP” the channels always wait for the hidden IP.") },
       recover_nick: { label: tk("Get my nick back if it is taken"), help: tk("With NickServ: asks for the nick (REGAIN or GHOST) after logging in.") },
     },
@@ -170,7 +170,7 @@ const TEXT: Record<string, Text> = {
     summary: tk("If you cannot join a channel (+i, +k, +l or a ban), asks X or ChanServ to invite or unban you and joins again."),
     help: tk("It tries at most three times every ten minutes per channel. You need access in the channel for the service to listen."),
     settings: {
-      service: { label: tk("Channel service"), options: { auto: tk("Automatic, by network"), x: tk("X (Undernet)"), chanserv: tk("ChanServ"), q: tk("Q (QuakeNet)") } },
+      service: { label: tk("Channel service"), options: { auto: tk("Automatic, by network"), x: tk("X (CService)"), chanserv: tk("ChanServ"), q: tk("Q") } },
       unban: { label: tk("Ask to remove my ban") },
       join_invites: { label: tk("Join when invited to one of my channels") },
     },
@@ -186,12 +186,15 @@ const TEXT: Record<string, Text> = {
   },
   detach: {
     name: tk("Detached channels"),
-    summary: tk("Channels that keep recording everything but do not appear in your client. They come back if someone mentions you."),
+    summary: tk("Channels that keep recording everything but do not appear in your client. They come back if someone mentions you, if certain nicks or words appear, or when the channel gets busy."),
     help: tk("From your client: /quote DETACH #channel to detach and /join #channel to see it again. The latest messages are shown when it comes back."),
     settings: {
       channels: { label: tk("Channels"), help: tk("One per line. * works (for example #*-bots)."), placeholder: "#xbnc" },
       on_mention: { label: tk("Show the channel if someone mentions my nick") },
       nicks: { label: tk("Show the channel if one of these nicks writes"), help: tk("One per line.") },
+      words: { label: tk("Show the channel if someone writes one of these words"), help: tk("One word or phrase per line. Case does not matter."), placeholder: "release" },
+      busy: { label: tk("Show the channel when it gets busy"), help: tk("Number of messages that brings it back. 0: never.") },
+      busy_minutes: { label: tk("…within how many minutes") },
     },
   },
   flooddetach: {
@@ -225,7 +228,7 @@ const TEXT: Record<string, Text> = {
   },
   ignore: {
     name: tk("Ignore"),
-    summary: tk("Messages from people you ignore never reach any client or the history. On Undernet it uses SILENCE so they are not even sent."),
+    summary: tk("Messages from people you ignore never reach any client or the history. On networks with SILENCE they are not even sent."),
     help: tk("On IRC: /msg *ignore add nick, /msg *ignore del nick and /msg *ignore list."),
     settings: {
       masks: { label: tk("Ignore these"), help: tk("One per line: a nick or a nick!user@host mask (* works)."), placeholder: "pest\n*!*@spam.example" },

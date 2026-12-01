@@ -20,6 +20,8 @@ pub struct Settings {
     pub alerts: crate::alerts::AlertSettings,
     #[serde(default)]
     pub backups: BackupSettings,
+    #[serde(default)]
+    pub dnsbl: crate::dnsbl::DnsblSettings,
 }
 
 /// Automatic backups from the panel.
@@ -69,6 +71,7 @@ impl Settings {
         if !(1..=365).contains(&self.backups.keep) {
             anyhow::bail!("backups.keep must be between 1 and 365");
         }
+        self.dnsbl.validate()?;
         Ok(())
     }
 
@@ -102,6 +105,7 @@ impl SettingsStore {
             },
             alerts: Default::default(),
             backups: Default::default(),
+            dnsbl: Default::default(),
         };
         let stored = db.with(|c| db::load_settings_map(c))?;
         let current = match stored.get(KEY) {

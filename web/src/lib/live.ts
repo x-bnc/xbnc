@@ -48,6 +48,47 @@ export interface Rates {
   traffic_out: number;
   rss: number;
   cpu: number;
+  /** Seconds covered by this entry. */
+  dt: number;
+  /** Running totals since xBNC started. */
+  total_messages: number;
+  total_in: number;
+  total_out: number;
+}
+
+/**
+ * Average per-second rates over the whole window kept in `rates` (up to two
+ * minutes). A quiet bouncer often moves nothing in a single 2-second frame,
+ * so the last frame alone would show 0 most of the time.
+ */
+export interface RateSummary {
+  messages: number;
+  traffic_in: number;
+  traffic_out: number;
+  /** Highest 2-second value in the window. */
+  peak: { messages: number; traffic_in: number; traffic_out: number };
+}
+
+export function averageRates(rates: Rates[]): RateSummary | null {
+  if (rates.length === 0) return null;
+  // Each entry covers `dt` seconds, so the weighted mean is the exact
+  // average over the window.
+  let secs = 0;
+  let m = 0;
+  let i = 0;
+  let o = 0;
+  const peak = { messages: 0, traffic_in: 0, traffic_out: 0 };
+  for (const r of rates) {
+    peak.messages = Math.max(peak.messages, r.messages);
+    peak.traffic_in = Math.max(peak.traffic_in, r.traffic_in);
+    peak.traffic_out = Math.max(peak.traffic_out, r.traffic_out);
+    secs += r.dt;
+    m += r.messages * r.dt;
+    i += r.traffic_in * r.dt;
+    o += r.traffic_out * r.dt;
+  }
+  if (secs <= 0) return null;
+  return { messages: m / secs, traffic_in: i / secs, traffic_out: o / secs, peak };
 }
 
 const HISTORY = 60; // two minutes at one frame every 2 s
@@ -90,11 +131,15 @@ export function useLive() {
           const o = p.system.counters;
           const r: Rates = {
             ts: f.ts,
+            dt,
             messages: Math.max(0, (c.messages_stored - o.messages_stored) / dt),
             traffic_in: Math.max(0, (c.bytes_from_servers + c.bytes_from_clients - o.bytes_from_servers - o.bytes_from_clients) / dt),
             traffic_out: Math.max(0, (c.bytes_to_servers + c.bytes_to_clients - o.bytes_to_servers - o.bytes_to_clients) / dt),
             rss: f.system.rss_bytes ?? 0,
             cpu: f.system.cpu_percent ?? 0,
+            total_messages: c.messages_stored,
+            total_in: c.bytes_from_servers + c.bytes_from_clients,
+            total_out: c.bytes_to_servers + c.bytes_to_clients,
           };
           setRates((v) => [...v.slice(-(HISTORY - 1)), r]);
         }

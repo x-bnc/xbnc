@@ -24,7 +24,11 @@ pub struct Prefixed {
 
 impl Prefixed {
     pub fn new(head: Vec<u8>, inner: BoxStream) -> Prefixed {
-        Prefixed { head, pos: 0, inner }
+        Prefixed {
+            head,
+            pos: 0,
+            inner,
+        }
     }
 }
 
@@ -70,8 +74,16 @@ impl AsyncWrite for Prefixed {
 /// HTTP request methods (and the HTTP/2 preface) a browser starts with.
 /// No IRC command starts with one of these words followed by a space.
 const HTTP_STARTS: &[&[u8]] = &[
-    b"GET ", b"POST ", b"HEAD ", b"PUT ", b"DELETE ", b"OPTIONS ", b"PATCH ", b"CONNECT ",
-    b"TRACE ", b"PRI * HTTP/2",
+    b"GET ",
+    b"POST ",
+    b"HEAD ",
+    b"PUT ",
+    b"DELETE ",
+    b"OPTIONS ",
+    b"PATCH ",
+    b"CONNECT ",
+    b"TRACE ",
+    b"PRI * HTTP/2",
 ];
 
 /// Whether the first bytes of a connection are an HTTP request; `None`
@@ -367,11 +379,35 @@ mod tests {
 
     #[test]
     fn browsers_and_irc_clients_are_told_apart() {
-        for http in [&b"GET / HTTP/1.1"[..], b"POST /api", b"HEAD /", b"OPTIONS *", b"PRI * HTTP/2.0"] {
-            assert_eq!(sniff_http(http), Some(true), "{:?}", String::from_utf8_lossy(http));
+        for http in [
+            &b"GET / HTTP/1.1"[..],
+            b"POST /api",
+            b"HEAD /",
+            b"OPTIONS *",
+            b"PRI * HTTP/2.0",
+        ] {
+            assert_eq!(
+                sniff_http(http),
+                Some(true),
+                "{:?}",
+                String::from_utf8_lossy(http)
+            );
         }
-        for irc in [&b"CAP LS 302"[..], b"NICK y2k", b"PASS x", b"USER a", b"PING :x", b"GETX", b"POSTMAN"] {
-            assert_eq!(sniff_http(irc), Some(false), "{:?}", String::from_utf8_lossy(irc));
+        for irc in [
+            &b"CAP LS 302"[..],
+            b"NICK y2k",
+            b"PASS x",
+            b"USER a",
+            b"PING :x",
+            b"GETX",
+            b"POSTMAN",
+        ] {
+            assert_eq!(
+                sniff_http(irc),
+                Some(false),
+                "{:?}",
+                String::from_utf8_lossy(irc)
+            );
         }
         assert_eq!(sniff_http(b""), None);
         assert_eq!(sniff_http(b"GE"), None);
@@ -391,7 +427,6 @@ mod tests {
         p.read_exact(&mut got).await.unwrap();
         assert_eq!(&got, b"CAP LS 302\r\nNICK y2k\r\n");
     }
-
 
     #[test]
     fn legacy_encodings() {

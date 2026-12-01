@@ -2,7 +2,7 @@
 
 # Connecting your IRC client
 
-*Part of the xBNC 1.0.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 Any client that lets you set the server, port and server password works. No plugin is needed.
 
@@ -101,14 +101,16 @@ xBNC spots the usual mistakes and tells you in the client itself:
 
 When the client connects with SSL to a port without SSL it cannot show any message: the service log says so (`client sent TLS to a plain-text port`).
 
-### Networks without SASL (Undernet, QuakeNet)
+### Networks without SASL (X, Q)
 
-Some networks do not use SASL: you log in with a services bot, X on Undernet or Q on QuakeNet. xBNC does it for you every time it connects. Turn on the [Services login](MODULES.md#mod-services) module (in the wizard, the *Account* step) with your account and password. If you prefer to do it by hand, write the commands in *Settings → Commands on connect*, one per line, as in your client:
+Some networks do not use SASL: you log in with a services bot such as X or Q. xBNC does it for you every time it connects. Turn on the [Services login](MODULES.md#mod-services) module (in the wizard, the *Account* step) with your account and password. If you prefer to do it by hand, write the commands in *Settings → Commands on connect*, one per line, as in your client:
 
 ```
 /mode $nick +x
-/msg x@channels.undernet.org login YOUR_ACCOUNT YOUR_PASSWORD
+/msg x@channels.example.org login YOUR_ACCOUNT YOUR_PASSWORD
 ```
+
+Use the full address of the service that your network gives (here `x@channels.example.org` as an example), so nobody can pose as it.
 
 They are sent before joining channels, and they are stored encrypted. When the commands (or the module, with “Hide my IP”) ask for `+x`, xBNC does not join any channel, and holds the JOINs of your client too, until the network confirms the hidden host (numeric 396). Your real address is never shown in a channel. If the host is not hidden after the wait (for example, because the X login failed), the channels stay waiting and `*status` tells you why; they are joined as soon as the host is hidden, or right away with `/msg *status joinnow`.
 

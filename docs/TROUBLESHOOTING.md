@@ -2,7 +2,7 @@
 
 # Common problems
 
-*Part of the xBNC 1.0.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 Always start with the log and with `*status`: `sudo journalctl -u xbnc -n 100 --no-pager` and, from your client, `/msg *status status`.
 
@@ -15,8 +15,7 @@ Always start with the log and with `*status`: `sudo journalctl -u xbnc -n 100 --
 | “Rust could not be installed” | The server cannot reach https://sh.rustup.rs (firewall or proxy). | Allow HTTPS to sh.rustup.rs and static.rust-lang.org, or install Rust by hand and run the installer again. With the .zip of a release, on x86\_64, this step is not needed: the program comes ready-made. |
 | “about 3 GB of free space are needed” | Not enough disk to build. | Free space, or put the xbnc folder on a disk with more room. |
 | “systemd is required” | The system does not use systemd (Alpine, containers). | Use Docker (see Docker in Installation) or a distribution with systemd. |
-| After git pull and update.sh, the version is still the old one | Without --build, update.sh takes the program already built in target/ by the previous installation. | Run sudo ./scripts/update.sh --build. |
-| The service keeps restarting and the log says “cannot listen on 0.0.0.0:PORT” … “Address already in use” | Another program already uses that port. The installer checks the panel and IRC ports, but not 6667 without SSL, which is often taken by an IRC server on the same machine. | See which program uses it: sudo ss -ltnp \| grep PORT. Then change the port, for example sudo ./scripts/install.sh --reconfigure --plain-port 6668 (or --plain-port off), or stop the other program. |
+| The service keeps restarting and the log says “cannot listen on 0.0.0.0:PORT” … “Address already in use” | Another program already uses that port (for example an IRC server on the same machine using 6667). The installer checks every port, including 6667 without SSL, but the other program may have started later. | See which program uses it: sudo ss -ltnp \| grep PORT. Then change the port, for example sudo ./scripts/install.sh --reconfigure --plain-port 6668 (or --plain-port off), or stop the other program. |
 
 ### You cannot connect
 
@@ -42,17 +41,17 @@ Always start with the log and with `*status`: `sudo journalctl -u xbnc -n 100 --
 | Symptom | Likely cause | Solution |
 | --- | --- | --- |
 | \*status: connection failed: … invalid peer certificate | Invalid IRC server certificate (self-signed or expired) or missing root certificates. | sudo apt install ca-certificates; check the host and the TLS port. If the network uses its own certificate, trust it with /msg \*status addfingerprint FINGERPRINT. |
-| \*status: registration timed out | Wrong port (TLS against a port without TLS or the other way round). | Check the network's port and TLS (Undernet: 6667 without TLS). |
+| \*status: registration timed out | Wrong port (TLS against a port without TLS or the other way round). | Check the network's port and TLS (networks with X or Q often use 6667 without TLS). |
 | SASL authentication failed | Wrong SASL account or password. | Correct them in the network configuration. |
 | SASL is configured but this server does not offer SASL PLAIN | The network does not support SASL. | Remove SASL and use Services login. |
 | Your host is trying to (re)connect too fast -- throttled | The network slows down repeated reconnections from your IP. | Wait; xBNC waits at least 2 minutes. Do not click Connect several times. |
 | The channels are not joined: “Your host is still not hidden after … seconds” | +x was asked for (commands on connect or Services login) but the network has not hidden the host, usually because the X login failed. | Check the account and password of X; xBNC joins as soon as the host is hidden. /msg \*status joinnow joins right away, with the real host. |
 | The login with X, Q or AuthServ does not work | Wrong services account or password. | Check Services login; the reason arrives through \*status. |
-| On IRCnet it does not identify | IRCnet has no NickServ; xBNC does not send the password on purpose. | Use SASL from sasl.ircnet.com on the network, or nothing. |
+| On a network without services it does not identify | The network has no NickServ; xBNC does not send the password on purpose. | Use the network's SASL if it offers one, or nothing. |
 | The nick ends in “\_” | The nick was taken when connecting. | Turn on Keep nick or type /nick your-nick. |
 | xBNC keeps changing my nick | Keep nick goes back to the saved nick. | /msg \*status setnick new, or turn the module off. |
 | I see “�” instead of accented letters | Rare: xBNC converts Latin-1 to UTF-8. | If it is the other person who cannot see your accents, add their channel or nick in Character encoding. |
-| The client certificate does not identify | The fingerprint is not in your account, the network does not use TLS or you did not reconnect. | Add the fingerprint (SHA-512 on Libera, SHA-1 on OFTC) and reconnect. |
+| The client certificate does not identify | The fingerprint is not in your account, the network does not use TLS or you did not reconnect. | Add the fingerprint your network asks for (SHA-1, SHA-256 or SHA-512) and reconnect. |
 
 ### Modules and plugins
 

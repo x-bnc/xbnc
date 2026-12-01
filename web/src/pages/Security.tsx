@@ -38,7 +38,7 @@ interface AuditRow {
   detail: string;
 }
 
-type Tab = "logins" | "blocked" | "sessions" | "audit";
+type Tab = "logins" | "blocked" | "dnsbl" | "sessions" | "audit";
 
 const REASONS: Record<string, string> = {
   ok: tk("Success"),
@@ -46,7 +46,111 @@ const REASONS: Record<string, string> = {
   "bad password (SASL)": tk("Wrong password (SASL)"),
   "bad 2FA code": tk("Wrong 2FA code"),
   "account disabled": tk("Account suspended"),
+  "DNS blocklist": tk("In a blocklist (DNSBL)"),
 };
+
+interface DnsblSettings {
+  enabled: boolean;
+  zones: string[];
+  exceptions: string[];
+  cache_minutes: number;
+}
+
+const lines = (s: string) =>
+  s
+    .split("\n")
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+/** DNS blocklists: addresses listed in a zone cannot log in. */
+function DnsblCard() {
+  const toast = useToast();
+  const [all, setAll] = useState<Record<string, unknown> | null>(null);
+  const [editable, setEditable] = useState(false);
+  const [d, setD] = useState<DnsblSettings | null>(null);
+  const [zones, setZones] = useState("");
+  const [exceptions, setExceptions] = useState("");
+  const [ip, setIp] = useState("");
+  const [result, setResult] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api
+      .get<{ current: Record<string, unknown> & { dnsbl: DnsblSettings }; editable: boolean }>("/settings")
+      .then((r) => {
+        setAll(r.current);
+        setEditable(r.editable);
+        setD(r.current.dnsbl);
+        setZones(r.current.dnsbl.zones.join("\n"));
+        setExceptions(r.current.dnsbl.exceptions.join("\n"));
+      })
+      .catch((e) => toast.error(errorText(e)));
+  }, []);
+  if (!d || !all) return <Loading />;
+  const save = async () => {
+    setBusy(true);
+    try {
+      const dnsbl = { ...d, zones: lines(zones), exceptions: lines(exceptions) };
+      await api.put("/settings", { ...all, dnsbl });
+      setAll({ ...all, dnsbl });
+      toast.ok(t("Blocklists saved."));
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const check = async () => {
+    setBusy(true);
+    setResult(null);
+    try {
+      const r = await api.post<{ listed: boolean; zone: string | null }>("/security/dnsbl/check", { ip: ip.trim(), zones: lines(zones) });
+      setResult(r.listed ? t("{ip} is listed in {zone}.", { ip: ip.trim(), zone: r.zone ?? "" }) : t("{ip} is not in any of these blocklists.", { ip: ip.trim() }));
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="panel stack">
+      <p className="muted" style={{ margin: 0 }}>
+        {t("Addresses listed in these DNS blocklists cannot log in: IRC clients, the panel and API tokens. Local and private addresses are never checked, and if a blocklist does not answer nobody is blocked.")}
+      </p>
+      <Switch checked={d.enabled} disabled={!editable} onChange={(v) => setD({ ...d, enabled: v })} label={t("Block addresses in blocklists")} />
+      <label className="field">
+        <span className="field-title">{t("Blocklists (one per line)")}</span>
+        <textarea className="input mono" rows={4} value={zones} disabled={!editable} onChange={(e) => setZones(e.target.value)} spellCheck={false} />
+        <span className="small faint">{t("A zone, or zone=codes to block only some answers, like rbl.example.org=127.0.0.3,127.0.0.5.")}</span>
+      </label>
+      <label className="field">
+        <span className="field-title">{t("Never check (one per line)")}</span>
+        <textarea className="input mono" rows={3} value={exceptions} disabled={!editable} onChange={(e) => setExceptions(e.target.value)} spellCheck={false} placeholder="203.0.113.7&#10;198.51.100.0/24" />
+        <span className="small faint">{t("Addresses or networks of people who must always get in.")}</span>
+      </label>
+      <div className="row" style={{ alignItems: "flex-end" }}>
+        <label className="field" style={{ maxWidth: 220 }}>
+          <span className="field-title">{t("Remember answers for (minutes)")}</span>
+          <input className="input" type="number" min={1} max={1440} value={d.cache_minutes} disabled={!editable} onChange={(e) => setD({ ...d, cache_minutes: Number(e.target.value) })} />
+        </label>
+        {editable && (
+          <button className="btn btn-primary" onClick={save} disabled={busy}>
+            {t("Save blocklists")}
+          </button>
+        )}
+      </div>
+      <div className="row" style={{ alignItems: "flex-end" }}>
+        <label className="field" style={{ flex: 1, minWidth: 200 }}>
+          <span className="field-title">{t("Check an address")}</span>
+          <input className="input mono" value={ip} onChange={(e) => setIp(e.target.value)} placeholder="203.0.113.7" />
+        </label>
+        <button className="btn" onClick={check} disabled={busy || !ip.trim()}>
+          {t("Check")}
+        </button>
+      </div>
+      {result && <p className="small" style={{ margin: 0 }}>{result}</p>}
+    </section>
+  );
+}
 
 /** Short, readable description of a browser user agent. */
 export function describeAgent(ua: string): string {
@@ -129,7 +233,7 @@ export function SecurityPage() {
   const unblock = async (ip: string) => {
     try {
       await api.del(`/security/blocked/${encodeURIComponent(ip)}`);
-      toast.ok(`${ip} desbloqueada.`);
+      toast.ok(t("{ip} unblocked.", { ip }));
       load();
     } catch (e) {
       toast.error(errorText(e));
@@ -164,6 +268,7 @@ export function SecurityPage() {
         items={[
           { value: "logins", label: t("Login attempts") },
           { value: "blocked", label: t("Blocked IPs"), count: data?.blocked.length },
+          { value: "dnsbl", label: t("Blocklists (DNSBL)") },
           { value: "sessions", label: t("Panel sessions") },
           { value: "audit", label: t("Audit") },
         ]}
@@ -241,6 +346,8 @@ export function SecurityPage() {
         ))}
 
       {tab === "sessions" && <SessionsTable all={me.permissions.manage_security} />}
+
+      {tab === "dnsbl" && <DnsblCard />}
 
       {tab === "audit" &&
         (!audit ? (

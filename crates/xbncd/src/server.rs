@@ -57,6 +57,8 @@ pub struct Ctx {
     pub events: crate::events::Events,
     /// Rate limits of notifications.
     pub notify: crate::notify::Notifier,
+    pub dnsbl: crate::dnsbl::Dnsbl,
+    pub raw: crate::rawlog::RawLog,
     /// Asks the process to stop so its service manager starts it again.
     pub restart: tokio::sync::Notify,
     /// Asks the process to stop for good (`*status shutdown`).
@@ -318,17 +320,92 @@ pub fn cert_trusted_names(
     out
 }
 
-fn tls_acceptor(l: &ListenConfig) -> Result<Option<tokio_rustls::TlsAcceptor>> {
+fn tls_acceptor(l: &ListenConfig, client_auth: bool) -> Result<Option<tokio_rustls::TlsAcceptor>> {
     let (Some(cert), Some(key)) = (&l.tls_cert, &l.tls_key) else {
         return Ok(None);
     };
-    tls_acceptor_from(cert, key).map(Some)
+    tls_acceptor_opts(cert, key, client_auth).map(Some)
+}
+
+/// Asks IRC clients for a certificate without requiring one, and accepts any
+/// (self-signed included): it only identifies the client by its SHA-256
+/// fingerprint, which a user registers in the panel. The handshake still
+/// proves the client holds the certificate's private key.
+#[derive(Debug)]
+struct AnyClientCert(Arc<rustls::crypto::CryptoProvider>);
+
+impl rustls::server::danger::ClientCertVerifier for AnyClientCert {
+    fn offer_client_auth(&self) -> bool {
+        true
+    }
+    fn client_auth_mandatory(&self) -> bool {
+        false
+    }
+    fn root_hint_subjects(&self) -> &[rustls::DistinguishedName] {
+        &[]
+    }
+    fn verify_client_cert(
+        &self,
+        _end_entity: &CertificateDer<'_>,
+        _intermediates: &[CertificateDer<'_>],
+        _now: rustls_pki_types::UnixTime,
+    ) -> Result<rustls::server::danger::ClientCertVerified, rustls::Error> {
+        Ok(rustls::server::danger::ClientCertVerified::assertion())
+    }
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls12_signature(
+            message,
+            cert,
+            dss,
+            &self.0.signature_verification_algorithms,
+        )
+    }
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls13_signature(
+            message,
+            cert,
+            dss,
+            &self.0.signature_verification_algorithms,
+        )
+    }
+    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+        self.0.signature_verification_algorithms.supported_schemes()
+    }
+}
+
+/// SHA-256 fingerprint of a DER certificate, lower-case hex.
+pub fn cert_fingerprint(der: &[u8]) -> String {
+    ring::digest::digest(&ring::digest::SHA256, der)
+        .as_ref()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 /// TLS 1.2/1.3 acceptor from PEM certificate chain and key files.
 pub fn tls_acceptor_from(
     cert: &std::path::Path,
     key: &std::path::Path,
+) -> Result<tokio_rustls::TlsAcceptor> {
+    tls_acceptor_opts(cert, key, false)
+}
+
+/// The same, optionally asking clients for a certificate (IRC ports that
+/// are not shared with the panel: a browser would ask its user to pick one).
+pub fn tls_acceptor_opts(
+    cert: &std::path::Path,
+    key: &std::path::Path,
+    client_auth: bool,
 ) -> Result<tokio_rustls::TlsAcceptor> {
     let certs: Vec<CertificateDer<'static>> = CertificateDer::pem_file_iter(cert)
         .with_context(|| format!("cannot read certificate {}", cert.display()))?
@@ -340,9 +417,14 @@ pub fn tls_acceptor_from(
     let key = PrivateKeyDer::from_pem_file(key)
         .with_context(|| format!("cannot read private key {}", key.display()))?;
     let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let cfg = rustls::ServerConfig::builder_with_provider(provider)
-        .with_protocol_versions(&[&rustls::version::TLS13, &rustls::version::TLS12])?
-        .with_no_client_auth()
+    let builder = rustls::ServerConfig::builder_with_provider(provider.clone())
+        .with_protocol_versions(&[&rustls::version::TLS13, &rustls::version::TLS12])?;
+    let builder = if client_auth {
+        builder.with_client_cert_verifier(Arc::new(AnyClientCert(provider)))
+    } else {
+        builder.with_no_client_auth()
+    };
+    let cfg = builder
         .with_single_cert(certs, key)
         .context("certificate and key do not match")?;
     Ok(tokio_rustls::TlsAcceptor::from(Arc::new(cfg)))
@@ -612,6 +694,7 @@ async fn handle_connection(
     let Ok(Ok(1)) = peeked else {
         return;
     };
+    let mut cert_fp: Option<String> = None;
     let stream: BoxStream = match tls {
         Some(acc) => {
             if first[0] != TLS_HANDSHAKE && policy.web.is_some() && looks_like_http(&tcp).await {
@@ -633,7 +716,15 @@ async fn handle_connection(
                 return;
             }
             match tokio::time::timeout(Duration::from_secs(15), acc.accept(tcp)).await {
-                Ok(Ok(s)) => Box::new(s),
+                Ok(Ok(s)) => {
+                    cert_fp = s
+                        .get_ref()
+                        .1
+                        .peer_certificates()
+                        .and_then(|c| c.first())
+                        .map(|c| cert_fingerprint(c.as_ref()));
+                    Box::new(s)
+                }
                 Ok(Err(e)) => {
                     info!(
                         %peer,
@@ -678,7 +769,7 @@ async fn handle_connection(
             stream
         }
     };
-    downstream::serve(ctx, stream, peer, local, pre_auth).await;
+    downstream::serve(ctx, stream, peer, local, pre_auth, cert_fp).await;
 }
 
 async fn accept_loop(
@@ -769,10 +860,17 @@ async fn maintenance_loop(ctx: Arc<Ctx>, mut shutdown: watch::Receiver<bool>) {
                 .await
                 {
                     Ok(Ok(info)) => {
-                        info!(name = %info.name, size = info.size, "automatic backup created")
+                        info!(name = %info.name, size = info.size, "automatic backup created");
+                        ctx.alerts.backup_result(None);
                     }
-                    Ok(Err(e)) => error!(error = %e, "automatic backup failed"),
-                    Err(e) => error!(error = %e, "automatic backup panicked"),
+                    Ok(Err(e)) => {
+                        error!(error = %e, "automatic backup failed");
+                        ctx.alerts.backup_result(Some(format!("{e:#}")));
+                    }
+                    Err(e) => {
+                        error!(error = %e, "automatic backup panicked");
+                        ctx.alerts.backup_result(Some(e.to_string()));
+                    }
                 }
             }
         }
@@ -872,6 +970,8 @@ pub async fn start(config: Config, create_secret: bool) -> Result<Running> {
         updates: Default::default(),
         events: Default::default(),
         notify: Default::default(),
+        dnsbl: Default::default(),
+        raw: Default::default(),
         oidc: Default::default(),
         restart: Default::default(),
         stop: Default::default(),
@@ -882,8 +982,19 @@ pub async fn start(config: Config, create_secret: bool) -> Result<Running> {
     let mut tasks = Vec::new();
     let mut local_addrs = Vec::new();
     let mut bound = Vec::new();
+    let shared_web: Option<SocketAddr> = ctx
+        .config
+        .web
+        .as_ref()
+        .filter(|w| w.shared)
+        .and_then(|w| w.address.parse().ok());
     for l in &ctx.config.listen {
-        let acceptor = tls_acceptor(l)?;
+        // No client certificates on the port shared with the panel.
+        let shared = match (shared_web, l.address.parse::<SocketAddr>()) {
+            (Some(w), Ok(a)) => same_listen_addr(w, a),
+            _ => false,
+        };
+        let acceptor = tls_acceptor(l, !shared)?;
         let listener = TcpListener::bind(&l.address)
             .await
             .with_context(|| format!("cannot listen on {}", l.address))?;
@@ -953,6 +1064,7 @@ pub async fn start(config: Config, create_secret: bool) -> Result<Running> {
         ctx.clone(),
         shutdown_rx.clone(),
     )));
+    tokio::spawn(crate::notify::preload(ctx.clone()));
     tasks.push(tokio::spawn(crate::alerts::alert_loop(
         ctx.clone(),
         shutdown_rx.clone(),

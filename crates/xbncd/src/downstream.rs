@@ -29,14 +29,29 @@ fn log_login(ctx: &Arc<Ctx>, ip: IpAddr, username: &str, success: bool, reason: 
     } else {
         crate::metrics::Metrics::add(&ctx.metrics.failed_logins, 1);
     }
-    let db = ctx.db.clone();
+    let ctx = ctx.clone();
     let name = username.to_string();
     tokio::spawn(async move {
-        let _ = db
+        let n2 = name.clone();
+        let known = ctx
+            .db
             .call(move |c| {
-                crate::db::record_login(c, &ip.to_string(), &name, "irc", success, reason)
+                let ip_s = ip.to_string();
+                let known = !success
+                    || crate::db::known_login_address(
+                        c,
+                        &n2,
+                        &ip_s,
+                        crate::notify::KNOWN_ADDRESS_DAYS,
+                    )?;
+                crate::db::record_login(c, &ip_s, &n2, "irc", success, reason)?;
+                Ok(known)
             })
-            .await;
+            .await
+            .unwrap_or(true);
+        if success {
+            crate::notify::login_notice(&ctx, name, ip, "irc", !known);
+        }
     });
 }
 
@@ -70,6 +85,8 @@ struct CapState {
     /// Between CAP LS/REQ and CAP END: registration is suspended.
     negotiating: bool,
     version: u32,
+    /// The client presented a TLS certificate: SASL EXTERNAL is offered.
+    external: bool,
 }
 
 #[derive(Default)]
@@ -81,8 +98,12 @@ struct Reg {
     sasl_started: bool,
     sasl_buf: String,
     sasl_ok: Option<(User, LoginSpec)>,
+    /// The SASL mechanism in progress is EXTERNAL.
+    sasl_external: bool,
     /// `BOUNCER BIND <netid>` sent before registration.
     bind: Option<i64>,
+    /// SHA-256 fingerprint of the client's TLS certificate, if any.
+    cert_fp: Option<String>,
 }
 
 struct Session {
@@ -93,12 +114,19 @@ struct Session {
     caps: ClientCaps,
 }
 
-fn cap_list(version: u32) -> String {
+fn cap_list(version: u32, external: bool) -> String {
     let mut v: Vec<String> = crate::network::CLIENT_CAPS
         .iter()
         .map(|c| c.to_string())
         .collect();
-    v.push(if version >= 302 { "sasl=PLAIN" } else { "sasl" }.to_string());
+    v.push(
+        match (version >= 302, external) {
+            (false, _) => "sasl",
+            (true, false) => "sasl=PLAIN",
+            (true, true) => "sasl=PLAIN,EXTERNAL",
+        }
+        .to_string(),
+    );
     v.join(" ")
 }
 
@@ -124,6 +152,7 @@ fn handle_cap(
         sasl: sasl_cap,
         negotiating,
         version: cap_version,
+        external,
     } = st;
     let sub = msg.param(0).unwrap_or("").to_ascii_uppercase();
     let send = |l: String| {
@@ -139,7 +168,10 @@ fn handle_cap(
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(0)
                 .max(*cap_version);
-            send(format!(":{host} CAP {nick} LS :{}", cap_list(*cap_version)));
+            send(format!(
+                ":{host} CAP {nick} LS :{}",
+                cap_list(*cap_version, *external)
+            ));
             false
         }
         "LIST" => {
@@ -199,6 +231,7 @@ pub async fn serve(
     peer: SocketAddr,
     local: Option<SocketAddr>,
     pre_auth: crate::server::PreAuth,
+    cert_fp: Option<String>,
 ) {
     let ip = peer.ip();
     let (r, w) = tokio::io::split(stream);
@@ -218,24 +251,37 @@ pub async fn serve(
         return;
     }
 
+    if let Some(zone) = crate::dnsbl::listed(&ctx, ip).await {
+        warn!(%ip, %zone, "IRC connection refused: address in a DNS blocklist");
+        log_login(&ctx, ip, "", false, "DNS blocklist");
+        let lang = ctx.settings.get().lang_for("");
+        let text = crate::i18n::tr(lang, "login.dnsbl", &[&ip.to_string(), &zone]);
+        let _ = tx.try_send(format!(":{host} NOTICE * :{text}"));
+        let _ = tx.try_send(format!("ERROR :{text}"));
+        drop(tx);
+        let _ = tokio::time::timeout(Duration::from_secs(5), writer).await;
+        return;
+    }
+
     let timeout = Duration::from_secs(ctx.settings.get().limits.registration_timeout_seconds);
-    let session = match tokio::time::timeout(timeout, register(&ctx, &mut reader, &tx, ip)).await {
-        Ok(Some(s)) => {
-            drop(pre_auth);
-            s
-        }
-        Ok(None) => {
-            drop(tx);
-            let _ = tokio::time::timeout(Duration::from_secs(5), writer).await;
-            return;
-        }
-        Err(_) => {
-            let _ = tx.try_send("ERROR :Registration timed out".into());
-            drop(tx);
-            let _ = tokio::time::timeout(Duration::from_secs(5), writer).await;
-            return;
-        }
-    };
+    let session =
+        match tokio::time::timeout(timeout, register(&ctx, &mut reader, &tx, ip, cert_fp)).await {
+            Ok(Some(s)) => {
+                drop(pre_auth);
+                s
+            }
+            Ok(None) => {
+                drop(tx);
+                let _ = tokio::time::timeout(Duration::from_secs(5), writer).await;
+                return;
+            }
+            Err(_) => {
+                let _ = tx.try_send("ERROR :Registration timed out".into());
+                drop(tx);
+                let _ = tokio::time::timeout(Duration::from_secs(5), writer).await;
+                return;
+            }
+        };
 
     let Session {
         user,
@@ -480,9 +526,12 @@ async fn register(
     reader: &mut Reader,
     tx: &mpsc::Sender<String>,
     ip: IpAddr,
+    cert_fp: Option<String>,
 ) -> Option<Session> {
     let host = ctx.config.hostname.clone();
     let mut reg = Reg::default();
+    reg.cap.external = cert_fp.is_some();
+    reg.cert_fp = cert_fp;
     let send = |l: String| {
         let _ = tx.try_send(l);
     };
@@ -565,14 +614,53 @@ async fn sasl_step(
     if !reg.sasl_started {
         if arg.eq_ignore_ascii_case("PLAIN") {
             reg.sasl_started = true;
+            reg.sasl_external = false;
+            send("AUTHENTICATE +".to_string());
+        } else if arg.eq_ignore_ascii_case("EXTERNAL") && reg.cert_fp.is_some() {
+            reg.sasl_started = true;
+            reg.sasl_external = true;
             send("AUTHENTICATE +".to_string());
         } else {
+            let mechs = if reg.cert_fp.is_some() {
+                "PLAIN,EXTERNAL"
+            } else {
+                "PLAIN"
+            };
             send(format!(
-                ":{host} 908 {nick} PLAIN :are available SASL mechanisms"
+                ":{host} 908 {nick} {mechs} :are available SASL mechanisms"
             ));
             send(format!(":{host} 904 {nick} :SASL authentication failed"));
         }
         return None;
+    }
+    if reg.sasl_external {
+        reg.sasl_started = false;
+        // "+" or the account (and network) the client asks for, in base64.
+        let authz = if arg == "+" {
+            String::new()
+        } else {
+            B64.decode(arg.as_bytes())
+                .ok()
+                .and_then(|b| String::from_utf8(b).ok())
+                .unwrap_or_default()
+        };
+        return match cert_login(ctx, reg.cert_fp.as_deref(), &authz, ip).await {
+            Some((user, spec)) => {
+                send(format!(
+                    ":{host} 900 {nick} {nick}!{}@{host} {} :You are now logged in as {}",
+                    user.username, user.username, user.username
+                ));
+                send(format!(
+                    ":{host} 903 {nick} :SASL authentication successful"
+                ));
+                reg.sasl_ok = Some((user, spec));
+                None
+            }
+            None => {
+                send(format!(":{host} 904 {nick} :SASL authentication failed"));
+                None
+            }
+        };
     }
     if arg != "+" {
         reg.sasl_buf.push_str(arg);
@@ -644,6 +732,34 @@ async fn sasl_step(
     }
 }
 
+/// Logs in with a registered client certificate. `login` is what the client
+/// asked for ("alice/libera", or empty): it must name the certificate's owner.
+async fn cert_login(
+    ctx: &Arc<Ctx>,
+    fp: Option<&str>,
+    login: &str,
+    ip: IpAddr,
+) -> Option<(User, LoginSpec)> {
+    let fp = fp?.to_string();
+    let user = ctx
+        .db
+        .call(move |c| crate::db::user_by_client_cert(c, &fp))
+        .await
+        .ok()
+        .flatten()?;
+    let mut spec = parse_login(login);
+    if !spec.username.is_empty() && !spec.username.eq_ignore_ascii_case(&user.username) {
+        warn!(%ip, cert_owner = %user.username, asked = %spec.username, "certificate of another user");
+        return None;
+    }
+    if !user.enabled {
+        return None;
+    }
+    spec.username = user.username.clone();
+    info!(%ip, user = %user.username, "client logged in with its certificate");
+    Some((user, spec))
+}
+
 async fn finish(
     ctx: &Arc<Ctx>,
     reg: Reg,
@@ -660,7 +776,20 @@ async fn finish(
     let tr = |key: &str, args: &[&str]| crate::i18n::tr(lang, key, args);
     let user_spec = reg.user.as_deref().map(parse_login).unwrap_or_default();
 
-    let (user, mut spec) = match reg.sasl_ok {
+    // No password and no SASL, but a registered certificate: log in with it
+    // (the user name in USER, if any, must be its owner's).
+    let by_cert = if reg.sasl_ok.is_none() && reg.pass.is_none() {
+        cert_login(
+            ctx,
+            reg.cert_fp.as_deref(),
+            reg.user.as_deref().unwrap_or(""),
+            ip,
+        )
+        .await
+    } else {
+        None
+    };
+    let (user, mut spec) = match reg.sasl_ok.or(by_cert) {
         Some(v) => v,
         None => {
             let Some(pass) = reg.pass.as_ref() else {
@@ -825,7 +954,11 @@ mod tests {
 
     #[test]
     fn cap_ls_without_302_hides_values() {
-        assert!(!cap_list(0).contains('='));
-        assert!(cap_list(302).contains("sasl=PLAIN"));
+        assert!(!cap_list(0, false).contains('='));
+        assert!(
+            cap_list(302, false).contains("sasl=PLAIN")
+                && !cap_list(302, false).contains("EXTERNAL")
+                && cap_list(302, true).contains("sasl=PLAIN,EXTERNAL")
+        );
     }
 }

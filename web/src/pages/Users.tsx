@@ -193,9 +193,17 @@ export function UsersPage() {
 
 function CreateUser({ roles, onClose, onDone }: { roles: Role[]; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
-  const [f, setF] = useState({ username: "", password: "", role: "user" as Role, max_networks: "", max_clients: "" });
+  const [f, setF] = useState({ username: "", password: "", email: "", invite: false, role: "user" as Role, max_networks: "", max_clients: "" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Invitations need a mail server and the public address of the panel.
+  const [canInvite, setCanInvite] = useState(false);
+  useEffect(() => {
+    api
+      .get<{ available: boolean }>("/auth/reset")
+      .then((r) => setCanInvite(r.available))
+      .catch(() => {});
+  }, []);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -203,12 +211,14 @@ function CreateUser({ roles, onClose, onDone }: { roles: Role[]; onClose: () => 
     try {
       await api.post("/users", {
         username: f.username.trim(),
-        password: f.password,
+        password: f.invite ? "" : f.password,
+        email: f.email.trim(),
+        invite: f.invite,
         role: f.role,
         max_networks: limitValue(f.max_networks),
         max_clients: limitValue(f.max_clients),
       });
-      toast.ok(t("User {username} created.", { username: f.username }));
+      toast.ok(f.invite ? t("User {username} created. The invitation is on its way to {email}.", { username: f.username, email: f.email.trim() }) : t("User {username} created.", { username: f.username }));
       onDone();
     } catch (err) {
       setError(errorText(err));
@@ -221,7 +231,19 @@ function CreateUser({ roles, onClose, onDone }: { roles: Role[]; onClose: () => 
       <form className="stack" onSubmit={submit}>
         {error && <Callout kind="bad">{error}</Callout>}
         <Field label={t("Username")} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} required autoComplete="off" hint={t("They will use it to connect to IRC and the panel.")} />
-        <Field label={t("Initial password")} type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} minLength={10} required autoComplete="new-password" hint={t("At least 10 characters. Ask them to change it when they sign in.")} />
+        <Field label={t("E-mail")} type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value, invite: e.target.value.trim() ? f.invite : false })} maxLength={200} autoComplete="off" placeholder="user@example.org" hint={t("Their recovery e-mail, to choose a new password if they forget it. Optional; they can also add it themselves.")} />
+        {canInvite && (
+          <Switch
+            checked={f.invite}
+            disabled={!f.email.includes("@")}
+            onChange={(v) => setF({ ...f, invite: v })}
+            label={t("E-mail them an invitation")}
+            description={t("They get a link (valid for 48 hours) to choose their own password, so you never know it.")}
+          />
+        )}
+        {!f.invite && (
+          <Field label={t("Initial password")} type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} minLength={10} required autoComplete="new-password" hint={t("At least 10 characters. Ask them to change it when they sign in.")} />
+        )}
         <SelectField label={t("Role")} value={f.role} onChange={(v) => setF({ ...f, role: v as Role })} options={roles.map((r) => ({ value: r, label: roleLabel(r) }))} hint={roleHelp(f.role)} />
         <div className="grid-2">
           <Field label={t("Maximum networks")} type="number" min={0} value={f.max_networks} onChange={(e) => setF({ ...f, max_networks: e.target.value })} placeholder={t("Global value")} />
@@ -289,6 +311,7 @@ function EditUser({ user, roles, self, onClose, onDone }: { user: User; roles: R
           placeholder={t("No limit")}
           hint={t("When it is exceeded, the oldest messages are deleted first. Checked every hour.")}
         />
+        {!self && <UserEmail user={user} />}
         {usage && (
           <div className="facts">
             <div className="fact">
@@ -319,6 +342,68 @@ function EditUser({ user, roles, self, onClose, onDone }: { user: User; roles: R
         </div>
       </form>
     </Modal>
+  );
+}
+
+/** The recovery e-mail of another user, and sending them a link. */
+function UserEmail({ user }: { user: User }) {
+  const toast = useToast();
+  const [saved, setSaved] = useState<{ email: string; invite_available: boolean } | null>(null);
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api
+      .get<{ email: string; invite_available: boolean }>(`/users/${user.id}/email`)
+      .then((r) => {
+        setSaved(r);
+        setEmail(r.email);
+      })
+      .catch(() => {});
+  }, [user.id]);
+  if (!saved) return null;
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.put<{ email: string }>(`/users/${user.id}/email`, { email: email.trim() });
+      setSaved({ ...saved, email: r.email });
+      toast.ok(r.email ? t("Recovery e-mail saved.") : t("Recovery e-mail removed."));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const invite = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/users/${user.id}/invite`, {});
+      toast.ok(t("Link sent to {email}.", { email: saved.email }));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="stack-sm">
+      {error && <Callout kind="bad">{error}</Callout>}
+      <div className="row" style={{ alignItems: "flex-end" }}>
+        <div style={{ flex: 1, minWidth: 220 }}>
+          <Field label={t("Recovery e-mail")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} autoComplete="off" placeholder="user@example.org" />
+        </div>
+        <button type="button" className="btn" onClick={save} disabled={busy || email.trim() === saved.email}>
+          {t("Save e-mail")}
+        </button>
+      </div>
+      {saved.email && saved.invite_available && (
+        <button type="button" className="btn btn-ghost" onClick={invite} disabled={busy}>
+          {t("E-mail them a link to choose a password")}
+        </button>
+      )}
+    </div>
   );
 }
 

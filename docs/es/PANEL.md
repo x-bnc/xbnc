@@ -1,6 +1,6 @@
 # Panel web, historial y avisos
 
-*Parte de la documentación de xBNC 1.0.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Panel web](#panel)
 - [Historial y búsqueda](#history)
@@ -13,7 +13,7 @@
 | Página | Para qué sirve |
 | --- | --- |
 | Inicio | Estado en vivo de tus redes (se actualiza cada 2 segundos) y, para administradores, memoria, CPU, tráfico, conexiones, IPs bloqueadas, alertas activas y aviso de versiones nuevas. |
-| Chat | Cliente IRC web: canales y privados de todas tus redes, con historial. El panel cuenta como uno de tus dispositivos. |
+| Chat | Cliente IRC web: canales y privados de todas tus redes, con historial. El panel cuenta como uno de tus dispositivos. Al pulsar en una persona se abren sus opciones (privado y, para operadores, op, voz, expulsar y banear); las entradas y salidas muestran la dirección (bob (bob@203.0.113.7) ha entrado en #xbnc); una X cierra un privado; la campana silencia los avisos de una conversación. |
 | Menciones | Todo lo que te han dicho en privado o donde han escrito tu nick, de más nuevo a más antiguo. |
 | Redes | Añadir (asistente de cuatro pasos) y editar redes; control (conectar, desconectar, reconectar); canales; dispositivos conectados (con botón para desconectar uno); historial con búsqueda y exportación; comandos al conectar; certificado de cliente; tarjeta «Conecta tu cliente IRC». |
 | Módulos | Módulos y plugins de cada red. Selector de red que sirve con cualquier número de redes y «Copiar a otras redes» (módulos y plugins, salvo el certificado). |
@@ -82,7 +82,7 @@ Aparte del historial, el módulo [Registros en ficheros](MODULES.md#mod-log) esc
 
 ## Avisos
 
-En *Tu cuenta → Avisos*, xBNC te avisa de las menciones y los privados.
+En *Tu cuenta → Avisos*, xBNC te avisa de las menciones, tus palabras clave y los privados. Hay una guía paso a paso en [Guías para principiantes](GUIDES.md#guides).
 
 | Opción | Qué hace | Por defecto |
 | --- | --- | --- |
@@ -90,13 +90,18 @@ En *Tu cuenta → Avisos*, xBNC te avisa de las menciones y los privados.
 | Solo cuando no tengo ningún cliente conectado | No avisa si tienes un cliente IRC o el chat del panel abiertos. | sí |
 | Cuando alguien escribe mi nick en un canal | Menciones. | sí |
 | Cuando recibo un mensaje privado | Privados. | sí |
+| Avisarme también por estas palabras | Tus propias palabras clave, separadas por comas (hasta 20). Como tu nick: palabras completas, mayúsculas o minúsculas. | vacío |
+| No molestar | Horas sin avisos, en tu zona horaria (pueden pasar de medianoche, por ejemplo de 23:00 a 08:00). Los mensajes se siguen guardando. | desactivado |
+| Silenciados | Canales, privados o redes enteras que nunca avisan. Silencia una conversación con la campana de la cabecera del chat, o una red aquí. | vacío |
+| Cuando alguien entra en mi cuenta | Desde una dirección nueva (no usada en los últimos 90 días), siempre o nunca. En el panel o con un cliente IRC, aunque estés conectado. | dirección nueva |
 
 | Canal | Qué necesitas |
 | --- | --- |
 | Navegador y móvil (push) | Pulsa «Activar en este dispositivo» desde el panel abierto en ese dispositivo. En el móvil, instala antes el panel como aplicación. Se puede activar en varios dispositivos. |
 | Telegram | Crea un bot con @BotFather, escríbele una vez y pon su token y tu id de chat (te lo dice @userinfobot). El panel no vuelve a mostrar el token completo. |
 | Discord | Un webhook del canal: Ajustes del canal → Integraciones → Webhooks. Los avisos no mencionan a nadie. |
-| Correo | Tu dirección. El administrador tiene que configurar la sección \[smtp\] de xbnc.toml. |
+| WhatsApp | La API oficial WhatsApp Cloud de Meta: una app en developers.facebook.com con WhatsApp, su token de acceso (se guarda cifrado) y el ID del número de teléfono, y tu número en formato internacional. Pasadas 24 horas desde tu último mensaje a ese número, WhatsApp solo entrega plantillas aprobadas: pon el nombre y el idioma de la plantilla. |
+| Correo | Tu dirección. Necesita servidor de correo: el administrador lo pone en *Ajustes → Correo (SMTP)* (o en \[smtp\] de xbnc.toml), o usas el tuyo con «Enviar mis correos con mi propio servidor de correo» (solo TLS o STARTTLS). |
 | Dirección web propia | Una URL https que recibe un POST con el aviso en JSON. |
 
 «Enviar un aviso de prueba» manda uno a todos los canales configurados. Para no inundarte, xBNC agrupa los avisos: si llegan muchos seguidos, los que no se envían se cuentan y el siguiente aviso indica cuántos se saltaron.

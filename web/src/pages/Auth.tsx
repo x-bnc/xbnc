@@ -95,9 +95,12 @@ export function Login() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [methods, setMethods] = useState<Methods | null>(null);
+  const [resetAvailable, setResetAvailable] = useState(false);
+  const [forgot, setForgot] = useState(false);
 
   useEffect(() => {
     api.get<Methods>("/auth/methods").then(setMethods).catch(() => {});
+    api.get<{ available: boolean }>("/auth/reset").then((r) => setResetAvailable(r.available)).catch(() => {});
     const q = new URLSearchParams(window.location.search);
     const sso = q.get("sso_error");
     if (sso) {
@@ -136,6 +139,8 @@ export function Login() {
       setBusy(false);
     }
   };
+
+  if (forgot) return <ForgotPassword initial={username} onBack={() => setForgot(false)} />;
 
   return (
     <AuthFrame>
@@ -195,7 +200,144 @@ export function Login() {
           )}
         </div>
       )}
-      <p className="small faint">{t("Forgot your password? An administrator can reset it from Users.")}</p>
+      {resetAvailable ? (
+        <button type="button" className="btn btn-ghost" onClick={() => setForgot(true)}>
+          {t("Forgot your password?")}
+        </button>
+      ) : (
+        <p className="small faint">{t("Forgot your password? An administrator can reset it from Users.")}</p>
+      )}
+    </AuthFrame>
+  );
+}
+
+/** Asks for a reset link. The answer is the same whether the account exists or not. */
+function ForgotPassword({ initial, onBack }: { initial: string; onBack: () => void }) {
+  const [username, setUsername] = useState(initial);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post("/auth/reset/request", { username: username.trim() });
+      setSent(true);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <AuthFrame>
+      <div>
+        <h2>{t("Forgot your password?")}</h2>
+        <p className="muted" style={{ marginTop: 6 }}>
+          {t("Type your user name. If the account has a recovery e-mail, a link to choose a new password is sent to it.")}
+        </p>
+      </div>
+      {error && <Callout kind="bad">{error}</Callout>}
+      {sent ? (
+        <Callout>{t("If that account has a recovery e-mail, the link is on its way. It works for 30 minutes. Check the spam folder too.")}</Callout>
+      ) : (
+        <form className="stack" onSubmit={submit}>
+          <Field label={t("User")} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required autoFocus maxLength={64} />
+          <button className="btn btn-primary" disabled={busy || !username.trim()}>
+            {busy ? t("Sending…") : t("Send me a link")}
+          </button>
+        </form>
+      )}
+      <button type="button" className="btn btn-ghost" onClick={onBack}>
+        {t("Back to sign in")}
+      </button>
+      <p className="small faint">{t("No recovery e-mail? An administrator can reset your password from Users.")}</p>
+    </AuthFrame>
+  );
+}
+
+/** The page a reset link opens (/reset#token): choose a new password. */
+export function ResetPassword() {
+  // The token travels after # so it never reaches server logs or other sites.
+  const [token] = useState(() => window.location.hash.slice(1));
+  const [valid, setValid] = useState<boolean | null>(null);
+  const [invited, setInvited] = useState(false);
+  const [password, setPassword] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const mismatch = repeat.length > 0 && repeat !== password;
+
+  useEffect(() => {
+    // Out of the address bar and the history right away.
+    window.history.replaceState(null, "", "/reset");
+    if (!token) {
+      setValid(false);
+      return;
+    }
+    api
+      .post<{ valid: boolean; purpose?: string | null }>("/auth/reset/check", { token })
+      .then((r) => {
+        setValid(r.valid);
+        setInvited(r.purpose === "invite");
+      })
+      .catch((e) => {
+        setError(errorText(e));
+        setValid(false);
+      });
+  }, [token]);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (password !== repeat) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post("/auth/reset/confirm", { token, password });
+      setDone(true);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toLogin = () => window.location.assign("/");
+
+  return (
+    <AuthFrame>
+      <div>
+        <h2>{invited ? t("Welcome to xBNC") : t("Choose a new password")}</h2>
+        {invited && valid && !done && <p className="muted" style={{ marginTop: 6 }}>{t("Choose the password for your new account.")}</p>}
+      </div>
+      {error && <Callout kind="bad">{error}</Callout>}
+      {done ? (
+        <>
+          <Callout>
+            {invited
+              ? t("Your password is ready. Sign in with your user name and this password, in the panel and in your IRC client.")
+              : t("Your password has been changed and every session was closed. Sign in with the new one, and update it in your IRC clients.")}
+          </Callout>
+          <button className="btn btn-primary" onClick={toLogin}>{t("Go to sign in")}</button>
+        </>
+      ) : valid === null ? (
+        <p className="muted">{t("Checking the link…")}</p>
+      ) : !valid ? (
+        <>
+          <Callout kind="bad">{t("This link is not valid any more: it was already used, a newer one was sent, or it expired. Ask for a new one from the sign-in page, or ask an administrator.")}</Callout>
+          <button className="btn" onClick={toLogin}>{t("Go to sign in")}</button>
+        </>
+      ) : (
+        <form className="stack" onSubmit={submit}>
+          <Field label={t("New password")} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={10} required autoFocus hint={t("At least 10 characters. You will also use it in your IRC client.")} />
+          <Field label={t("Repeat the password")} type="password" value={repeat} onChange={(e) => setRepeat(e.target.value)} autoComplete="new-password" required error={mismatch ? t("The passwords do not match.") : null} />
+          <button className="btn btn-primary" disabled={busy || mismatch}>
+            {busy ? t("Saving…") : t("Change password")}
+          </button>
+        </form>
+      )}
     </AuthFrame>
   );
 }

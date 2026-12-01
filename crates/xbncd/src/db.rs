@@ -271,6 +271,32 @@ const MIGRATIONS: &[&str] = &[
         updated_at INTEGER NOT NULL
     );
     "#,
+    // 12: recovery e-mail (encrypted) and password reset links
+    r#"
+    ALTER TABLE users ADD COLUMN email_enc TEXT;
+    CREATE TABLE password_resets (
+        token_hash TEXT PRIMARY KEY,
+        user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+    );
+    CREATE INDEX password_resets_user ON password_resets(user_id);
+    "#,
+    // 13: invitation links (choose your first password) share the table
+    r#"
+    ALTER TABLE password_resets ADD COLUMN purpose TEXT NOT NULL DEFAULT 'reset';
+    "#,
+    // 14: certificates IRC clients log in with (SHA-256 fingerprints)
+    r#"
+    CREATE TABLE client_certs (
+        fingerprint TEXT PRIMARY KEY,
+        user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        label       TEXT NOT NULL,
+        created_at  INTEGER NOT NULL,
+        last_used   INTEGER
+    );
+    CREATE INDEX client_certs_user ON client_certs(user_id);
+    "#,
 ];
 
 /// The same schema for PostgreSQL, as of schema version 8 (PostgreSQL is
@@ -501,6 +527,38 @@ const PG_MIGRATIONS: &[(i64, &str)] = &[
     );
     "#,
     ),
+    (
+        12,
+        r#"
+    ALTER TABLE users ADD COLUMN email_enc TEXT;
+    CREATE TABLE password_resets (
+        token_hash TEXT PRIMARY KEY,
+        user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at BIGINT NOT NULL,
+        expires_at BIGINT NOT NULL
+    );
+    CREATE INDEX password_resets_user ON password_resets(user_id);
+    "#,
+    ),
+    (
+        13,
+        r#"
+    ALTER TABLE password_resets ADD COLUMN purpose TEXT NOT NULL DEFAULT 'reset';
+    "#,
+    ),
+    (
+        14,
+        r#"
+    CREATE TABLE client_certs (
+        fingerprint TEXT PRIMARY KEY,
+        user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        label       TEXT NOT NULL,
+        created_at  BIGINT NOT NULL,
+        last_used   BIGINT
+    );
+    CREATE INDEX client_certs_user ON client_certs(user_id);
+    "#,
+    ),
 ];
 
 /// Copies every table of a SQLite database into an empty PostgreSQL one
@@ -600,6 +658,8 @@ pub const TABLES: &[&str] = &[
     "passkeys",
     "user_identities",
     "avatars",
+    "password_resets",
+    "client_certs",
 ];
 
 /// Milliseconds since the Unix epoch.
@@ -930,6 +990,18 @@ impl Db {
         self.with(|c| Ok(c.is_postgres())).unwrap_or(false)
     }
 
+    /// The `synchronous` setting of the SQLite connection, for tests.
+    pub fn lite_sync(&self) -> Option<i64> {
+        self.with(|c| match c.lite() {
+            Some(l) => Ok(Some(
+                l.pragma_query_value(None, "synchronous", |r| r.get(0))?,
+            )),
+            None => Ok(None),
+        })
+        .ok()
+        .flatten()
+    }
+
     /// In-memory database, for tests.
     pub fn open_in_memory() -> Result<Db> {
         Self::init_lite(rusqlite::Connection::open_in_memory()?)
@@ -938,7 +1010,12 @@ impl Db {
     fn init_lite(conn: rusqlite::Connection) -> Result<Db> {
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
-        conn.pragma_update(None, "synchronous", "NORMAL")?;
+        // FULL: every change (a profile photo, a setting, a network) is on
+        // disk when the request returns, so it survives the machine being
+        // switched off at once (a VM stopped from its host). The message
+        // history, by far the most writes, uses NORMAL for its batches
+        // (see `spawn_writer`).
+        conn.pragma_update(None, "synchronous", "FULL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
         let mut conn = Connection::Lite(conn);
         migrate(&mut conn)?;
@@ -987,13 +1064,20 @@ impl Db {
                         }
                     }
                     let res = db.with(|c| {
-                        let t = c.transaction()?;
-                        let ids = jobs
-                            .iter()
-                            .map(|(m, _)| insert_message(&t, m))
-                            .collect::<Result<Vec<_>>>()?;
-                        t.commit()?;
-                        Ok(ids)
+                        // History batches skip the per-commit flush (as
+                        // in 1.0.0); every other change stays FULL.
+                        set_lite_sync(c, "NORMAL");
+                        let r = (|| {
+                            let t = c.transaction()?;
+                            let ids = jobs
+                                .iter()
+                                .map(|(m, _)| insert_message(&t, m))
+                                .collect::<Result<Vec<_>>>()?;
+                            t.commit()?;
+                            Ok(ids)
+                        })();
+                        set_lite_sync(c, "FULL");
+                        r
                     });
                     match res {
                         Ok(ids) => {
@@ -1203,10 +1287,15 @@ pub fn delete_user(conn: &Connection, username: &str) -> Result<bool> {
 }
 
 pub fn set_user_password(conn: &Connection, username: &str, hash: &str) -> Result<bool> {
-    Ok(conn.execute(
+    let changed = conn.execute(
         "UPDATE users SET password_hash = ?2 WHERE username = ?1",
         params![username, hash],
-    )? > 0)
+    )? > 0;
+    conn.execute(
+        "DELETE FROM password_resets WHERE user_id IN (SELECT id FROM users WHERE username = ?1)",
+        [username],
+    )?;
+    Ok(changed)
 }
 
 pub fn set_user_enabled(conn: &Connection, username: &str, enabled: bool) -> Result<bool> {
@@ -1663,7 +1752,7 @@ pub fn set_read_marker(
 ) -> Result<()> {
     conn.execute(
         "INSERT INTO read_markers (network_id, target_cf, target, ts) VALUES (?1, ?2, ?3, ?4)
-         ON CONFLICT (network_id, target_cf) DO UPDATE SET ts = MAX(ts, excluded.ts), target = excluded.target",
+         ON CONFLICT (network_id, target_cf) DO UPDATE SET ts = MAX(read_markers.ts, excluded.ts), target = excluded.target",
         params![network_id, target_cf, target, ts],
     )?;
     Ok(())
@@ -2440,10 +2529,13 @@ pub fn delete_user_by_id(conn: &Connection, id: i64) -> Result<bool> {
 }
 
 pub fn set_password_by_id(conn: &Connection, id: i64, hash: &str) -> Result<bool> {
-    Ok(conn.execute(
+    let changed = conn.execute(
         "UPDATE users SET password_hash = ?2 WHERE id = ?1",
         params![id, hash],
-    )? > 0)
+    )? > 0;
+    // A new password makes every pending reset link useless.
+    clear_password_resets(conn, id)?;
+    Ok(changed)
 }
 
 pub fn set_user_role(conn: &Connection, username: &str, role: &str) -> Result<bool> {
@@ -2917,6 +3009,211 @@ pub fn unlink_identity(
     )? > 0)
 }
 
+/// Sets `synchronous` on a SQLite connection (nothing on PostgreSQL, which
+/// always waits for the disk on commit).
+fn set_lite_sync(c: &Connection, mode: &str) {
+    if let Some(l) = c.lite() {
+        if let Err(e) = l.pragma_update(None, "synchronous", mode) {
+            tracing::warn!(error = %e, mode, "cannot set synchronous");
+        }
+    }
+}
+
+// ------------------------------------------------- recovery and resets
+
+/// The user's recovery e-mail, encrypted.
+pub fn user_email_enc(conn: &Connection, user_id: i64) -> Result<Option<String>> {
+    Ok(conn
+        .query_row(
+            "SELECT email_enc FROM users WHERE id = ?1",
+            [user_id],
+            |r| r.get::<Option<String>>(0),
+        )
+        .optional()?
+        .flatten())
+}
+
+pub fn set_user_email_enc(conn: &Connection, user_id: i64, enc: Option<&str>) -> Result<()> {
+    conn.execute(
+        "UPDATE users SET email_enc = ?1 WHERE id = ?2",
+        params![enc, user_id],
+    )?;
+    Ok(())
+}
+
+/// Stores a password reset link (its SHA-256). Older links of the user and
+/// every expired link are removed: only the newest link works.
+pub fn create_password_reset(
+    conn: &Connection,
+    token_hash: &str,
+    user_id: i64,
+    expires_at: i64,
+) -> Result<()> {
+    create_password_link(conn, token_hash, user_id, expires_at, "reset")
+}
+
+/// Stores a password link: "reset" (forgotten password) or "invite"
+/// (a new account chooses its first password). Same rules as resets.
+pub fn create_password_link(
+    conn: &Connection,
+    token_hash: &str,
+    user_id: i64,
+    expires_at: i64,
+    purpose: &str,
+) -> Result<()> {
+    let now = now_ms();
+    conn.execute(
+        "DELETE FROM password_resets WHERE user_id = ?1 OR expires_at <= ?2",
+        params![user_id, now],
+    )?;
+    conn.execute(
+        "INSERT INTO password_resets (token_hash, user_id, created_at, expires_at, purpose) VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![token_hash, user_id, now, expires_at, purpose],
+    )?;
+    Ok(())
+}
+
+/// When the newest reset link of a user was created (for rate limits).
+pub fn last_password_reset(conn: &Connection, user_id: i64) -> Result<Option<i64>> {
+    Ok(conn
+        .query_row(
+            "SELECT MAX(created_at) FROM password_resets WHERE user_id = ?1",
+            [user_id],
+            |r| r.get::<Option<i64>>(0),
+        )
+        .optional()?
+        .flatten())
+}
+
+/// The user of a valid reset link, without using it up.
+pub fn peek_password_reset(conn: &Connection, token_hash: &str) -> Result<Option<i64>> {
+    Ok(conn
+        .query_row(
+            "SELECT user_id FROM password_resets WHERE token_hash = ?1 AND expires_at > ?2",
+            params![token_hash, now_ms()],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+/// What a valid link is for ("reset" or "invite").
+pub fn password_link_purpose(conn: &Connection, token_hash: &str) -> Result<Option<String>> {
+    Ok(conn
+        .query_row(
+            "SELECT purpose FROM password_resets WHERE token_hash = ?1 AND expires_at > ?2",
+            params![token_hash, now_ms()],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+/// Uses up a reset link: returns its user when it was valid. Every link of
+/// that user stops working. Two requests with the same link cannot both
+/// succeed (only one DELETE removes the row).
+pub fn take_password_reset(conn: &Connection, token_hash: &str) -> Result<Option<i64>> {
+    let Some(uid) = peek_password_reset(conn, token_hash)? else {
+        return Ok(None);
+    };
+    let removed = conn.execute(
+        "DELETE FROM password_resets WHERE token_hash = ?1",
+        [token_hash],
+    )?;
+    if removed != 1 {
+        return Ok(None);
+    }
+    conn.execute("DELETE FROM password_resets WHERE user_id = ?1", [uid])?;
+    Ok(Some(uid))
+}
+
+/// Removes every reset link of a user (their password changed some other way).
+pub fn clear_password_resets(conn: &Connection, user_id: i64) -> Result<()> {
+    conn.execute("DELETE FROM password_resets WHERE user_id = ?1", [user_id])?;
+    Ok(())
+}
+
+/// Whether a user signed in successfully from this address in the last
+/// `days` days (before now).
+pub fn known_login_address(conn: &Connection, username: &str, ip: &str, days: i64) -> Result<bool> {
+    let since = now_ms() - days * 86_400_000;
+    let n: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM login_events WHERE success = 1 AND username = ?1 AND ip = ?2 AND ts >= ?3",
+        params![username, ip, since],
+        |r| r.get(0),
+    )?;
+    Ok(n > 0)
+}
+
+// ---------------------------------------------- IRC client certificates
+
+/// A client certificate: (fingerprint, label, created_at, last_used).
+pub type ClientCertRow = (String, String, i64, Option<i64>);
+
+/// A user's client certificates.
+pub fn client_certs(conn: &Connection, user_id: i64) -> Result<Vec<ClientCertRow>> {
+    let mut st = conn.prepare(
+        "SELECT fingerprint, label, created_at, last_used FROM client_certs WHERE user_id = ?1 ORDER BY created_at",
+    )?;
+    let rows = st.query_map([user_id], |r| {
+        Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+    })?;
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r?);
+    }
+    Ok(out)
+}
+
+/// Adds a certificate; false when that fingerprint is already someone's.
+pub fn add_client_cert(
+    conn: &Connection,
+    user_id: i64,
+    fingerprint: &str,
+    label: &str,
+) -> Result<bool> {
+    let taken: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM client_certs WHERE fingerprint = ?1",
+        [fingerprint],
+        |r| r.get(0),
+    )?;
+    if taken > 0 {
+        return Ok(false);
+    }
+    conn.execute(
+        "INSERT INTO client_certs (fingerprint, user_id, label, created_at) VALUES (?1, ?2, ?3, ?4)",
+        params![fingerprint, user_id, label, now_ms()],
+    )?;
+    Ok(true)
+}
+
+pub fn delete_client_cert(conn: &Connection, user_id: i64, fingerprint: &str) -> Result<bool> {
+    Ok(conn.execute(
+        "DELETE FROM client_certs WHERE user_id = ?1 AND fingerprint = ?2",
+        params![user_id, fingerprint],
+    )? > 0)
+}
+
+/// The owner of a certificate, noting that it was used.
+pub fn user_by_client_cert(conn: &Connection, fingerprint: &str) -> Result<Option<User>> {
+    let uid: Option<i64> = conn
+        .query_row(
+            "SELECT user_id FROM client_certs WHERE fingerprint = ?1",
+            [fingerprint],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let Some(uid) = uid else { return Ok(None) };
+    conn.execute(
+        "UPDATE client_certs SET last_used = ?1 WHERE fingerprint = ?2",
+        params![now_ms(), fingerprint],
+    )?;
+    get_user_by_id(conn, uid)
+}
+
+pub fn delete_setting(conn: &Connection, key: &str) -> Result<()> {
+    conn.execute("DELETE FROM settings WHERE key = ?1", [key])?;
+    Ok(())
+}
+
 pub fn set_setting(conn: &Connection, key: &str, value: &str) -> Result<()> {
     conn.execute(
         "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -3347,7 +3644,7 @@ mod tests {
     #[test]
     fn postgres_migrations_follow_sqlite() {
         assert_eq!(PG_MIGRATIONS.last().unwrap().0, SCHEMA_VERSION);
-        let sqlite_cols = ["options", "bind_host", "disabled", "position"];
+        let sqlite_cols = ["options", "bind_host", "disabled", "position", "email_enc"];
         let pg = PG_MIGRATIONS.iter().map(|(_, s)| *s).collect::<String>();
         for c in sqlite_cols {
             assert!(
@@ -3355,6 +3652,177 @@ mod tests {
                 "{c} missing in PostgreSQL"
             );
         }
+    }
+
+    /// Recovery e-mail and reset links: a link works once, only the newest
+    /// works, it expires, any new password cancels it, and it goes away
+    /// with its account.
+    fn check_password_resets(c: &Connection) -> Result<()> {
+        let u = create_user(c, "resetme", "h", false)?;
+        assert_eq!(user_email_enc(c, u)?, None);
+        set_user_email_enc(c, u, Some("enc-mail"))?;
+        assert_eq!(user_email_enc(c, u)?.as_deref(), Some("enc-mail"));
+        let later = now_ms() + 60_000;
+        create_password_reset(c, "t1", u, later)?;
+        assert!(last_password_reset(c, u)?.is_some());
+        create_password_reset(c, "t2", u, later)?;
+        assert_eq!(
+            peek_password_reset(c, "t1")?,
+            None,
+            "only the newest link works"
+        );
+        assert_eq!(peek_password_reset(c, "t2")?, Some(u));
+        assert_eq!(password_link_purpose(c, "t2")?.as_deref(), Some("reset"));
+        assert_eq!(take_password_reset(c, "t2")?, Some(u));
+        assert_eq!(take_password_reset(c, "t2")?, None, "a link works once");
+        create_password_reset(c, "old", u, now_ms() - 1)?;
+        assert_eq!(peek_password_reset(c, "old")?, None, "expired");
+        create_password_reset(c, "t3", u, later)?;
+        set_password_by_id(c, u, "h2")?;
+        assert_eq!(
+            peek_password_reset(c, "t3")?,
+            None,
+            "a new password cancels links"
+        );
+        create_password_reset(c, "t4", u, later)?;
+        set_user_password(c, "RESETME", "h3")?;
+        assert_eq!(peek_password_reset(c, "t4")?, None);
+        create_password_link(c, "inv", u, later, "invite")?;
+        assert_eq!(password_link_purpose(c, "inv")?.as_deref(), Some("invite"));
+        assert_eq!(take_password_reset(c, "inv")?, Some(u));
+        create_password_reset(c, "t5", u, later)?;
+        set_user_email_enc(c, u, None)?;
+        assert_eq!(user_email_enc(c, u)?, None);
+        assert!(delete_user(c, "resetme")?);
+        assert_eq!(peek_password_reset(c, "t5")?, None, "gone with the account");
+        record_login(c, "192.0.2.9", "bob", "web", true, "ok")?;
+        record_login(c, "192.0.2.10", "bob", "web", false, "bad password")?;
+        assert!(known_login_address(c, "bob", "192.0.2.9", 90)?);
+        assert!(
+            !known_login_address(c, "bob", "192.0.2.10", 90)?,
+            "failures do not count"
+        );
+        assert!(!known_login_address(c, "carol", "192.0.2.9", 90)?);
+        Ok(())
+    }
+
+    /// Changes are flushed to disk at once (FULL); the history writer
+    /// switches to NORMAL only for its own batches and back again.
+    #[tokio::test]
+    async fn changes_are_durable_and_history_batches_are_not_slowed() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(&dir.path().join("x.db")).unwrap();
+        assert_eq!(db.lite_sync(), Some(2), "FULL after opening");
+        let uid = db.with(|c| create_user(c, "ana", "h", false)).unwrap();
+        let nid = db
+            .with(|c| {
+                create_network(
+                    c,
+                    uid,
+                    &NewNetwork {
+                        name: "net".into(),
+                        host: "irc.example.org".into(),
+                        port: 6697,
+                        tls: true,
+                        nick: "ana".into(),
+                        username: "ana".into(),
+                        realname: "Ana".into(),
+                        server_password_enc: None,
+                        sasl_username: None,
+                        sasl_password_enc: None,
+                    },
+                    10,
+                )
+            })
+            .unwrap();
+        for i in 0..20 {
+            db.insert_message(msg(nid, "#xbnc", i, "hello"))
+                .await
+                .unwrap();
+        }
+        // A photo saved now is on disk for the next start.
+        db.with(|c| set_avatar(c, uid, "image/png", b"png").map(|_| ()))
+            .unwrap();
+        assert_eq!(
+            db.lite_sync(),
+            Some(2),
+            "back to FULL after history batches"
+        );
+        drop(db);
+        let again = Db::open(&dir.path().join("x.db")).unwrap();
+        assert!(again.with(|c| get_avatar(c, uid)).unwrap().is_some());
+    }
+
+    #[test]
+    fn password_resets_and_recovery_email() {
+        let db = Db::open_in_memory().unwrap();
+        db.with(|c| check_password_resets(c)).unwrap();
+    }
+
+    /// A 1.1.0-rc.1 database (schema 12) keeps its pending links, which
+    /// become reset links.
+    #[test]
+    fn upgrade_from_rc1_schema_12() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("x.db");
+        {
+            let mut conn = rusqlite::Connection::open(&p).unwrap();
+            let tx = conn.transaction().unwrap();
+            for sql in &MIGRATIONS[..12] {
+                tx.execute_batch(sql).unwrap();
+            }
+            tx.pragma_update(None, "user_version", 12).unwrap();
+            tx.execute(
+                "INSERT INTO users (username, password_hash, is_admin, created_at) VALUES ('rc', 'h', 0, 0)",
+                [],
+            )
+            .unwrap();
+            tx.execute(
+                "INSERT INTO password_resets (token_hash, user_id, created_at, expires_at) VALUES ('tok', 1, 0, 99999999999999)",
+                [],
+            )
+            .unwrap();
+            tx.commit().unwrap();
+        }
+        let db = Db::open(&p).unwrap();
+        db.with(|c| {
+            assert_eq!(schema_version(c)?, SCHEMA_VERSION);
+            assert_eq!(password_link_purpose(c, "tok")?.as_deref(), Some("reset"));
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    /// A 1.0.0 database (schema 11) gains the recovery e-mail (empty) and
+    /// the reset links table; everything else stays.
+    #[test]
+    fn upgrade_from_1_0_0_schema_11() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("x.db");
+        {
+            let mut conn = rusqlite::Connection::open(&p).unwrap();
+            let tx = conn.transaction().unwrap();
+            for sql in &MIGRATIONS[..11] {
+                tx.execute_batch(sql).unwrap();
+            }
+            tx.pragma_update(None, "user_version", 11).unwrap();
+            tx.execute(
+                "INSERT INTO users (username, password_hash, is_admin, created_at) VALUES ('old', 'h', 1, 0)",
+                [],
+            )
+            .unwrap();
+            tx.commit().unwrap();
+        }
+        let db = Db::open(&p).unwrap();
+        db.with(|c| {
+            assert_eq!(schema_version(c)?, SCHEMA_VERSION);
+            let u = get_user(c, "old")?.expect("user kept");
+            assert_eq!(u.password_hash, "h");
+            assert_eq!(user_email_enc(c, u.id)?, None);
+            assert_eq!(last_password_reset(c, u.id)?, None);
+            Ok(())
+        })
+        .unwrap();
     }
 
     /// A 1.0 beta database (schema 9) gains the new columns with neutral

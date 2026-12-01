@@ -63,7 +63,11 @@ pub const CTCP_VERSION_DEFAULT: &str = "xBNC v{version} - https://xbnc.org";
 /// The CTCP VERSION reply for a configured text (empty: the default).
 pub fn ctcp_version_reply(configured: &str) -> String {
     let t = configured.trim();
-    let t = if t.is_empty() { CTCP_VERSION_DEFAULT } else { t };
+    let t = if t.is_empty() {
+        CTCP_VERSION_DEFAULT
+    } else {
+        t
+    };
     t.replace("{version}", env!("CARGO_PKG_VERSION"))
 }
 
@@ -407,6 +411,10 @@ pub struct NetActor {
     rt: mods::ModRuntime,
     /// SASL mechanism chosen for this connection.
     sasl_mech: &'static str,
+    /// SCRAM exchange in progress, and server data split over several
+    /// AUTHENTICATE lines.
+    scram: Option<crate::scram::Scram>,
+    sasl_buf: String,
     /// Whether the owner may change this network's settings from IRC.
     can_edit: bool,
     /// WebAssembly plugins enabled on this network.
@@ -477,6 +485,8 @@ pub fn spawn(
         mods: crate::modules::NetModules::default(),
         rt: mods::ModRuntime::default(),
         sasl_mech: "PLAIN",
+        scram: None,
+        sasl_buf: String::new(),
         can_edit: false,
         opts: db::NetOptions::default(),
         server_idx: 0,
@@ -772,6 +782,7 @@ impl NetActor {
             return;
         }
         let line = self.charset_mark(&msg, msg.to_string());
+        self.ctx.raw.record(self.net.id, "out", &line);
         if let Some(w) = &self.writer {
             trace!(network = %self.net.name, line = %redact_line(&line), "->");
             match w.try_send(line) {
@@ -1004,6 +1015,8 @@ impl NetActor {
         self.caps_acked.clear();
         self.cap_end_sent = false;
         self.sasl_pending = false;
+        self.scram = None;
+        self.sasl_buf.clear();
         self.burst_done = false;
         self.ping_sent = false;
         self.last_rx = Instant::now();
@@ -1249,6 +1262,13 @@ impl NetActor {
                     has("sasl").is_some_and(|v| v.is_empty() || v.split(',').any(|m| m == mech))
                 };
                 let (offers_external, offers_plain) = (offers("EXTERNAL"), offers("PLAIN"));
+                // SCRAM-SHA-256 when the network offers it: the password itself
+                // never travels (only a proof). PLAIN stays as the fallback.
+                let offers_scram =
+                    has("sasl").is_some_and(|v| v.split(',').any(|m| m == "SCRAM-SHA-256"));
+                if self.sasl_mech == "PLAIN" && offers_scram && self.net.sasl_username.is_some() {
+                    self.sasl_mech = "SCRAM-SHA-256";
+                }
                 if self.sasl_mech == "EXTERNAL" && !offers_external {
                     let text = self.t("cert_no_external", &[]);
                     self.notice_all(&text);
@@ -1257,7 +1277,7 @@ impl NetActor {
                 if self.sasl_mech == "EXTERNAL" {
                     want.push("sasl");
                 } else if self.net.sasl_username.is_some() {
-                    if offers_plain {
+                    if offers_plain || self.sasl_mech == "SCRAM-SHA-256" {
                         want.push("sasl");
                     } else {
                         warn!(network = %self.net.name, "SASL configured but the server does not offer SASL PLAIN");
@@ -1327,6 +1347,10 @@ impl NetActor {
     }
 
     fn on_authenticate(&mut self, msg: &Message) {
+        if self.sasl_pending && self.sasl_mech == "SCRAM-SHA-256" {
+            self.on_scram(msg.param(0).unwrap_or(""));
+            return;
+        }
         if !self.sasl_pending || msg.param(0) != Some("+") {
             return;
         }
@@ -1356,7 +1380,72 @@ impl NetActor {
             let s = String::from_utf8_lossy(chunk).into_owned();
             self.send(Message::new("AUTHENTICATE", vec![s]));
         }
-        if bytes.len() % 400 == 0 {
+        if bytes.len().is_multiple_of(400) {
+            self.send(Message::cmd("AUTHENTICATE", &["+"]));
+        }
+    }
+
+    /// The SCRAM-SHA-256 exchange: client-first, proof, server check.
+    fn on_scram(&mut self, data: &str) {
+        let abort = |me: &mut Self, why: &str| {
+            warn!(network = %me.net.name, error = why, "SCRAM authentication aborted");
+            me.send(Message::cmd("AUTHENTICATE", &["*"]));
+        };
+        let Some(scram) = self.scram.as_mut() else {
+            if data != "+" {
+                return;
+            }
+            let user = self.net.sasl_username.clone().unwrap_or_default();
+            let pass = match self
+                .net
+                .sasl_password_enc
+                .as_deref()
+                .map(|e| self.ctx.secrets.decrypt(e))
+            {
+                Some(Ok(p)) => p,
+                _ => return abort(self, "cannot decrypt the SASL password"),
+            };
+            let s = crate::scram::Scram::new(&user, pass.expose());
+            let first = B64.encode(s.client_first());
+            self.scram = Some(s);
+            self.send_authenticate(&first);
+            return;
+        };
+        // Server data may come in 400-byte pieces.
+        if data != "+" {
+            self.sasl_buf.push_str(data);
+            if data.len() == 400 {
+                return;
+            }
+        }
+        let raw = std::mem::take(&mut self.sasl_buf);
+        let Some(text) = B64
+            .decode(raw.as_bytes())
+            .ok()
+            .and_then(|b| String::from_utf8(b).ok())
+        else {
+            return abort(self, "invalid server data");
+        };
+        let reply = if text.starts_with("v=") || text.starts_with("e=") {
+            scram.verify_server(&text).map(|_| "+".to_string())
+        } else {
+            scram.client_final(&text).map(|f| B64.encode(f))
+        };
+        match reply {
+            Ok(r) if r == "+" => self.send(Message::cmd("AUTHENTICATE", &["+"])),
+            Ok(r) => self.send_authenticate(&r),
+            Err(e) => abort(self, &e),
+        }
+    }
+
+    /// Sends base64 SASL data in 400-byte AUTHENTICATE lines.
+    fn send_authenticate(&mut self, payload: &str) {
+        let bytes = payload.as_bytes();
+        for chunk in bytes.chunks(400) {
+            let s = String::from_utf8_lossy(chunk).into_owned();
+            self.send(Message::new("AUTHENTICATE", vec![s]));
+        }
+        if bytes.len().is_multiple_of(400) {
             self.send(Message::cmd("AUTHENTICATE", &["+"]));
         }
     }
@@ -1417,9 +1506,13 @@ impl NetActor {
                 // Networks added from the EvilNet preset before 1.0.0 was
                 // corrected log in with AuthServ, but EvilNet answers to
                 // NickServ: send the same account and password there.
-                let evilnet = format!("{} {}", self.isupport.network.as_deref().unwrap_or(""), self.net.host)
-                    .to_ascii_lowercase()
-                    .contains("evilnet");
+                let evilnet = format!(
+                    "{} {}",
+                    self.isupport.network.as_deref().unwrap_or(""),
+                    self.net.host
+                )
+                .to_ascii_lowercase()
+                .contains("evilnet");
                 if evilnet {
                     for m in msgs.iter_mut() {
                         evilnet_login_to_nickserv(m);
@@ -1494,6 +1587,7 @@ impl NetActor {
                 return;
             }
         };
+        self.ctx.raw.record(self.net.id, "in", line);
         let msg = self.crypt_topic(msg);
         trace!(network = %self.net.name, line = %redact_line(line), "<-");
         crate::metrics::Metrics::add(&self.ctx.metrics.bytes_from_servers, line.len() as u64 + 2);
@@ -1531,6 +1625,16 @@ impl NetActor {
                 self.rt.x.logged_in = true;
                 self.sasl_pending = false;
                 self.cap_end();
+                return;
+            }
+            "904" if self.sasl_pending && self.sasl_mech == "SCRAM-SHA-256" => {
+                // The account may have no SCRAM credentials on that network:
+                // try PLAIN, as before 1.1.0.
+                info!(network = %self.net.name, "SCRAM-SHA-256 failed; trying SASL PLAIN");
+                self.sasl_mech = "PLAIN";
+                self.scram = None;
+                self.sasl_buf.clear();
+                self.send(Message::cmd("AUTHENTICATE", &["PLAIN"]));
                 return;
             }
             "902" | "904" | "905" | "906" | "907" | "908" => {
@@ -2111,8 +2215,15 @@ impl NetActor {
         }
         if storable && ctcp.is_none() {
             self.watch_check(&conversation, &sender, &text).await;
-            if mention || private {
-                self.notify_highlight(&conversation, &sender, &text, private, ts)
+            // The user's own keywords notify like the nick (not their own lines).
+            let keyword = is_chan
+                && !mention
+                && self
+                    .ctx
+                    .notify
+                    .keyword_hit(&self.ctx, self.net.user_id, &text);
+            if mention || private || keyword {
+                self.notify_highlight(&conversation, &sender, &text, private, ts, keyword)
                     .await;
             }
         }
@@ -3197,7 +3308,12 @@ mod tests {
         let mut m = Message::parse("PRIVMSG AuthServ :AUTH y2k s3cret pass").unwrap();
         evilnet_login_to_nickserv(&mut m);
         assert_eq!(m.params, vec!["NickServ", "IDENTIFY y2k s3cret pass"]);
-        for line in ["PRIVMSG AuthServ :HELP", "PRIVMSG #xbnc :AUTH a b", "PRIVMSG AuthServ :AUTH", "JOIN #xbnc"] {
+        for line in [
+            "PRIVMSG AuthServ :HELP",
+            "PRIVMSG #xbnc :AUTH a b",
+            "PRIVMSG AuthServ :AUTH",
+            "JOIN #xbnc",
+        ] {
             let mut m = Message::parse(line).unwrap();
             let before = m.clone();
             evilnet_login_to_nickserv(&mut m);

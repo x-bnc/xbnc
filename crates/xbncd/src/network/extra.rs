@@ -43,6 +43,8 @@ pub(super) struct ExtraRuntime {
     /// Channels hidden because of flooding: (calm since, last id when hidden).
     pub flood_hidden: HashMap<String, (Instant, i64)>,
     pub flood_counts: HashMap<String, VecDeque<Instant>>,
+    /// Recent messages in detached channels (folded), for the activity rule.
+    pub detach_counts: HashMap<String, VecDeque<Instant>>,
     /// Last cycle per channel.
     pub cycled: HashMap<String, Instant>,
     /// Channel modes from 324 and MODE (only the letters we need: i, k).
@@ -114,6 +116,16 @@ pub fn strip_codes(text: &str) -> String {
 fn listed(list: &[String], name: &str) -> bool {
     list.iter()
         .any(|p| p == "*" || p.eq_ignore_ascii_case(name) || glob_match(p, name))
+}
+
+/// True if `text` contains one of `words` as a whole word (colours and
+/// case ignored).
+fn detach_word_hit(words: &[String], text: &str) -> bool {
+    if words.is_empty() {
+        return false;
+    }
+    let plain = strip_codes(text);
+    words.iter().any(|w| mentions(&plain, w))
 }
 
 impl NetActor {
@@ -715,12 +727,29 @@ impl NetActor {
         if !listed(&cfg.channels, chan) || self.rt.x.attached.contains(&cf) {
             return;
         }
-        let hit = (cfg.on_mention && mentions(text, &self.current_nick()))
+        let mut hit = (cfg.on_mention && mentions(text, &self.current_nick()))
             || cfg
                 .nicks
                 .iter()
-                .any(|n| self.isupport.casemapping.eq(n, sender_nick));
+                .any(|n| self.isupport.casemapping.eq(n, sender_nick))
+            || detach_word_hit(&cfg.words, text);
+        if cfg.busy > 0 {
+            let now = Instant::now();
+            let window = Duration::from_secs(cfg.busy_minutes * 60);
+            let q = self.rt.x.detach_counts.entry(cf.clone()).or_default();
+            q.push_back(now);
+            while q.front().is_some_and(|t| now.duration_since(*t) > window) {
+                q.pop_front();
+            }
+            while q.len() > 1000 {
+                q.pop_front();
+            }
+            if q.len() as u32 >= cfg.busy {
+                hit = true;
+            }
+        }
         if hit && !self.clients.is_empty() {
+            self.rt.x.detach_counts.remove(&cf);
             self.rt.x.attached.insert(cf.clone());
             self.say_status("detach_shown", &[chan]);
             // Context: the last messages, including the one that woke it.
@@ -1290,5 +1319,15 @@ mod tests {
         let l = vec!["#a".to_string(), "#b-*".to_string()];
         assert!(listed(&l, "#A") && listed(&l, "#b-bots") && !listed(&l, "#c"));
         assert!(listed(&["*".to_string()], "#x"));
+    }
+
+    #[test]
+    fn detach_words() {
+        let w = vec!["release".to_string(), "help me".to_string()];
+        assert!(detach_word_hit(&w, "New RELEASE today"));
+        assert!(detach_word_hit(&w, "\x02release\x02!"));
+        assert!(detach_word_hit(&w, "can someone help me?"));
+        assert!(!detach_word_hit(&w, "prereleases are out"));
+        assert!(!detach_word_hit(&[], "release"));
     }
 }

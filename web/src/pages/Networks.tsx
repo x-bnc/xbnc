@@ -102,19 +102,13 @@ export function Networks() {
 
 type Step = 1 | 2 | 3 | 4;
 
-// Descriptions of the known networks (sent by the server in English).
+// Descriptions of the service templates (sent by the server in English).
 export const PRESET_TEXTS = [
-  tk("Free software communities and open source projects"),
-  tk("Debian, Tor, the Linux kernel and other projects"),
-  tk("One of the oldest networks"),
-  tk("Historic network, very popular in Europe"),
-  tk("Anime, games and all kinds of communities"),
-  tk("Classic network with all kinds of channels"),
-  tk("Games and European communities"),
-  tk("Social and support communities"),
-  tk("Hackerspaces and technical communities"),
-  tk("Historic network of projects and communities"),
-  tk("Network with NickServ services"),
+  tk("Account and password with SASL, the modern way, on networks with NickServ that support it"),
+  tk("Identify with NickServ after connecting (Anope, Atheme and similar services)"),
+  tk("Log in to X while connecting (Login on Connect) and hide your IP"),
+  tk("Log in to Q after connecting and hide your IP"),
+  tk("Log in to AuthServ after connecting (srvx services)"),
 ];
 const STEP_LABELS = [tk("Network"), tk("Identity"), tk("Account"), tk("Channels")];
 
@@ -157,11 +151,13 @@ export function NewNetwork() {
   const choosePreset = (p: Preset | null) => {
     if (!p) {
       setPreset("custom");
-      setF((o) => ({ ...o, name: "", host: "", port: 6697, tls: true }));
+      setF((o) => ({ ...o, port: 6697, tls: true, sasl: false, svc: false }));
       return;
     }
+    // Templates describe the services, not a network: the name and the
+    // server are always typed by the user.
     setPreset(p.name);
-    setF((o) => ({ ...o, name: p.name, host: p.host, port: p.port, tls: p.tls, sasl: p.sasl && o.sasl }));
+    setF((o) => ({ ...o, port: p.port, tls: p.tls, sasl: p.sasl, svc: !!p.service }));
   };
   const chosen = presets.find((p) => p.name === preset);
 
@@ -259,7 +255,8 @@ export function NewNetwork() {
       <form className="stack" onSubmit={next}>
         {step === 1 && (
           <>
-            <h2>{t("Which network do you want to connect to?")}</h2>
+            <h2>{t("How does the network identify you?")}</h2>
+            <p className="muted">{t("Choose the services of the network. Then type its server.")}</p>
             <div className="presets">
               {presets.map((p) => (
                 <button
@@ -281,8 +278,8 @@ export function NewNetwork() {
                 style={{ ["--net" as string]: "var(--ink-3)" }}
                 onClick={() => choosePreset(null)}
               >
-                <strong>{t("Other network")}</strong>
-                <span>{t("Type the address of any IRC server")}</span>
+                <strong>{t("No account")}</strong>
+                <span>{t("Connect without identifying. You can add it later.")}</span>
               </button>
             </div>
             {preset && (
@@ -329,7 +326,7 @@ export function NewNetwork() {
 
         {step === 2 && (
           <>
-            <h2>{t("How will people see you on {network}?", { network: chosen?.label ?? f.name })}</h2>
+            <h2>{t("How will people see you on {network}?", { network: f.name })}</h2>
             {me.permissions.manage_all_networks && userOptions.length > 1 && (
               <SelectField
                 label={t("This network is for")}
@@ -359,7 +356,7 @@ export function NewNetwork() {
             <h2>{t("Do you have a registered account on the network?")}</h2>
             <p className="muted">
               {chosen?.service
-                ? t("If you registered an account on {label}, xBNC can identify you automatically every time it connects. Passwords are stored encrypted.", { label: chosen.label })
+                ? t("If you registered an account on {label}, xBNC can identify you automatically every time it connects. Passwords are stored encrypted.", { label: f.name })
                 : t("If you registered your nick with NickServ, xBNC can identify you automatically with SASL every time it connects. Passwords are stored encrypted.")}
             </p>
             {chosen?.service && (
@@ -370,10 +367,10 @@ export function NewNetwork() {
                   label={t("Identify me with {bot}", { bot: chosen.service.bot })}
                   description={
                     chosen.service.server_password
-                      ? t("{label} signs in with {bot} while connecting (Login on Connect): your IP is never shown (mode +x) and, if {bot} is unavailable, xBNC waits and tries again.", { label: chosen.label, bot: chosen.service.bot })
+                      ? t("{label} signs in with {bot} while connecting (Login on Connect): your IP is never shown (mode +x) and, if {bot} is unavailable, xBNC waits and tries again.", { label: f.name, bot: chosen.service.bot })
                       : chosen.service.template?.includes("+x")
-                      ? t("{label} does not use SASL: xBNC will send the login to {bot} every time it connects and will hide your IP (mode +x).", { label: chosen.label, bot: chosen.service.bot })
-                      : t("{label} does not use SASL: xBNC will send the login to {bot} every time it connects.", { label: chosen.label, bot: chosen.service.bot })
+                      ? t("{label} does not use SASL: xBNC will send the login to {bot} every time it connects and will hide your IP (mode +x).", { label: f.name, bot: chosen.service.bot })
+                      : t("{label} does not use SASL: xBNC will send the login to {bot} every time it connects.", { label: f.name, bot: chosen.service.bot })
                   }
                 />
                 {f.svc && (

@@ -2,7 +2,7 @@
 
 # Modules
 
-*Part of the xBNC 1.0.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 Modules are native xBNC features, built into the program, that are turned on and configured **per network**: in the panel (*Modules*), with the API or from IRC with `/msg *status`. Changes apply at once, without reconnecting. Every setting is validated (types, ranges, lengths, no control characters). Passwords and keys are stored encrypted and the panel never shows them again: to change them, type them again.
 
@@ -26,17 +26,17 @@ Setting types: **yes/no** (in `*status`, `true`, `on` or `1` for yes and `false`
 
 `services` · *new in 1.0*
 
-Logs you in to X (Undernet), NickServ, Q or AuthServ when connecting and hides your IP before joining channels.
+Logs you in to X, NickServ, Q or AuthServ when connecting and hides your IP before joining channels.
 
-On Undernet it uses Login on Connect: the account goes in the server password and your real IP is never shown. If the network already has a server password, it logs in with /msg X login after connecting. Channels wait until the network confirms the login. With “Hide my IP”, no channel is ever joined before the network hides your IP, even if that takes longer than the wait (/msg \*status joinnow joins them anyway). The password is stored encrypted and never shown again.
+With X it uses Login on Connect: the account goes in the server password and your real IP is never shown. If the network already has a server password, it logs in with /msg X login after connecting. Channels wait until the network confirms the login. With “Hide my IP”, no channel is ever joined before the network hides your IP, even if that takes longer than the wait (/msg \*status joinnow joins them anyway). The password is stored encrypted and never shown again.
 
 | Setting | Type | Default | Detail |
 | --- | --- | --- | --- |
-| Service (`service`) | choice | auto | Options: `auto` Automatic, by network, `x` X (Undernet), `nickserv` NickServ (Libera, Rizon, EvilNet…), `q` Q (QuakeNet), `authserv` AuthServ (GameSurge, AfterNet). |
+| Service (`service`) | choice | auto | Options: `auto` Automatic, by network, `x` X (CService), `nickserv` NickServ (Anope, Atheme…), `q` Q, `authserv` AuthServ (srvx). |
 | Account (`account`) | text | empty | Your account name on the service. With NickServ it can be empty if it is your nick. |
 | Password (`password`) | secret | empty |   |
 | Hide my IP (mode +x) (`hide_host`) | yes/no | yes | On X, Q and AuthServ. Other networks do it themselves. |
-| Log in while connecting (Login on Connect) (`login_on_connect`) | yes/no | yes | Undernet only: the real IP is never shown. |
+| Log in while connecting (Login on Connect) (`login_on_connect`) | yes/no | yes | Only with X: the real IP is never shown. |
 | Wait before joining channels (seconds) (`wait`) | number (0–120) | 15 | Until the network confirms the login. 0: do not wait. With “Hide my IP” the channels always wait for the hidden IP. |
 | Get my nick back if it is taken (`recover_nick`) | yes/no | yes | With NickServ: asks for the nick (REGAIN or GHOST) after logging in. |
 
@@ -62,7 +62,7 @@ It tries at most three times every ten minutes per channel. You need access in t
 
 | Setting | Type | Default | Detail |
 | --- | --- | --- | --- |
-| Channel service (`service`) | choice | auto | Options: `auto` Automatic, by network, `x` X (Undernet), `chanserv` ChanServ, `q` Q (QuakeNet). |
+| Channel service (`service`) | choice | auto | Options: `auto` Automatic, by network, `x` X (CService), `chanserv` ChanServ, `q` Q. |
 | Ask to remove my ban (`unban`) | yes/no | yes |   |
 | Join when invited to one of my channels (`join_invites`) | yes/no | yes |   |
 
@@ -84,7 +84,7 @@ From IRC: `/msg *status enable invite` and `/msg *status get invite`
 
 Identifies you on the network with a certificate instead of a password. Enables SASL EXTERNAL.
 
-Generate a certificate, add its fingerprint to your network account and reconnect. On Libera.Chat: connect identified and type /msg NickServ CERT ADD. Only works with TLS.
+Generate a certificate, add its fingerprint to your network account and reconnect. With NickServ: connect identified and type /msg NickServ CERT ADD. Only works with TLS.
 
 | Setting | Type | Default | Detail |
 | --- | --- | --- | --- |
@@ -216,7 +216,7 @@ From IRC: `/msg *status enable autocycle` and `/msg *status get autocycle`
 
 `detach` · *new in 1.0*
 
-Channels that keep recording everything but do not appear in your client. They come back if someone mentions you.
+Channels that keep recording everything but do not appear in your client. They come back if someone mentions you, if certain nicks or words appear, or when the channel gets busy.
 
 From your client: /quote DETACH #channel to detach and /join #channel to see it again. The latest messages are shown when it comes back.
 
@@ -225,6 +225,9 @@ From your client: /quote DETACH #channel to detach and /join #channel to see it 
 | Channels (`channels`) | list | empty | One per line. \* works (for example #\*-bots). |
 | Show the channel if someone mentions my nick (`on_mention`) | yes/no | yes |   |
 | Show the channel if one of these nicks writes (`nicks`) | list | empty | One per line. |
+| Show the channel if someone writes one of these words (`words`) | list | empty | One word or phrase per line. Case does not matter. |
+| Show the channel when it gets busy (`busy`) | number (0–1000) | 0 | Number of messages that brings it back. 0: never. |
+| …within how many minutes (`busy_minutes`) | number (1–120) | 5 |   |
 
 **Example**
 
@@ -276,7 +279,7 @@ Marks you away when you close all your clients and, when you come back, sums up 
 | Away message (`message`) | text | empty | Empty: “Away” in your language. |
 | Wait before marking you away (seconds) (`delay`) | number (0–3600) | 60 |   |
 | When I come back, tell me about private messages and mentions received (`summary`) | yes/no | yes |   |
-| Nick while you are away (`nick`) | text | empty | Empty: unchanged. {nick} is your nick, for example {nick} |
+| Nick while you are away (`nick`) | text | empty | Empty: unchanged. {nick} is your nick, for example {nick}\|away. It is cut to what the network allows (some networks allow only 12 characters). |
 
 **Example**
 
@@ -344,7 +347,7 @@ From IRC: `/msg *status enable alias` and `/msg *status get alias`
 
 `ignore` · *new in 1.0*
 
-Messages from people you ignore never reach any client or the history. On Undernet it uses SILENCE so they are not even sent.
+Messages from people you ignore never reach any client or the history. On networks with SILENCE they are not even sent.
 
 On IRC: /msg \*ignore add nick, /msg \*ignore del nick and /msg \*ignore list.
 

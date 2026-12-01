@@ -15,7 +15,8 @@ pub struct UpdatesConfig {
     /// Check once a day (and when an administrator asks).
     #[serde(default = "yes")]
     pub check: bool,
-    /// GitHub repository with the releases, "owner/name".
+    /// GitHub repository with the releases, "owner/name" (by default the
+    /// official one, `OFFICIAL_REPOSITORY`).
     pub repository: Option<String>,
     /// Or any https:// URL answering {"version", "url", "notes", "packages"}.
     pub url: Option<String>,
@@ -27,6 +28,10 @@ pub struct UpdatesConfig {
 fn yes() -> bool {
     true
 }
+
+/// Where xBNC is published: new versions are announced from here unless
+/// `[updates]` names another repository or URL, or `check = false`.
+pub const OFFICIAL_REPOSITORY: &str = "x-bnc/xbnc";
 
 impl Default for UpdatesConfig {
     fn default() -> Self {
@@ -81,9 +86,8 @@ impl UpdatesConfig {
         if let Some(u) = &self.url {
             return Some(u.clone());
         }
-        self.repository
-            .as_ref()
-            .map(|r| format!("https://api.github.com/repos/{r}/releases/latest"))
+        let r = self.repository.as_deref().unwrap_or(OFFICIAL_REPOSITORY);
+        Some(format!("https://api.github.com/repos/{r}/releases/latest"))
     }
 }
 
@@ -571,6 +575,11 @@ mod tests {
         };
         assert!(c.validate().is_err());
         assert!(UpdatesConfig { check: false, ..c }.source().is_none());
+        // Nothing configured: the official repository.
+        assert_eq!(
+            UpdatesConfig::default().source().unwrap(),
+            "https://api.github.com/repos/x-bnc/xbnc/releases/latest"
+        );
         let bad_key = UpdatesConfig {
             public_key: Some("not-a-key".into()),
             ..Default::default()

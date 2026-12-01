@@ -398,14 +398,20 @@ impl NetActor {
                 )
                 .await;
                 let next = match &r {
-                    Ok(resp) if method == "GET" && hops < 3 && matches!(resp.status, 301 | 302 | 303 | 307 | 308) => resp
-                        .location
-                        .as_deref()
-                        .and_then(|l| crate::http::redirect_target(&url, l))
-                        .filter(|n| {
-                            crate::http::Url::parse(n)
-                                .is_some_and(|u| crate::plugins::domain_allowed(&approved, &u.host))
-                        }),
+                    Ok(resp)
+                        if method == "GET"
+                            && hops < 3
+                            && matches!(resp.status, 301 | 302 | 303 | 307 | 308) =>
+                    {
+                        resp.location
+                            .as_deref()
+                            .and_then(|l| crate::http::redirect_target(&url, l))
+                            .filter(|n| {
+                                crate::http::Url::parse(n).is_some_and(|u| {
+                                    crate::plugins::domain_allowed(&approved, &u.host)
+                                })
+                            })
+                    }
                     _ => None,
                 };
                 match next {

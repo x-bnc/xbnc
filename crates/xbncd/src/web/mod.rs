@@ -13,6 +13,8 @@ mod admin_api;
 mod api;
 mod auth_api;
 mod chat_api;
+mod clientcert_api;
+mod mail_api;
 mod plugins_api;
 mod sso;
 mod ws;
@@ -381,6 +383,25 @@ pub fn bearer_token(headers: &HeaderMap) -> Option<String> {
     (t.starts_with("xbnc_") && t.len() <= 100).then(|| t.to_string())
 }
 
+/// Refuses a sign-in from an address in a DNS blocklist (when that is on).
+pub(super) async fn dnsbl_check(ctx: &std::sync::Arc<Ctx>, ip: IpAddr) -> Result<(), ApiError> {
+    match crate::dnsbl::listed(ctx, ip).await {
+        Some(zone) => {
+            let ip_s = ip.to_string();
+            let _ = ctx
+                .db
+                .call(move |c| db::record_login(c, &ip_s, "", "web", false, "DNS blocklist"))
+                .await;
+            Err(ApiError::new(
+                StatusCode::FORBIDDEN,
+                "dnsbl",
+                format!("Your address ({ip}) is in the blocklist {zone}; sign-ins from it are not accepted"),
+            ))
+        }
+        None => Ok(()),
+    }
+}
+
 /// Authenticates an API token. Failures count towards the IP's brute-force
 /// limit, like passwords.
 async fn token_auth(
@@ -396,6 +417,7 @@ async fn token_auth(
             "Too many failed attempts from this address; try again later",
         ));
     }
+    dnsbl_check(&st.ctx, ip).await?;
     let hash = hash_token(&bearer);
     let ip_s = ip.to_string();
     let found = st
@@ -543,13 +565,12 @@ async fn guard(
     let mut resp = next.run(req).await;
     let h = resp.headers_mut();
     // A stricter policy set by the handler (profile photos) is kept.
-    h.entry(header::CONTENT_SECURITY_POLICY).or_insert(
-        HeaderValue::from_static(
+    h.entry(header::CONTENT_SECURITY_POLICY)
+        .or_insert(HeaderValue::from_static(
             "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; \
              script-src 'self'; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'; \
              base-uri 'none'; form-action 'self'; object-src 'none'",
-        ),
-    );
+        ));
     h.insert(
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
@@ -920,6 +941,8 @@ pub fn router(ctx: Arc<Ctx>, cfg: WebConfig) -> Router {
             api::routes()
                 .merge(plugins_api::routes())
                 .merge(chat_api::routes())
+                .merge(mail_api::routes())
+                .merge(clientcert_api::routes())
                 .merge(admin_api::routes())
                 .merge(auth_api::routes()),
         )
@@ -1177,7 +1200,9 @@ mod tests {
             include_str!("chat_api.rs"),
             include_str!("admin_api.rs"),
             include_str!("auth_api.rs"),
-            include_str!("sso.rs")
+            include_str!("sso.rs"),
+            include_str!("mail_api.rs"),
+            include_str!("clientcert_api.rs")
         );
         let spec: serde_json::Value =
             serde_json::from_str(include_str!("../../../../docs/openapi.json")).unwrap();

@@ -114,7 +114,14 @@ async fn ctcp_version_is_answered_while_detached() {
     h.ircd.send(":bob!b@fake PRIVMSG alice :\x01VERSION\x01");
     let l = h.ircd.expect("NOTICE bob").await;
     assert!(l.contains("\x01VERSION xBNC "), "{l:?}");
-    assert!(l.contains(concat!("\x01VERSION xBNC v", env!("CARGO_PKG_VERSION"), " - https://xbnc.org\x01")), "{l:?}");
+    assert!(
+        l.contains(concat!(
+            "\x01VERSION xBNC v",
+            env!("CARGO_PKG_VERSION"),
+            " - https://xbnc.org\x01"
+        )),
+        "{l:?}"
+    );
 }
 
 /// The default VERSION reply advertises xBNC even with a client attached
@@ -125,7 +132,14 @@ async fn ctcp_default_version_is_answered_while_attached() {
     let (mut c, _) = Client::login(h.addr, "alice/fake@laptop").await;
     h.ircd.send(":bob!b@fake PRIVMSG alice :\x01VERSION\x01");
     let l = h.ircd.expect("NOTICE bob").await;
-    assert!(l.contains(concat!("\x01VERSION xBNC v", env!("CARGO_PKG_VERSION"), " - https://xbnc.org\x01")), "{l:?}");
+    assert!(
+        l.contains(concat!(
+            "\x01VERSION xBNC v",
+            env!("CARGO_PKG_VERSION"),
+            " - https://xbnc.org\x01"
+        )),
+        "{l:?}"
+    );
     let lines = c.drain(Duration::from_millis(400)).await;
     assert!(!contains(&lines, "\x01VERSION"), "{lines:#?}");
     c.send("PRIVMSG *status :version").await;
@@ -399,5 +413,12 @@ async fn quit_message_is_the_brand() {
     let (mut c, _) = Client::login(h.addr, "alice/fake@laptop").await;
     c.send("PRIVMSG *status :disconnect").await;
     let l = h.ircd.expect("QUIT").await;
-    assert!(l.contains(concat!("QUIT :xBNC v", env!("CARGO_PKG_VERSION"), " - https://xbnc.org")), "{l:?}");
+    assert!(
+        l.contains(concat!(
+            "QUIT :xBNC v",
+            env!("CARGO_PKG_VERSION"),
+            " - https://xbnc.org"
+        )),
+        "{l:?}"
+    );
 }

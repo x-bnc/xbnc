@@ -101,7 +101,8 @@ impl WebConfig {
     }
 
     pub fn secure_cookies(&self) -> bool {
-        self.secure_cookies.unwrap_or(self.tls_cert.is_some() || self.shared)
+        self.secure_cookies
+            .unwrap_or(self.tls_cert.is_some() || self.shared)
     }
 }
 
@@ -361,10 +362,16 @@ impl Config {
                     .iter()
                     .find(|l| l.address.parse::<SocketAddr>().ok() == Some(addr))
                     .with_context(|| {
-                        format!("web.shared: {} must be one of the [[listen]] addresses", w.address)
+                        format!(
+                            "web.shared: {} must be one of the [[listen]] addresses",
+                            w.address
+                        )
                     })?;
                 if l.tls_cert.is_none() || l.lan_only {
-                    bail!("web.shared: the listener {} must use TLS and not be lan_only", l.address);
+                    bail!(
+                        "web.shared: the listener {} must use TLS and not be lan_only",
+                        l.address
+                    );
                 }
                 if w.tls_cert.is_some() || w.tls_key.is_some() {
                     bail!("web.shared: leave web.tls_cert/tls_key out (the listener's certificate is used)");

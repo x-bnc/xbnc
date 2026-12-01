@@ -117,6 +117,7 @@ impl NetActor {
         text: &str,
         private: bool,
         ts: i64,
+        keyword: bool,
     ) {
         let from = sender.split('!').next().unwrap_or(sender).to_string();
         let text = text
@@ -134,6 +135,7 @@ impl NetActor {
                 text,
                 private,
                 ts,
+                keyword,
             },
         );
     }

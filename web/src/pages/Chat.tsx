@@ -1,12 +1,28 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Hash, MessageSquare, Send, Users as UsersIcon, ChevronLeft } from "lucide-react";
+import { ArrowDown, Bell, BellOff, Hash, MessageSquare, Send, Users as UsersIcon, ChevronLeft, X } from "lucide-react";
 import { api, errorText, type HistoryMessage, type Network } from "../lib/api";
 import { colorFor, formatDay, formatTime, stripFormatting } from "../lib/format";
-import { fold, inputToLine, isChannel, mentions, parseIrc, type IrcMsg } from "../lib/irc";
+import {
+  DEFAULT_ISUPPORT,
+  applyStatus,
+  banMask,
+  channelPowers,
+  fold,
+  inputToLine,
+  isChannel,
+  mentions,
+  parseIrc,
+  parseIsupport,
+  safeNick,
+  splitMember,
+  statusChanges,
+  type IrcMsg,
+  type Isupport,
+} from "../lib/irc";
 import { useMe } from "../lib/session";
 import { useToast } from "../lib/toast";
-import { Empty, Loading } from "../components/ui";
+import { Empty, Field, Loading, Modal } from "../components/ui";
 import { t } from "../lib/i18n";
 
 interface Line {
@@ -18,6 +34,16 @@ interface Line {
   text: string;
   self: boolean;
   mention: boolean;
+  /** user@host of whoever joined, left or quit, when known. */
+  mask?: string;
+  /** The channel of a JOIN or PART. */
+  chan?: string;
+}
+
+/** "user@host" from a prefix like "nick!user@host". */
+function maskOf(prefix: string): string | undefined {
+  const i = prefix.indexOf("!");
+  return i > 0 && prefix.includes("@", i) ? prefix.slice(i + 1) : undefined;
 }
 
 interface Conv {
@@ -42,12 +68,19 @@ const eventCommands = new Set(["JOIN", "PART", "QUIT", "KICK", "NICK", "TOPIC", 
 function eventText(l: Line): string {
   const why = (r: string) => (r ? ` (${r})` : "");
   switch (l.command) {
+    // With user@host and the channel, so it is clear who came in and from where.
     case "JOIN":
-      return t("{nick} joined", { nick: l.nick });
+      return l.mask && l.chan
+        ? t("{nick} ({mask}) joined {channel}", { nick: l.nick, mask: l.mask, channel: l.chan })
+        : t("{nick} joined", { nick: l.nick });
     case "PART":
-      return t("{nick} left", { nick: l.nick }) + why(l.text);
+      return (
+        (l.mask && l.chan
+          ? t("{nick} ({mask}) left {channel}", { nick: l.nick, mask: l.mask, channel: l.chan })
+          : t("{nick} left", { nick: l.nick })) + why(l.text)
+      );
     case "QUIT":
-      return t("{nick} quit", { nick: l.nick }) + why(l.text);
+      return (l.mask ? t("{nick} ({mask}) quit", { nick: l.nick, mask: l.mask }) : t("{nick} quit", { nick: l.nick })) + why(l.text);
     case "KICK": {
       const [victim, ...rest] = l.text.split(" ");
       return t("{nick} kicked {victim}", { nick: l.nick, victim }) + why(rest.join(" "));
@@ -82,7 +115,7 @@ function Linkified({ text }: { text: string }) {
   );
 }
 
-function ChatLine({ l }: { l: Line }) {
+const ChatLine = memo(function ChatLine({ l }: { l: Line }) {
   if (eventCommands.has(l.command)) {
     return (
       <div className="log-line event">
@@ -107,6 +140,29 @@ function ChatLine({ l }: { l: Line }) {
       </span>
     </div>
   );
+});
+
+/**
+ * Private conversations the user closed, per network, with when: a closed
+ * conversation comes back by itself when a newer message arrives.
+ */
+function closedKey(nid: number) {
+  return `xbnc.chat.closed.${nid}`;
+}
+function readClosed(nid: number): Record<string, number> {
+  try {
+    const v = JSON.parse(localStorage.getItem(closedKey(nid)) ?? "{}");
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+}
+function writeClosed(nid: number, v: Record<string, number>) {
+  try {
+    localStorage.setItem(closedKey(nid), JSON.stringify(v));
+  } catch {
+    // Storage may be full or blocked: closing still works for this visit.
+  }
 }
 
 export function ChatPage() {
@@ -169,7 +225,17 @@ function ChatNetwork({
   // The people column: open on wide screens; on a phone it replaces the chat.
   const [showMembers, setShowMembers] = useState(() => window.matchMedia("(min-width: 861px)").matches);
   const ws = useRef<WebSocket | null>(null);
-  const linesEnd = useRef<HTMLDivElement | null>(null);
+  const linesBox = useRef<HTMLDivElement | null>(null);
+  // Follow new lines only while the user is at the bottom: reading older
+  // messages must not jump.
+  const atBottom = useRef(true);
+  const [behind, setBehind] = useState(false);
+  // Scroll height before loading older messages, to keep the view in place.
+  const keepFrom = useRef<number | null>(null);
+  const isup = useRef<Isupport>(DEFAULT_ISUPPORT);
+  // Hosts seen for nicks (JOIN, messages, NAMES), for kick + ban masks.
+  const hosts = useRef<Map<string, string>>(new Map());
+  const [menu, setMenu] = useState<string | null>(null);
   const nickRef = useRef("");
   const currentRef = useRef<string | null>(current);
   currentRef.current = current;
@@ -186,14 +252,17 @@ function ChatNetwork({
     });
   }, []);
 
-  const conv = (m: Map<string, Conv>, name: string): Conv => {
+  // A copy of a conversation to change. The member list (thousands of
+  // entries in big channels) is copied only when it is going to change, so
+  // a new message does not rebuild it.
+  const conv = (m: Map<string, Conv>, name: string, withMembers = false): Conv => {
     const k = fold(name);
     let c = m.get(k);
     if (!c) {
       c = newConv(name);
       m.set(k, c);
     } else {
-      c = { ...c, members: new Map(c.members), lines: [...c.lines] };
+      c = { ...c, members: withMembers ? new Map(c.members) : c.members, lines: [...c.lines] };
       m.set(k, c);
     }
     return c;
@@ -217,11 +286,32 @@ function ChatNetwork({
     const myNick = nickRef.current;
     const self = fold(msg.nick) === fold(myNick);
     const p = msg.params;
+    const host = msg.prefix.includes("@") ? msg.prefix.split("@")[1] : "";
+    if (host && msg.nick) hosts.current.set(fold(msg.nick), host);
     switch (msg.command) {
       case "001":
         nickRef.current = p[0];
         setNick(p[0]);
         break;
+      case "005":
+        isup.current = parseIsupport(p.slice(1, -1), isup.current);
+        break;
+      case "MODE": {
+        if (!isChannel(p[0] ?? "")) break;
+        const changes = statusChanges(p[1] ?? "", p.slice(2), isup.current);
+        update((m) => {
+          const c = conv(m, p[0], changes.length > 0);
+          for (const ch of changes) {
+            const k = fold(ch.nick);
+            const entry = c.members.get(k);
+            if (entry === undefined) continue;
+            const { symbols, nick: bare } = splitMember(entry, isup.current);
+            c.members.set(k, applyStatus(symbols, ch, isup.current) + bare);
+          }
+          addLine(m, p[0], { key: `${ts}-mode-${p.slice(1).join(" ")}`, ts, nick: msg.nick, command: "MODE", text: p.slice(1).join(" "), self, mention: false });
+        });
+        break;
+      }
       case "NICK":
         if (self) {
           nickRef.current = p[0];
@@ -230,8 +320,8 @@ function ChatNetwork({
         update((m) => {
           for (const [k, c0] of m) {
             if (!c0.members.has(fold(msg.nick))) continue;
-            const c = conv(m, c0.name);
-            const sym = c.members.get(fold(msg.nick))!.replace(msg.nick, "");
+            const c = conv(m, c0.name, true);
+            const sym = splitMember(c.members.get(fold(msg.nick))!, isup.current).symbols;
             c.members.delete(fold(msg.nick));
             c.members.set(fold(p[0]), sym + p[0]);
             addLine(m, c.name, { key: `${ts}-${k}-nick`, ts, nick: msg.nick, command: "NICK", text: p[0], self, mention: false });
@@ -240,13 +330,13 @@ function ChatNetwork({
         break;
       case "JOIN":
         update((m) => {
-          const c = conv(m, p[0]);
+          const c = conv(m, p[0], true);
           if (self) {
             c.joined = true;
             c.members = new Map();
           } else {
             c.members.set(fold(msg.nick), msg.nick);
-            addLine(m, p[0], { key: `${ts}-join-${msg.nick}`, ts, nick: msg.nick, command: "JOIN", text: "", self, mention: false });
+            addLine(m, p[0], { key: `${ts}-join-${msg.nick}`, ts, nick: msg.nick, command: "JOIN", text: "", self, mention: false, mask: maskOf(msg.prefix), chan: p[0] });
           }
         });
         break;
@@ -254,11 +344,11 @@ function ChatNetwork({
       case "KICK": {
         const who = msg.command === "KICK" ? p[1] : msg.nick;
         update((m) => {
-          const c = conv(m, p[0]);
+          const c = conv(m, p[0], true);
           if (fold(who) === fold(myNick)) c.joined = false;
           c.members.delete(fold(who));
           const text = msg.command === "KICK" ? `${p[1]} ${p[2] ?? ""}`.trim() : (p[1] ?? "");
-          addLine(m, p[0], { key: `${ts}-${msg.command}-${who}`, ts, nick: msg.nick, command: msg.command, text, self, mention: false });
+          addLine(m, p[0], { key: `${ts}-${msg.command}-${who}`, ts, nick: msg.nick, command: msg.command, text, self, mention: false, mask: msg.command === "PART" ? maskOf(msg.prefix) : undefined, chan: p[0] });
         });
         break;
       }
@@ -266,9 +356,9 @@ function ChatNetwork({
         update((m) => {
           for (const [, c0] of m) {
             if (!c0.members.has(fold(msg.nick))) continue;
-            const c = conv(m, c0.name);
+            const c = conv(m, c0.name, true);
             c.members.delete(fold(msg.nick));
-            addLine(m, c.name, { key: `${ts}-quit-${msg.nick}`, ts, nick: msg.nick, command: "QUIT", text: p[0] ?? "", self, mention: false });
+            addLine(m, c.name, { key: `${ts}-quit-${msg.nick}`, ts, nick: msg.nick, command: "QUIT", text: p[0] ?? "", self, mention: false, mask: maskOf(msg.prefix) });
           }
         });
         break;
@@ -284,10 +374,15 @@ function ChatNetwork({
         break;
       case "353":
         update((m) => {
-          const c = conv(m, p[2]);
+          const c = conv(m, p[2], true);
           for (const item of (p[3] ?? "").split(" ").filter(Boolean)) {
-            const bare = item.replace(/^[~&@%+]+/, "").split("!")[0];
-            c.members.set(fold(bare), item.split("!")[0]);
+            // With userhost-in-names: @nick!user@host.
+            const [entry, mask] = item.split("!");
+            const { nick: bare } = splitMember(entry, isup.current);
+            if (!bare) continue;
+            c.members.set(fold(bare), entry);
+            const h = mask?.split("@")[1];
+            if (h) hosts.current.set(fold(bare), h);
           }
         });
         break;
@@ -364,13 +459,16 @@ function ChatNetwork({
     // Private conversations stored in the history.
     api
       .get<{ target: string; last_ts: number }[]>(`/networks/${nid}/conversations`)
-      .then((list) =>
+      .then((list) => {
+        const closed = readClosed(nid);
         update((m) => {
           for (const c of list) {
+            // Closed by the user and nothing newer since then.
+            if ((closed[fold(c.target)] ?? -1) >= c.last_ts) continue;
             if (!c.target.startsWith("*") && !m.has(fold(c.target))) m.set(fold(c.target), newConv(c.target));
           }
-        }),
-      )
+        });
+      })
       .catch(() => {});
     return () => {
       closed = true;
@@ -409,6 +507,8 @@ function ChatNetwork({
               command: h.command,
               text: h.text,
               self: h.outgoing,
+              mask: maskOf(h.sender),
+              chan: h.target,
               mention: !h.outgoing && isChannel(h.target) && mentions(h.text, nickRef.current),
             }));
           const ids = new Set(old.map((l) => l.id));
@@ -427,12 +527,13 @@ function ChatNetwork({
     const p = new URLSearchParams({ target: cur.name, limit: "150", before_id: String(first.id) });
     try {
       const r = await api.get<{ messages: HistoryMessage[]; more: boolean }>(`/networks/${nid}/history?${p}`);
+      if (r.messages.length) keepFrom.current = linesBox.current?.scrollHeight ?? null;
       update((m) => {
         const c = conv(m, cur.name);
         const older: Line[] = r.messages
           .slice()
           .reverse()
-          .map((h) => ({ key: `id-${h.id}`, id: h.id, ts: h.ts, nick: h.nick, command: h.command, text: h.text, self: h.outgoing, mention: false }));
+          .map((h) => ({ key: `id-${h.id}`, id: h.id, ts: h.ts, nick: h.nick, command: h.command, text: h.text, self: h.outgoing, mention: false, mask: maskOf(h.sender), chan: h.target }));
         c.lines = [...older, ...c.lines];
         c.more = r.more;
       });
@@ -457,9 +558,38 @@ function ChatNetwork({
     }, 800);
   }, [cur?.name, cur?.lines.length]);
 
-  useEffect(() => {
-    linesEnd.current?.scrollIntoView({ block: "end" });
-  }, [cur?.name, cur?.lines.length]);
+  // Scrolling of the conversation. Only the message box scrolls (never the
+  // page), it follows new lines only when the user was already at the
+  // bottom, and loading older messages keeps the same lines in view.
+  const onScroll = () => {
+    const el = linesBox.current;
+    if (!el) return;
+    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    if (atBottom.current) setBehind(false);
+  };
+  const toBottom = () => {
+    const el = linesBox.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    atBottom.current = true;
+    setBehind(false);
+  };
+  useLayoutEffect(() => {
+    atBottom.current = true;
+    toBottom();
+  }, [cur?.name]);
+  useLayoutEffect(() => {
+    const el = linesBox.current;
+    if (!el) return;
+    if (keepFrom.current !== null) {
+      el.scrollTop += el.scrollHeight - keepFrom.current;
+      keepFrom.current = null;
+    } else if (atBottom.current) {
+      el.scrollTop = el.scrollHeight;
+    } else {
+      setBehind(true);
+    }
+  }, [cur?.lines.length]);
 
   // Pick the wanted conversation, or the first channel, once known.
   useEffect(() => {
@@ -481,6 +611,57 @@ function ChatNetwork({
     setCurrent(fold(c.name));
     setShowList(false);
     if (nid) onPick(nid, c.name);
+  };
+
+  // Closes a private conversation (the history stays): it is hidden until
+  // a newer message arrives.
+  const closeConv = (c: Conv) => {
+    if (isChannel(c.name) || !nid) return;
+    const k = fold(c.name);
+    const closed = readClosed(nid);
+    closed[k] = Math.max(Date.now(), c.lines.at(-1)?.ts ?? 0);
+    // Keep the list small: forget closings older than 90 days.
+    const old = Date.now() - 90 * 86400000;
+    for (const [t, when] of Object.entries(closed)) if (when < old) delete closed[t];
+    writeClosed(nid, closed);
+    update((m) => void m.delete(k));
+    if (current === k) {
+      setCurrent(null);
+      setShowList(true);
+      onPick(nid);
+    }
+  };
+
+  // What the user can do to a member of the current channel.
+  const myEntry = cur && isChannel(cur.name) ? cur.members.get(fold(nick)) : undefined;
+  const powers = channelPowers(myEntry ? splitMember(myEntry, isup.current).symbols : "", isup.current);
+  const memberAction = (target: string, action: "op" | "deop" | "voice" | "devoice" | "kick" | "ban", reason = "") => {
+    if (!cur || !isChannel(cur.name) || !safeNick(target)) return;
+    const why = reason.replace(/[\r\n\0]+/g, " ").trim().slice(0, 300);
+    const kick = `KICK ${cur.name} ${target}${why ? ` :${why}` : ""}`;
+    const lines = {
+      op: [`MODE ${cur.name} +o ${target}`],
+      deop: [`MODE ${cur.name} -o ${target}`],
+      voice: [`MODE ${cur.name} +v ${target}`],
+      devoice: [`MODE ${cur.name} -v ${target}`],
+      kick: [kick],
+      ban: [`MODE ${cur.name} +b ${banMask(target, hosts.current.get(fold(target)))}`, kick],
+    }[action];
+    for (const l of lines) if (!send(l)) return;
+    setMenu(null);
+  };
+  const openPrivate = (target: string) => {
+    if (nid) {
+      const closed = readClosed(nid);
+      if (fold(target) in closed) {
+        delete closed[fold(target)];
+        writeClosed(nid, closed);
+      }
+    }
+    update((all) => void conv(all, target));
+    setCurrent(fold(target));
+    setMenu(null);
+    if (nid) onPick(nid, target);
   };
 
   const submit = (e: FormEvent) => {
@@ -536,7 +717,9 @@ function ChatNetwork({
     }
   };
 
-  const members = cur && isChannel(cur.name) ? [...cur.members.values()].sort(memberOrder) : [];
+  const memberMap = cur && isChannel(cur.name) ? cur.members : null;
+  const members = useMemo(() => (memberMap ? [...memberMap.values()].sort(memberOrder) : []), [memberMap]);
+  const menuEntry = menu && cur ? cur.members.get(fold(menu)) : undefined;
 
   let lastDay = "";
   return (
@@ -565,6 +748,12 @@ function ChatNetwork({
           <span className="dot" />
           {status === "open" ? nick || net?.nick : status === "connecting" ? t("Connecting") : t("Offline")}
         </span>
+        {cur && nid && <MuteButton nid={nid} target={cur.name} />}
+        {cur && !isChannel(cur.name) && (
+          <button className="icon-btn" onClick={() => closeConv(cur)} aria-label={t("Close the conversation with {nick}", { nick: cur.name })} title={t("Close")}>
+            <X size={18} />
+          </button>
+        )}
         {members.length > 0 && (
           <button className="icon-btn" onClick={() => setShowMembers((v) => !v)} aria-pressed={showMembers} aria-label={t("People in the channel")}>
             <UsersIcon size={18} />
@@ -580,12 +769,12 @@ function ChatNetwork({
           ))}
           {list.privs.length > 0 && <div className="chat-group">{t("Private")}</div>}
           {list.privs.map((c) => (
-            <ConvButton key={c.name} c={c} active={fold(c.name) === current} onClick={() => pick(c)} />
+            <ConvButton key={c.name} c={c} active={fold(c.name) === current} onClick={() => pick(c)} onClose={() => closeConv(c)} />
           ))}
           {!list.chans.length && !list.privs.length && <p className="small faint" style={{ padding: 10 }}>{t("Type /join #channel to join a channel.")}</p>}
         </aside>
         <section className="chat-main">
-          <div className="log-lines chat-lines" role="log" aria-live="polite">
+          <div className="log-lines chat-lines" role="log" aria-live="polite" ref={linesBox} onScroll={onScroll}>
             {cur?.more && (
               <button className="btn btn-ghost chat-older" onClick={loadOlder}>
                 {t("Load earlier messages")}
@@ -603,8 +792,12 @@ function ChatNetwork({
               );
             })}
             {cur && !cur.lines.length && cur.loaded && <p className="small faint" style={{ padding: 12 }}>{t("No messages here yet.")}</p>}
-            <div ref={linesEnd} />
           </div>
+          {behind && (
+            <button className="btn chat-jump" onClick={toBottom}>
+              <ArrowDown size={16} /> {t("New messages")}
+            </button>
+          )}
           <form className="chat-input" onSubmit={submit}>
             <input
               className="input"
@@ -621,28 +814,21 @@ function ChatNetwork({
             </button>
           </form>
         </section>
-        {showMembers && members.length > 0 && (
-          <aside className="chat-members" aria-label={t("People in the channel")}>
-            {members.map((m) => {
-              const bare = m.replace(/^[~&@%+]+/, "");
-              return (
-                <button
-                  key={m}
-                  className="chat-member"
-                  onClick={() => {
-                    update((all) => void conv(all, bare));
-                    setCurrent(fold(bare));
-                  }}
-                  title={t("Write to {nick} privately", { nick: bare })}
-                >
-                  <span className="faint">{m.slice(0, m.length - bare.length)}</span>
-                  <span style={{ color: colorFor(bare) }}>{bare}</span>
-                </button>
-              );
-            })}
-          </aside>
-        )}
+        {showMembers && members.length > 0 && <MemberList members={members} isup={isup.current} onOpen={setMenu} />}
       </div>
+      {menu && cur && isChannel(cur.name) && (
+        <MemberMenu
+          nick={menu}
+          channel={cur.name}
+          symbols={menuEntry ? splitMember(menuEntry, isup.current).symbols : ""}
+          inChannel={menuEntry !== undefined}
+          isSelf={fold(menu) === fold(nick)}
+          powers={powers}
+          onPrivate={() => openPrivate(menu)}
+          onAction={(a, why) => memberAction(menu, a, why)}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }
@@ -652,7 +838,175 @@ function memberOrder(a: string, b: string): number {
   return rank(a) - rank(b) || a.replace(/^[~&@%+]+/, "").localeCompare(b.replace(/^[~&@%+]+/, ""));
 }
 
-function ConvButton({ c, active, onClick }: { c: Conv; active: boolean; onClick: () => void }) {
+/**
+ * Mutes or unmutes the notifications of one conversation (the same list as
+ * Your account → Notifications).
+ */
+function MuteButton({ nid, target }: { nid: number; target: string }) {
+  const key = `${nid}:${target.toLowerCase()}`;
+  const [muted, setMuted] = useState<boolean | null>(null);
+  const [wholeNet, setWholeNet] = useState(false);
+  useEffect(() => {
+    setMuted(null);
+    api
+      .get<{ settings: { muted: string[] } }>("/me/notifications")
+      .then((r) => {
+        setWholeNet(r.settings.muted.includes(`${nid}:*`));
+        setMuted(r.settings.muted.includes(key));
+      })
+      .catch(() => {});
+  }, [key, nid]);
+  if (muted === null) return null;
+  if (wholeNet) {
+    const why = t("The whole network is muted (Your account → Notifications).");
+    return (
+      <span className="icon-btn" title={why} aria-label={why}>
+        <BellOff size={18} />
+      </span>
+    );
+  }
+  const toggle = async () => {
+    try {
+      const r = await api.get<{ settings: { muted: string[] } & Record<string, unknown> }>("/me/notifications");
+      const list = r.settings.muted.filter((m) => m !== key);
+      if (!muted) list.push(key);
+      await api.put("/me/notifications", { ...r.settings, muted: list });
+      setMuted(!muted);
+    } catch {
+      // The bell keeps its state; the settings page shows the error.
+    }
+  };
+  const label = muted ? t("Turn on notifications for {target}", { target }) : t("Mute notifications for {target}", { target });
+  return (
+    <button className="icon-btn" onClick={toggle} aria-pressed={muted} aria-label={label} title={label}>
+      {muted ? <BellOff size={18} /> : <Bell size={18} />}
+    </button>
+  );
+}
+
+/**
+ * The people in a channel. It does not re-render when messages arrive
+ * (the list only changes with joins, parts and modes), and rows have a
+ * fixed height so the browser can skip drawing the ones out of view.
+ */
+const MemberList = memo(function MemberList({
+  members,
+  isup,
+  onOpen,
+}: {
+  members: string[];
+  isup: Isupport;
+  onOpen: (nick: string) => void;
+}) {
+  return (
+    <aside className="chat-members" aria-label={t("People in the channel")}>
+      {members.map((m) => {
+        const { symbols, nick: bare } = splitMember(m, isup);
+        return (
+          <button key={bare} className="chat-member" onClick={() => onOpen(bare)} title={t("Options for {nick}", { nick: bare })}>
+            <span className="faint">{symbols}</span>
+            <span style={{ color: colorFor(bare) }}>{bare}</span>
+          </button>
+        );
+      })}
+    </aside>
+  );
+});
+
+type MemberActionKind = "op" | "deop" | "voice" | "devoice" | "kick" | "ban";
+
+/** The options for one person in a channel: private message and, with op, modes and kicks. */
+function MemberMenu({
+  nick,
+  channel,
+  symbols,
+  inChannel,
+  isSelf,
+  powers,
+  onPrivate,
+  onAction,
+  onClose,
+}: {
+  nick: string;
+  channel: string;
+  symbols: string;
+  inChannel: boolean;
+  isSelf: boolean;
+  powers: { op: boolean; halfop: boolean };
+  onPrivate: () => void;
+  onAction: (a: MemberActionKind, reason?: string) => void;
+  onClose: () => void;
+}) {
+  // Kick with a message and kick + ban ask for the reason first.
+  const [asking, setAsking] = useState<"kick" | "ban" | null>(null);
+  const [reason, setReason] = useState("");
+  const isOp = /[~&@]/.test(symbols);
+  const isVoice = symbols.includes("+");
+  return (
+    <Modal title={nick} onClose={onClose}>
+      <p className="small muted" style={{ margin: 0 }}>
+        {inChannel ? t("In {channel}", { channel }) : t("No longer in {channel}", { channel })}
+      </p>
+      {!isSelf && (
+        <button className="btn btn-primary" onClick={onPrivate}>
+          <MessageSquare size={17} /> {t("Send a private message")}
+        </button>
+      )}
+      {inChannel && (powers.op || powers.halfop) && !asking && (
+        <div className="member-actions">
+          {powers.op &&
+            (isOp ? (
+              <button className="btn" onClick={() => onAction("deop")}>{t("Take op")}</button>
+            ) : (
+              <button className="btn" onClick={() => onAction("op")}>{t("Give op")}</button>
+            ))}
+          {isVoice ? (
+            <button className="btn" onClick={() => onAction("devoice")}>{t("Take voice")}</button>
+          ) : (
+            <button className="btn" onClick={() => onAction("voice")}>{t("Give voice")}</button>
+          )}
+          {!isSelf && (
+            <>
+              <button className="btn" onClick={() => onAction("kick")}>{t("Kick")}</button>
+              <button className="btn" onClick={() => setAsking("kick")}>{t("Kick with a message")}</button>
+              <button className="btn btn-danger" onClick={() => setAsking("ban")}>{t("Kick and ban")}</button>
+            </>
+          )}
+        </div>
+      )}
+      {asking && (
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onAction(asking, reason);
+          }}
+        >
+          <Field label={t("Reason")} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} autoFocus />
+          {asking === "ban" && <p className="small muted" style={{ margin: 0 }}>{t("{nick} will be banned from {channel} and kicked out.", { nick, channel })}</p>}
+          <div className="row row-end">
+            <button type="button" className="btn btn-ghost" onClick={() => setAsking(null)}>{t("Cancel")}</button>
+            <button type="submit" className={asking === "ban" ? "btn btn-danger-solid" : "btn btn-primary"} disabled={!reason.trim()}>
+              {asking === "ban" ? t("Kick and ban") : t("Kick")}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+function ConvButton({ c, active, onClick, onClose }: { c: Conv; active: boolean; onClick: () => void; onClose?: () => void }) {
+  if (onClose) {
+    return (
+      <div className="conv-row">
+        <ConvButton c={c} active={active} onClick={onClick} />
+        <button className="icon-btn conv-close" onClick={onClose} aria-label={t("Close the conversation with {nick}", { nick: c.name })} title={t("Close")}>
+          <X size={15} />
+        </button>
+      </div>
+    );
+  }
   return (
     <button className="conv" aria-pressed={active} onClick={onClick}>
       <span className="row" style={{ gap: 6, minWidth: 0 }}>

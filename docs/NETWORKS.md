@@ -2,7 +2,7 @@
 
 # Networks
 
-*Part of the xBNC 1.0.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 ### Settings of a network
 
@@ -16,7 +16,7 @@ In the panel, *Networks → (your network) → Configuration*. Also with the API
 | Nick | Your nick on the network. If it is taken when connecting, xBNC adds “\_” and, with [Keep nick](MODULES.md#mod-keepnick), goes back to it as soon as it is free. |
 | User (ident) and real name | The USER fields. By default, the nick. |
 | Server password | Sent with PASS when connecting. Stored encrypted and never shown again. |
-| SASL account and password | SASL PLAIN identification. For SASL EXTERNAL, use a [client certificate](MODULES.md#mod-cert). |
+| SASL account and password | SASL identification: SCRAM-SHA-256 if the network offers it (the password never travels), PLAIN otherwise. For SASL EXTERNAL, use a [client certificate](MODULES.md#mod-cert). |
 | Enabled | When off, xBNC does not connect to that network. |
 | Commands on connect | Lines sent after connecting and before joining the channels (see below). |
 | Channels | Saved channels, with their key (encrypted). A /join or /part from the client is saved on its own. |
@@ -25,6 +25,7 @@ In the panel, *Networks → (your network) → Configuration*. Also with the API
 | Trusted certificates | SHA-256 fingerprints of server certificates accepted even if they do not validate (self-signed or expired). With `/msg *status addfingerprint`. |
 | Local address (vhost) | The IP of this server used to connect to the network. With `/msg *status setbindhost` (administrators only). |
 | Disabled channels and order | A disabled channel stays saved but is not joined; the order is the joining order when connecting. With `/msg *status disablechan` and `movechan`. |
+| Raw traffic | The *Raw traffic* tab records what xBNC and the server send each other, for up to 30 minutes or 2000 lines, with passwords hidden. Nothing is recorded until you tap Start capture; Stop and clear forgets it. |
 
 ### Commands on connect
 
@@ -32,48 +33,48 @@ They are written as in your client, one per line (up to 20, of 510 characters ea
 
 ```
 /mode $nick +x
-/msg x@channels.undernet.org login YOUR_USER YOUR_PASSWORD
+/msg x@channels.example.org login YOUR_USER YOUR_PASSWORD
 AWAY :Connected from xBNC
 ```
 
-To identify with X, NickServ, Q or AuthServ the [Services login](MODULES.md#mod-services) module is better: it waits for the network to confirm the login before joining the channels, and on Undernet it uses Login on Connect.
+To identify with X, NickServ, Q or AuthServ the [Services login](MODULES.md#mod-services) module is better: it waits for the network to confirm the login before joining the channels, and with X it uses Login on Connect.
 
-### Undernet
+### X (CService)
 
-Undernet uses the **X** service and has neither SASL nor TLS. Turn on [Services login](MODULES.md#mod-services) with your X account: with *Login on Connect* the account travels in the server password (`+x! account password`), so your real IP is never seen and you join the channels already as `account.users.undernet.org`.
+Networks with the **X** service often have neither SASL nor TLS. Turn on [Services login](MODULES.md#mod-services) with your X account: with *Login on Connect* the account travels in the server password (`+x! account password`), so your real IP is never seen and you join the channels already with your hidden host.
 
 ```text
-*** Your host is now y2k.users.undernet.org
+*** Your host is now y2k.users.example.org
 * y2k has joined #xbnc
-<*status> xBNC v1.0.0 - https://xbnc.org
+<*status> xBNC v1.1.0 - https://xbnc.org
 ```
 
 - With [Invite and unban](MODULES.md#mod-invite), if you cannot join one of your channels, xBNC asks X for `INVITE` or `UNBAN`.
-- [Ignore](MODULES.md#mod-ignore) uses `SILENCE`: messages from the people you ignore do not even reach xBNC.
-- Nicks have at most 12 characters; the away nick is shortened automatically.
-- Many Spanish-speaking channels use Latin-1: xBNC always understands it, and with [Character encoding](MODULES.md#mod-charset) you can write to them in Latin-1.
-- The connection to Undernet is unencrypted because the network offers no TLS; the X password travels in clear text to the server, as with any client.
+- [Ignore](MODULES.md#mod-ignore) uses `SILENCE` where the network has it: messages from the people you ignore do not even reach xBNC.
+- Some networks allow nicks of at most 12 characters; the away nick is shortened automatically.
+- Many channels still use Latin-1: xBNC always understands it, and with [Character encoding](MODULES.md#mod-charset) you can write to them in Latin-1.
+- Without TLS, the X password travels in clear text to the server, as with any client.
 
-### Libera.Chat and freenode
+### NickServ with SASL (Atheme, Anope)
 
-Identification by **SASL**: put your account and password in the network configuration. On Libera you can also use a certificate ([Client certificate](MODULES.md#mod-cert)) with SASL EXTERNAL: generate the certificate in the panel, connect identified, type `/msg NickServ CERT ADD` and reconnect. If your nick is taken when connecting, [Services login](MODULES.md#mod-services) with “Recover my nick” sends `REGAIN` (Libera) or `GHOST` (freenode).
+Identification by **SASL**: put your account and password in the network configuration. You can also use a certificate ([Client certificate](MODULES.md#mod-cert)) with SASL EXTERNAL: generate the certificate in the panel, connect identified, type `/msg NickServ CERT ADD` and reconnect. If your nick is taken when connecting, [Services login](MODULES.md#mod-services) with “Recover my nick” sends `REGAIN` or `GHOST`, whichever the services understand.
 
-### Rizon
+### NickServ without SASL
 
-NickServ (Anope), by SASL or with Services login. ChanServ handles invitations and unbans.
+You identify with `IDENTIFY account password` after connecting. Choose NickServ in Services login, or “Automatic”. ChanServ handles invitations and unbans.
 
-### EvilNet
+### Q
 
-You identify with **NickServ** (`IDENTIFY account password`). Choose NickServ in Services login, or “Automatic”, which uses NickServ on EvilNet.
+The **Q** service (`AUTH` to its full address) and `+x`. Services login does it for you; invite and unban use `INVITE` and `UNBANME`.
 
-### QuakeNet
+### AuthServ
 
-The **Q** service (`AUTH` to `Q@CServe.quakenet.org`) and `+x`. Services login does it for you; invite and unban use `INVITE` and `UNBANME`.
+srvx services: `AUTH account password` after connecting. Services login sends it to the full address when the network asks for it.
 
-### IRCnet and EFnet
+### Networks without services
 
-They have no NickServ: anyone could take that nick. That is why, in “Automatic”, xBNC **never sends your services password** on these networks and says so in `*status` and in the log. IRCnet offers optional SASL with accounts from sasl.ircnet.com. To keep op without services, use [Get op back when left alone](MODULES.md#mod-autocycle).
+Without NickServ anyone could take that nick. That is why, in “Automatic”, xBNC **never sends your services password** on these networks and says so in `*status` and in the log. Some of them offer optional SASL: use it if they do. To keep op without services, use [Get op back when left alone](MODULES.md#mod-autocycle).
 
-### OFTC and other networks with NickServ
+### Certificate fingerprints
 
-Services login with NickServ, or commands on connect. For the client certificate, OFTC uses the SHA-1 fingerprint and Libera the SHA-512 one: the panel shows all three fingerprints (SHA-1, SHA-256 and SHA-512).
+Each network asks for its own fingerprint of the client certificate: SHA-1, SHA-256 or SHA-512. The panel shows all three.

@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { Hash, KeyRound, Lock, LockOpen, Plug, PlugZap, RefreshCw, Trash2, Users as UsersIcon, MonitorSmartphone, Crown } from "lucide-react";
 import { api, errorText, type Channel, type IrcListener, type Network } from "../lib/api";
 import { useMe } from "../lib/session";
 import { useToast } from "../lib/toast";
-import { ago, colorFor, duration, formatDate } from "../lib/format";
+import { ago, colorFor, duration, formatDate, formatTime } from "../lib/format";
 import { Callout, Confirm, CopyText, Empty, Field, Loading, Nick, StatePill, Switch, Tabs } from "../components/ui";
 import { HistoryView } from "../components/HistoryView";
 import { t, tk, tx } from "../lib/i18n";
 import { ModulesTab } from "../components/Modules";
 
-type Tab = "overview" | "channels" | "devices" | "history" | "modules" | "settings";
+type Tab = "overview" | "channels" | "devices" | "history" | "modules" | "raw" | "settings";
 
 /** Plain-language explanation for common upstream errors. */
 function errorHint(err: string): string | null {
@@ -374,6 +374,7 @@ export function NetworkDetail() {
           { value: "devices", label: t("Devices"), count: st?.clients.length },
           { value: "history", label: t("History") },
           { value: "modules", label: t("Modules") },
+          ...(canEdit ? [{ value: "raw" as Tab, label: t("Raw traffic") }] : []),
           { value: "settings", label: t("Configuration") },
         ]}
       />
@@ -382,6 +383,7 @@ export function NetworkDetail() {
       {tab === "channels" && <Channels nid={nid} reload={load} />}
       {tab === "devices" && <Devices net={net} reload={load} />}
       {tab === "history" && <HistoryView nid={nid} />}
+      {tab === "raw" && canEdit && <RawTraffic nid={nid} />}
       {tab === "modules" && <ModulesTab networkId={nid} editable={canEdit} onReconnect={() => control("jump")} />}
       {tab === "settings" && (canEdit ? <NetworkSettings net={net} onSaved={setNet} onDeleted={() => nav("/networks")} /> : (
         <Callout>{t("An administrator manages this network's configuration. You can connect, disconnect, manage channels and browse the history.")}</Callout>
@@ -791,8 +793,8 @@ function NetworkSettings({ net, onSaved, onDeleted }: { net: Network; onSaved: (
 }
 
 const ON_CONNECT_EXAMPLES = [
-  { label: "Undernet (X)", text: tk("/mode $nick +x\n/msg x@channels.undernet.org login USER PASSWORD") },
-  { label: "QuakeNet (Q)", text: tk("/msg Q@CServe.quakenet.org AUTH USER PASSWORD\n/mode $nick +x") },
+  { label: "X", text: tk("/mode $nick +x\n/msg x@channels.undernet.org login USER PASSWORD") },
+  { label: "Q", text: tk("/msg Q@CServe.quakenet.org AUTH USER PASSWORD\n/mode $nick +x") },
   { label: "NickServ", text: tk("/msg NickServ IDENTIFY PASSWORD") },
 ];
 
@@ -835,7 +837,7 @@ function OnConnectEditor({ nid }: { nid: number }) {
     <form className="panel stack" onSubmit={save}>
       <div>
         <h3>{t("Commands on connect")}</h3>
-        <p className="muted small" style={{ marginTop: 4 }}>{tx("xBNC sends them every time it connects to the network, before joining channels. Use them to identify on networks without SASL (like the X login on Undernet) or to set modes. With {x}, no channel is joined until the network has hidden your IP, so it is never shown. Write them as in your client, one per line; {nick} is replaced with your nick. They are stored encrypted.", { nick: <code>$nick</code>, x: <code>/mode $nick +x</code> })}</p>
+        <p className="muted small" style={{ marginTop: 4 }}>{tx("xBNC sends them every time it connects to the network, before joining channels. Use them to identify on networks without SASL (like the login to X or Q) or to set modes. With {x}, no channel is joined until the network has hidden your IP, so it is never shown. Write them as in your client, one per line; {nick} is replaced with your nick. They are stored encrypted.", { nick: <code>$nick</code>, x: <code>/mode $nick +x</code> })}</p>
       </div>
       {error && <Callout kind="bad">{error}</Callout>}
       {text === null ? (
@@ -849,7 +851,7 @@ function OnConnectEditor({ nid }: { nid: number }) {
             rows={4}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={t("/msg x@channels.undernet.org login USER PASSWORD")}
+            placeholder={t("/msg NickServ IDENTIFY USER PASSWORD")}
             spellCheck={false}
             autoComplete="off"
           />
@@ -869,5 +871,89 @@ function OnConnectEditor({ nid }: { nid: number }) {
         </>
       )}
     </form>
+  );
+}
+
+interface RawLine {
+  seq: number;
+  ts: number;
+  dir: "in" | "out";
+  line: string;
+}
+
+/** What xBNC and the IRC server say to each other, captured on demand. */
+function RawTraffic({ nid }: { nid: number }) {
+  const toast = useToast();
+  const [lines, setLines] = useState<RawLine[]>([]);
+  const [left, setLeft] = useState(0);
+  const [minutes, setMinutes] = useState(10);
+  const last = useRef(0);
+  const poll = useCallback(async () => {
+    try {
+      const r = await api.get<{ lines: RawLine[]; seconds_left: number }>(`/networks/${nid}/raw?since=${last.current}`);
+      if (r.lines.length) {
+        last.current = r.lines[r.lines.length - 1].seq;
+        setLines((old) => [...old, ...r.lines].slice(-2000));
+      }
+      setLeft(r.seconds_left);
+    } catch {
+      // The next poll tries again.
+    }
+  }, [nid]);
+  useEffect(() => {
+    poll();
+    const timer = setInterval(poll, 2000);
+    return () => clearInterval(timer);
+  }, [poll]);
+  const start = async () => {
+    try {
+      await api.post(`/networks/${nid}/raw`, { minutes });
+      poll();
+    } catch (e) {
+      toast.error(errorText(e));
+    }
+  };
+  const stop = async () => {
+    try {
+      await api.del(`/networks/${nid}/raw`);
+      setLines([]);
+      last.current = 0;
+      setLeft(0);
+    } catch (e) {
+      toast.error(errorText(e));
+    }
+  };
+  return (
+    <section className="panel stack">
+      <p className="muted" style={{ margin: 0 }}>
+        {t("Every line between xBNC and the IRC server, to find out why something fails. Passwords are hidden. Nothing is recorded until you start, and it stops by itself.")}
+      </p>
+      <div className="row" style={{ alignItems: "flex-end" }}>
+        <label className="field" style={{ maxWidth: 200 }}>
+          <span className="field-title">{t("Minutes")}</span>
+          <input className="input" type="number" min={1} max={30} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} />
+        </label>
+        <button className="btn btn-primary" onClick={start}>
+          {left > 0 ? t("Extend") : t("Start capture")}
+        </button>
+        {(left > 0 || lines.length > 0) && (
+          <button className="btn btn-ghost" onClick={stop}>
+            {t("Stop and clear")}
+          </button>
+        )}
+        {left > 0 && <span className="small faint">{t("Recording: {n} s left", { n: left })}</span>}
+      </div>
+      {lines.length > 0 && (
+        <div className="raw-lines" role="log">
+          {lines.map((l) => (
+            <div key={l.seq} className={`raw-line raw-${l.dir}`}>
+              <time>{formatTime(l.ts)}</time>
+              <span aria-label={l.dir === "in" ? t("from the server") : t("to the server")}>{l.dir === "in" ? "←" : "→"}</span>
+              <code>{l.line}</code>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

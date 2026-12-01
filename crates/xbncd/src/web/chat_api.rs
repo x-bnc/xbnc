@@ -103,6 +103,10 @@ async fn chat_session(
             read_marker: true,
             bouncer_networks: false,
             bouncer_networks_notify: false,
+            // Every status of a member (@+) and their host, for the
+            // member list and the kick + ban mask of the panel chat.
+            multi_prefix: true,
+            userhost_in_names: true,
             ..Default::default()
         },
     };
@@ -121,6 +125,8 @@ async fn chat_session(
             }
             line = rx.recv() => match line {
                 Some(l) => {
+                    // The panel is one more client: its traffic counts like an IRC client's.
+                    crate::metrics::Metrics::add(&ctx.metrics.bytes_to_clients, l.len() as u64 + 2);
                     if socket.send(WsMessage::Text(json!({"type":"line","line":l}).to_string().into())).await.is_err() {
                         break;
                     }
@@ -135,6 +141,7 @@ async fn chat_session(
                         continue;
                     }
                     let Ok(m) = xbnc_proto::Message::parse(line) else { continue };
+                    crate::metrics::Metrics::add(&ctx.metrics.bytes_from_clients, line.len() as u64 + 2);
                     if !CHAT_COMMANDS.contains(&m.command.to_ascii_uppercase().as_str()) {
                         let _ = socket.send(WsMessage::Text(json!({"type":"error","text":format!("{} is not available in the panel chat", m.command)}).to_string().into())).await;
                         continue;
@@ -261,6 +268,14 @@ fn masked(s: &crate::notify::NotifySettings) -> Value {
             .collect();
         v["telegram_token"] = json!(format!("…{tail}"));
     }
+    // Nor the WhatsApp access token.
+    if !s.whatsapp_token.is_empty() {
+        v["whatsapp_token"] = json!("…");
+    }
+    // Nor the password of the user's own mail server.
+    if !s.smtp_password.is_empty() {
+        v["smtp_password"] = json!("…");
+    }
     v
 }
 
@@ -273,7 +288,7 @@ async fn get_notify(State(st): State<AppState>, a: Auth) -> ApiResult<Json<Value
         .await?;
     Ok(Json(json!({
         "settings": masked(&s),
-        "email_available": st.ctx.config.smtp.is_some(),
+        "email_available": crate::notify::server_smtp(&st.ctx).await.is_some(),
     })))
 }
 
@@ -293,8 +308,30 @@ async fn put_notify(
     if req.telegram_token.starts_with('…') {
         req.telegram_token = old.telegram_token.clone();
     }
+    // "…" keeps the WhatsApp token, only for the same sender number id.
+    if req.whatsapp_token.starts_with('…') {
+        if req.whatsapp_phone_id == old.whatsapp_phone_id {
+            req.whatsapp_token = old.whatsapp_token.clone();
+        } else {
+            return Err(ApiError::bad("Type the WhatsApp access token again"));
+        }
+    }
+    // "…" keeps the mail server password, but only for the same server and
+    // user: a stored password is never sent to a server typed in later.
+    if req.smtp_password.starts_with('…') {
+        if req.smtp_host.trim() == old.smtp_host.trim()
+            && req.smtp_username.trim() == old.smtp_username.trim()
+        {
+            req.smtp_password = old.smtp_password.clone();
+        } else {
+            return Err(ApiError::bad("Type the password of the mail server"));
+        }
+    }
     req.validate().map_err(|e| ApiError::bad(e.to_string()))?;
-    if !req.email.is_empty() && st.ctx.config.smtp.is_none() {
+    if !req.email.is_empty()
+        && req.user_smtp().is_none()
+        && crate::notify::server_smtp(&st.ctx).await.is_none()
+    {
         return Err(ApiError::bad("E-mail is not configured on this server"));
     }
     let (ctx, s) = (st.ctx.clone(), req.clone());
@@ -328,6 +365,7 @@ async fn test_notify(State(st): State<AppState>, a: Auth) -> ApiResult<Json<Valu
         text: "Test notification".into(),
         private: false,
         ts: db::now_ms(),
+        keyword: false,
     };
     let results = crate::notify::deliver(&st.ctx, uid, &s, &h, 0).await;
     let out: Vec<Value> = results

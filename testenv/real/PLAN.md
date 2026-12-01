@@ -2,7 +2,7 @@
 
 Thank you for testing xBNC. This list is for checking version 1.0 on real IRC networks, with real people, before it is declared stable. You do not need to do all of it: each section can be tested on its own. Tick what works and, if something fails, send what [How to report](#how-to-report) asks for.
 
-Priority networks: **Undernet, Libera.Chat, freenode, Rizon, EvilNet and IRCnet**. Any other network is useful too.
+Test on networks with different services: **SASL, NickServ, X, Q, AuthServ and a network without services**. Any network is useful.
 
 ## 0. Preparation
 
@@ -23,16 +23,16 @@ Priority networks: **Undernet, Libera.Chat, freenode, Rizon, EvilNet and IRCnet*
 
    Restart with `sudo systemctl restart xbnc` and go back to `info` when you finish. Passwords never appear in the log, but with `debug` nicks and channels do.
 3. In the panel, **Your account → Time zone**: choose yours (for example `Europe/London`).
-4. Add the networks from **Networks → Add network**. All of them are ready in the wizard:
+4. Add the networks from **Networks → Add network**, choosing the template of their services and typing their server:
 
-   | Network | Server | Identification |
+   | Template | Port | Identification |
    | --- | --- | --- |
-   | Undernet | irc.undernet.org:6667 (no TLS: Undernet does not offer it) | X, with Login on Connect |
-   | Libera.Chat | irc.libera.chat:6697 (TLS) | SASL or certificate |
-   | freenode | irc.freenode.net:6697 (TLS) | SASL |
-   | Rizon | irc.rizon.net:6697 (TLS) | SASL or NickServ |
-   | EvilNet | irc.evilnet.org:6697 (TLS) | AuthServ (X3) |
-   | IRCnet | open.ircnet.net:6697 (TLS) | no NickServ; optional SASL with an account from sasl.ircnet.com |
+   | SASL | 6697 (TLS) | SASL, or a client certificate with SASL EXTERNAL |
+   | NickServ | 6697 (TLS) | IDENTIFY after connecting |
+   | X | 6667 (some networks with X have no TLS) | X, with Login on Connect |
+   | Q | 6667 | AUTH to Q and +x |
+   | AuthServ | 6697 (TLS) | AUTH to AuthServ |
+   | No account | 6697 (TLS) | none (a network without services) |
 
    If a server does not accept TLS on 6697, change the network to 6667 without TLS and note it in your report.
 
@@ -54,39 +54,39 @@ Priority networks: **Undernet, Libera.Chat, freenode, Rizon, EvilNet and IRCnet*
 - [ ] Change the short name of a network in the panel: the connection is **not** cut.
 - [ ] Kill xBNC abruptly (`sudo systemctl kill -s KILL xbnc`) and connect the client again: at most a few seconds of history are repeated.
 
-## 2. Undernet
+## 2. Networks with X
 
-- [ ] **Services login** module with the X service (or “Automatic”), your account and your password. When connecting, your host is `account.users.undernet.org` **before** joining any channel. Check it in your client's JOIN or with `/whois your_nick`.
+- [ ] **Services login** module with the X service (or “Automatic”), your account and your password. When connecting, your host is already hidden **before** joining any channel. Check it in your client's JOIN or with `/whois your_nick`.
 - [ ] With Login on Connect turned off: xBNC sends `LOGIN` to X and `+x`, and the channels wait for the hidden host.
 - [ ] With a wrong X password: a *status notice arrives and the channels are joined anyway after the wait.
 - [ ] **Ignore** with SILENCE: `/msg *ignore add pest` and check `/silence` in your client.
 - [ ] **Invite and unban**: in a channel of yours with +i (or with a ban on you), leave and join again. xBNC asks X for `INVITE` or `UNBAN`.
 - [ ] **Character encoding**: in a channel with people using Latin-1 (old mIRC), accented letters look right. If someone does not see yours right, add the channel to “Send in that encoding to”.
-- [ ] With an away nick longer than 12 characters, it is shortened (NICKLEN=12).
+- [ ] On a network with NICKLEN=12, an away nick longer than 12 characters is shortened.
 
-## 3. Libera.Chat and freenode
+## 3. NickServ with SASL
 
-- [ ] SASL PLAIN with your account: “SASL authentication succeeded” in the log.
-- [ ] Libera: **Client certificate** with SASL EXTERNAL (generate the certificate in the panel, `/msg NickServ CERT ADD`, reconnect).
-- [ ] Nick taken when connecting, with **Services login** (NickServ) and “Get my nick back”: xBNC sends REGAIN (Libera) or GHOST (freenode).
+- [ ] SASL with your account: “SASL authentication succeeded” in the log (SCRAM-SHA-256 if the network offers it, PLAIN otherwise; see *Raw traffic*).
+- [ ] **Client certificate** with SASL EXTERNAL (generate the certificate in the panel, `/msg NickServ CERT ADD`, reconnect).
+- [ ] Nick taken when connecting, with **Services login** (NickServ) and “Get my nick back”: xBNC sends REGAIN or GHOST.
 - [ ] cap-notify: if the server adds or removes capabilities live, nothing odd happens.
 
-## 4. Rizon
+## 4. NickServ without SASL
 
-- [ ] NickServ through SASL or with **Services login**.
+- [ ] **Services login** with NickServ: `IDENTIFY account password` after connecting.
 - [ ] GHOST with the nick taken.
 - [ ] **Invite and unban** with ChanServ in a channel of yours with +i.
 
-## 5. EvilNet
+## 5. Q and AuthServ
 
-- [ ] **Services login** with AuthServ: `AUTH account password`.
+- [ ] **Services login** with Q or AuthServ: `AUTH account password`.
 - [ ] `+x` and hidden host (numeric 396) before joining the channels.
 - [ ] Note whether the network offers SASL (`caps_offered` in the report).
 
-## 6. IRCnet
+## 6. A network without services
 
 - [ ] No NickServ: with **Services login** on “Automatic”, xBNC sends your password to nobody and says so in *status.
-- [ ] `!` and `+` channels (CHANTYPES) and long nicks.
+- [ ] `!` and `+` channels (CHANTYPES) and long nicks, if the network has them.
 - [ ] **Get op back when left alone** in a channel of yours without +i or +k.
 
 ## 7. Modules (on the network you prefer)
