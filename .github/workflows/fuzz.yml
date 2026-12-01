@@ -23,7 +23,7 @@ jobs:
             cd fuzz && cargo fuzz run ${{ matrix.target }} regressions/${{ matrix.target }}/* -- -runs=0
           fi
       - name: Corpus kept between runs
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: fuzz/corpus/${{ matrix.target }}
           key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
