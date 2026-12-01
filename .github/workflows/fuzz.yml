@@ -33,7 +33,7 @@ jobs:
       - name: Fuzz for 20 minutes
         run: cd fuzz && cargo fuzz run ${{ matrix.target }} corpus/${{ matrix.target }} -- -max_total_time=1200 -rss_limit_mb=2048 -timeout=10
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: crash-${{ matrix.target }}
           path: fuzz/artifacts/

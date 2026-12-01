@@ -50,7 +50,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --all --locked
       - run: cargo build --release --locked && ./packaging/build-packages.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: deb-arm64
           path: dist/*.deb
@@ -167,7 +167,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD/dist:/dist" debian:stable-slim sh -c \
             'apt-get update >/dev/null && apt-get install -y /dist/xbnc_*.deb >/dev/null && xbncd --version'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: packages
           path: dist/
