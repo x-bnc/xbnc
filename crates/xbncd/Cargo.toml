@@ -26,7 +26,7 @@ qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
 ring = "0.17.14"
 rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }
 rpassword = "7.5.4"
-rusqlite = { version = "0.41.1", features = ["bundled", "backup"] }
+rusqlite = { version = "0.43.0", features = ["bundled", "backup"] }
 postgres = { version = "0.19.14", default-features = false }
 tokio-postgres = { version = "0.7", default-features = false, features = ["runtime"] }
 rust-embed = { version = "8.13.0", features = ["mime-guess"] }
