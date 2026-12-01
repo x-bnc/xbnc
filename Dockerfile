@@ -2,7 +2,7 @@
 # 1) Build the web panel  2) build xbncd with the panel embedded
 # 3) run on a slim image as an unprivileged user. Data lives in /data.
 
-FROM node:22-bookworm-slim AS web
+FROM node:25-bookworm-slim AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
