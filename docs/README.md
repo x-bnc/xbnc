@@ -1,4 +1,4 @@
-# xBNC 1.1.0 documentation
+# xBNC 1.1.1 documentation
 
 The same documentation, with search and in several languages, is published as the xBNC wiki, a website of its own that anyone can read without installing xBNC. The Spanish documentation is in [es/README.md](es/README.md). The guide for translators is [TRANSLATING.md](../TRANSLATING.md) and the list of changes is [CHANGELOG.md](../CHANGELOG.md).
 
@@ -10,7 +10,7 @@ The same documentation, with search and in several languages, is published as th
 | [NETWORKS.md](NETWORKS.md) | **Networks.** Adding IRC networks, servers, services login and identities. |
 | [COMMANDS.md](COMMANDS.md) | **IRC commands.** Every `/msg *status` command. |
 | [PANEL.md](PANEL.md) | **Web panel, history and notifications.** The web panel, the history search and the notifications. |
-| [GUIDES.md](GUIDES.md) | **Beginner guides.** Step by step: notifications on the phone, SASL, certificates, FiSH, DCC and password reset. |
+| [GUIDES.md](GUIDES.md) | **Beginner guides.** Step by step: notifications on the phone, SASL, certificates, FiSH, DCC, e-mail with Gmail and password reset. |
 | [MODULES.md](MODULES.md) | **Modules.** The 24 native modules and their settings. |
 | [PLUGINS.md](PLUGINS.md) | **Plugins.** The 18 official plugins and how to write new ones. |
 | [USERS_AND_SECURITY.md](USERS_AND_SECURITY.md) | **Users, roles and security.** Roles, quotas, two-step verification, passkeys, SSO and protections. |

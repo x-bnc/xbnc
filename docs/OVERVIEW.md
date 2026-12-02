@@ -1,6 +1,6 @@
 # What xBNC is
 
-*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.1 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [What xBNC is](#intro)
 - [How it works](#how-it-works)
@@ -38,7 +38,7 @@ You install it on a server of your own (a VPS, a Raspberry Pi, a computer at hom
 - **Administration:** web panel, REST API with tokens, WebSocket, Prometheus metrics with a Grafana dashboard, alerts in the panel, over IRC and by webhook.
 - **Security:** Argon2id, encrypted credentials, brute-force blocking, CSRF, CSP, an unprivileged service, sandboxed plugins and continuous *fuzzing*.
 
-> **Version 1.1.0, stable.** It is the first complete version of xBNC, tested on real networks before being declared stable. What was tested and how to report a problem: [Tested on real networks](TESTING.md#beta).
+> **Version 1.1.1, stable.** It is the first complete version of xBNC, tested on real networks before being declared stable. What was tested and how to report a problem: [Tested on real networks](TESTING.md#beta).
 
 <a id="how-it-works"></a>
 

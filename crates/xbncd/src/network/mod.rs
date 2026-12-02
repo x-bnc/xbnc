@@ -803,6 +803,37 @@ impl NetActor {
         }
     }
 
+    /// One channel of a /list: when the client's queue is three quarters
+    /// full, the line is left out and counted. The free quarter keeps room
+    /// for everything else (messages, pings), so the client stays connected.
+    fn send_list_line(&mut self, id: ClientId, line: String) {
+        if let Some(c) = self.clients.iter().find(|c| c.h.id == id) {
+            if c.h.tx.capacity() <= c.h.tx.max_capacity() / 4 {
+                *self.rt.list_skipped.entry(id).or_default() += 1;
+                return;
+            }
+            match c.h.tx.try_send(line) {
+                Ok(()) => {}
+                Err(TrySendError::Full(_)) => {
+                    *self.rt.list_skipped.entry(id).or_default() += 1;
+                }
+                Err(TrySendError::Closed(_)) => self.drop_client(id, "gone"),
+            }
+        }
+    }
+
+    /// End of a /list: tells the client how many channels were left out.
+    fn end_list(&mut self, id: ClientId) {
+        if let Some(n) = self.rt.list_skipped.remove(&id) {
+            let text = format!(
+                "{n} channels of the list were left out: your connection could not keep up. \
+                 Narrow it with /list >50 or /list *word*."
+            );
+            let line = self.status_line("NOTICE", &text);
+            self.send_to(id, line);
+        }
+    }
+
     fn status_line(&self, command: &str, text: &str) -> String {
         format!(
             ":*status!xbnc@{} {} {} :{}",
@@ -830,6 +861,7 @@ impl NetActor {
     fn drop_client(&mut self, id: ClientId, reason: &str) {
         if let Some(pos) = self.clients.iter().position(|c| c.h.id == id) {
             let c = self.clients.remove(pos);
+            self.rt.list_skipped.remove(&id);
             warn!(network = %self.net.name, client = %c.h.name, reason, "dropping client");
             self.persist_cursor(c.h.name.clone(), c.last_id);
             self.after_detach();
@@ -1903,7 +1935,18 @@ impl NetActor {
                     if let Some(caps) = self.clients.iter().find(|c| c.h.id == id).map(|c| c.h.caps)
                     {
                         if let Some(m) = adapt_for(&msg, &caps, &self.current_nick()) {
-                            self.send_to(id, render_for(&m, &caps));
+                            let line = render_for(&m, &caps);
+                            match msg.command.as_str() {
+                                // A /list can be tens of thousands of lines,
+                                // faster than a slow client reads them:
+                                // leave lines out instead of disconnecting it.
+                                "322" => self.send_list_line(id, line),
+                                "323" => {
+                                    self.end_list(id);
+                                    self.send_to(id, line);
+                                }
+                                _ => self.send_to(id, line),
+                            }
                         }
                     }
                     return;
@@ -2242,6 +2285,7 @@ impl NetActor {
                 if let Some(pos) = self.clients.iter().position(|c| c.h.id == id) {
                     let c = self.clients.remove(pos);
                     debug!(network = %self.net.name, client = %c.h.name, "client detached");
+                    self.rt.list_skipped.remove(&id);
                     self.persist_cursor(c.h.name, c.last_id);
                     self.after_detach();
                 }

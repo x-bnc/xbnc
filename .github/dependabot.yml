@@ -1,12 +1,21 @@
-# Weekly pull requests for outdated or vulnerable dependencies.
+# Monthly pull requests for outdated dependencies. Major versions of the
+# code's dependencies (Rust crates, the panel, Docker images) are not
+# proposed: they can change behaviour and are updated by hand, with the
+# tests, in a release. Security fixes still arrive at any time through
+# Dependabot security updates.
+#
+# Do not merge these pull requests on GitHub: publishing a version replaces
+# the code of main. Their updates go into the next release instead.
 version: 2
 updates:
   - package-ecosystem: cargo
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       rust-minor:
         update-types: [minor, patch]
@@ -14,9 +23,11 @@ updates:
   - package-ecosystem: npm
     directory: /web
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       panel-minor:
         update-types: [minor, patch]
@@ -24,11 +35,15 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
 
   - package-ecosystem: docker
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

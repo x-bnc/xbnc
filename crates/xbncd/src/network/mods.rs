@@ -58,6 +58,9 @@ pub(super) struct ModRuntime {
     pub autoop_queue: Vec<(Instant, String, String, OpMode)>,
     pub challenges: HashMap<String, Challenge>,
     pub route: VecDeque<Pending>,
+    /// Channels of a /list left out per client because its connection could
+    /// not keep up (a large network sends tens of thousands at once).
+    pub list_skipped: HashMap<super::ClientId, u32>,
     pub ctcp_times: VecDeque<Instant>,
     pub sticky_last: Option<Instant>,
     pub log_cleanup_last: Option<Instant>,

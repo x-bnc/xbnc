@@ -15,6 +15,8 @@ FROM rust:1-bookworm AS build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
+# The plugin SDK is a member of the workspace: cargo needs it to read the workspace.
+COPY sdk/rust ./sdk/rust
 COPY docs/openapi.json ./docs/openapi.json
 COPY --from=web /web/dist ./web/dist
 RUN cargo build --release --locked -p xbncd

@@ -3,7 +3,9 @@
 ifeq ($(origin CC),default)
 CC = clang
 endif
-CFLAGS = --target=wasm32 -O2 -nostdlib -fno-builtin -Wall -Wextra -Wno-unused-function \
+# -mcpu=mvp: the baseline instruction set; recent clang turns on reference
+# types by default, and the xBNC sandbox keeps them off.
+CFLAGS = --target=wasm32 -mcpu=mvp -O2 -nostdlib -fno-builtin -Wall -Wextra -Wno-unused-function \
          -Wl,--no-entry -Wl,--export-dynamic -Wl,--strip-debug -Wl,-z,stack-size=65536
 
 EXAMPLES = $(patsubst examples/%.c,examples/%.wasm,$(wildcard examples/*.c))

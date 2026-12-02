@@ -1,6 +1,6 @@
 # Project
 
-*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.1 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [What's new](#changelog)
 - [Roadmap](#roadmap)
@@ -12,51 +12,24 @@
 
 ## What's new
 
-xBNC 1.1.0, published on 24 November 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.1, published on 1 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
 
-Password reset by e-mail, the mail server set from the panel, finer notifications (keywords, do not disturb, WhatsApp), DNS blocklists, SASL SCRAM-SHA-256, sign-in with IRC client certificates and a better panel chat. Updating from 1.0.0 needs nothing special: `update.sh` upgrades the database and goes back on its own if something fails.
+A patch release: every IRC command in the panel chat, and help with Gmail and other e-mail providers. Updating from 1.1.0 needs nothing special.
 
 ### Added
 
-- Panel chat: clicking a person in the channel opens their options: private message and, for channel operators, give or take op and voice, kick, kick with a message and kick + ban (the reason is asked first; the ban uses `!@host` when the host is known). Halfops get voice, kick and ban. The member list follows mode changes live and shows every status (`@+`).
-- Panel chat: joins, parts and quits show who and from where: "bob (bob@203.0.113.7) joined #xbnc", live and in the history.
-- Panel chat: an X closes a private conversation (in the list and in its header). The history is kept, and the conversation comes back by itself when a new message arrives.
-- Mail server from the panel: superadministrators set the SMTP server in *Settings → E-mail (SMTP)* (server, port, STARTTLS/TLS/none, user, password stored encrypted, sender) with a test e-mail button, without editing `xbnc.toml` or restarting. `[smtp]` in `xbnc.toml` keeps working and is used while nothing is saved in the panel. A stored password is only reused for the same server and user.
-- Each user can send their e-mails through their own mail server (*Your account → Notifications*): only TLS or STARTTLS, ports 465, 587, 25 or 2525, public addresses only (checked again when connecting), password stored encrypted and never shown.
-- Password reset by e-mail: a recovery e-mail in *Your account* (changing it needs the current password) and "Forgot your password?" on the sign-in page. The link works once, for 30 minutes, only the newest one works, any new password cancels it, the answer is the same whether the account exists or not, and every session is closed after the change; the owner gets an e-mail telling them. It is offered only with a mail server and a public address (`public_url`). Accounts whose password lives in LDAP are not reset here.
-- E-mail when creating users: administrators can give a new user their recovery e-mail and send them an invitation (a link valid for 48 hours to choose their own password, so nobody else knows it). In *Edit* they can see and change it and send the link again. Users without a recovery e-mail see a reminder on the Home page.
-- Finer notifications (*Your account → Notifications*): your own keywords notify like your nick (whole words, any case, up to 20); do not disturb hours in your time zone (they may cross midnight); and muted conversations: a bell in the chat header mutes a channel or a private conversation, and a whole network can be muted from the settings.
-- Sign-in notices: users can be told when someone signs in to their account (panel or IRC client) from a new address (not used in the last 90 days, the default), every time, or never, through their notification channels. Administrators can also be told about sign-ins from new addresses (*Settings → Alert notifications*), over IRC and the alert webhook.
-- WhatsApp notifications through the WhatsApp Business Cloud API (*Your account → Notifications*): your access token (stored encrypted, never shown), phone number ID and destination number, as a plain message or with an approved template.
-- New administrator alerts (*Settings → Alert notifications*): TLS certificate about to expire (14 days by default), little free disk space (500 MB by default) and failed automatic backup, over IRC and the alert webhook.
-- DNS blocklists (DNSBL) in *Security*: sign-ins from addresses listed in DroneBL (or the lists you choose) are refused, on the panel and on IRC. Off by default, with exceptions (CIDR), a cache and a button to check an address. If a list does not answer, the sign-in goes ahead.
-- SASL SCRAM-SHA-256 towards IRC networks: used instead of PLAIN when the network offers it, so the password never travels; if the network refuses it, xBNC falls back to PLAIN.
-- Sign in from an IRC client with a TLS client certificate (CertFP): add its fingerprint in *Your account → IRC client certificates* (the password is asked) and connect with SASL EXTERNAL or without a password. Only on the IRC TLS port (not on the port shared with the panel).
-- Raw traffic of a network (*Networks → network → Raw traffic*): records what xBNC and the server send each other, for up to 30 minutes or 2000 lines, with passwords hidden, to find out why something fails.
-- Detached channels come back by themselves with more rules: when someone writes one of your words, or when the channel gets busy (a number of messages in a few minutes), besides mentions and chosen nicks.
-- `scripts/security-check.sh` runs cargo audit, cargo deny, strict clippy, cargo geiger, fuzzing, npm audit, shellcheck and gitleaks with a summary by severity, and GitHub runs it every week with CodeQL and Dependabot.
-
-### Changed
-
-- Installer and updates in a git clone: `git pull && sudo ./scripts/update.sh` now uses the program that matches the sources. A local build older than the sources is rebuilt instead of reused, and an up-to-date build is preferred to the ready-made one in `bin/` when it is newer.
-- A clean git clone exactly on a release tag downloads the official release program for the machine (x86\_64 or ARM) instead of building it, after checking it against the release `SHA256SUMS` and its version. A clone with local changes, on another commit or from another origin is built as before. The download is kept in `/var/cache/xbnc`.
-- `--reconfigure` keeps the current ports (one port, or the panel and IRC ports) as the defaults of the questions, instead of the factory ones.
-- The plain-text IRC port (`--plain-port`) is checked like the others: if it is in use or equal to another xBNC port, the installer offers the next free one (or turning it off) instead of writing a configuration that would not start.
-- The summary at the end of the installer shows the local network address only when it is a private one, and the router note only when the address is private.
-- The installer and `update.sh` no longer use a ready-made binary in `bin/` that is not of the version being installed (an old `.zip` folder updated with git), so a newer version can never be replaced by an older program.
-- Update notices check the official repository (`x-bnc/xbnc`) when no repository is configured, so they work out of the box.
-- The API description served at `/api/openapi.json` always carries the running version, and documents every new route.
-- Database schema 14 (recovery e-mail, reset and invitation links, client certificates); it is updated automatically, and `update.sh` restores the previous database if the new version does not start.
-- Panel chat scrolling: new messages no longer move the view while you read older ones (a "New messages" button takes you down), only the message box scrolls, loading earlier messages keeps your place, and channels with thousands of people stay smooth.
-- *System* on the Home page: the meters show the average of the last two minutes, the peak and the total since xBNC started, instead of the last 2-second sample (which read 0 most of the time on a quiet bouncer). Messages are counted per minute, small values show as "\<1 B/s" instead of 0, and the panel chat counts as client traffic.
+- The panel chat accepts every IRC command, as a client does: /whois, /whowas, /oper, /kill, /list, /motd, /stats, /wallops and any other. The server's replies appear in the conversation where the command was typed (WHOIS and LIST as clear sentences), and your own modes and wallops are shown too. New shortcuts: /quote (or /raw) sends a line as typed, /ctcp, /ns, /cs, /ms, /hs and /bs for the services, /names and /clear. Only the commands of the connection itself (/quit, /pass, /user, /cap…) stay out.
+- Notes for well-known e-mail providers under the mail server fields: Gmail, Yahoo and iCloud need an app password (with how to create it and the right server and port), and Outlook.com and Hotmail no longer accept passwords from other programs.
+- A guide in the wiki to send e-mail with Gmail and an app password, with the settings of other providers.
 
 ### Fixed
 
-- Changes made from the panel or the CLI (a profile photo, settings, networks, users) are written to disk at once (SQLite `synchronous=FULL`), so they survive the machine being switched off right away, such as a virtual machine stopped from its host. The message history keeps its batched writes, so performance does not change.
-- The profile photo did not show right after signing in (it came back after reloading or changing the language): the sign-in answer now carries it, like the rest of the session.
-- E-mails with accents (Spanish texts): the subject is encoded as the standard asks (RFC 2047) and the text is sent in UTF-8 base64, so "sesión" no longer shows as "sesiÃ³n" in mail programs.
-- PostgreSQL: moving the read marker of a conversation a second time failed ("column reference ts is ambiguous"), so what was read on one device was not kept for the others. SQLite was not affected.
-- The CPU figure read close to 0 with more than one panel open (each one restarted the measurement), and memory was under-reported on machines with pages larger than 4 KiB, such as the Raspberry Pi 5.
+- A /list of a large network (tens of thousands of channels) no longer disconnects a slow client: if its connection cannot keep up, xBNC leaves channels out and says how many at the end. Its replies only ever go to the device that asked. The panel chat shows the first 500 channels and how to narrow the list.
+- The Docker image builds again (the plugin SDK, part of the workspace, was missing from it).
+- Plugins built with recent Rust or clang load: they use WebAssembly reference types by default, which the sandbox now accepts, within the same table limits. The SDK still builds for the baseline instruction set, so its plugins also load on older xBNC.
+- The WebAssembly engine is updated to wasmi 2.0.4 (2.0.0 was withdrawn by its authors).
+- The .deb package points to https://xbnc.org, and the package script builds whichever of .deb and .rpm the machine can.
+- Automatic checks on GitHub: a new clippy lint, the tests against UnrealIRCd and Solanum, a time limit too tight for ARM machines, and Dependabot now proposes updates once a month and no major versions.
 
 <a id="roadmap"></a>
 

@@ -1,0 +1,5 @@
+# Plugins: build WebAssembly for the baseline instruction set. Recent Rust
+# turns on reference types by default, and xBNC's sandbox keeps that feature
+# off (a smaller surface), so a plugin built without this does not load.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-cpu=mvp"]

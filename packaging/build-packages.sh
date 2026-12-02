@@ -44,11 +44,12 @@ stage() { # $1 = root dir, $2 = systemd unit dir
 }
 
 # ---------------------------------------------------------- .deb
-D="$STAGE/deb"
-stage "$D" /lib/systemd/system
-install -d "$D/DEBIAN"
-SIZE="$(du -sk "$D" | cut -f1)"
-cat > "$D/DEBIAN/control" <<CTL
+if command -v dpkg-deb >/dev/null; then
+    D="$STAGE/deb"
+    stage "$D" /lib/systemd/system
+    install -d "$D/DEBIAN"
+    SIZE="$(du -sk "$D" | cut -f1)"
+    cat > "$D/DEBIAN/control" <<CTL
 Package: xbnc
 Version: $VERSION
 Architecture: $DEB_ARCH
@@ -57,15 +58,18 @@ Installed-Size: $SIZE
 Depends: ca-certificates, openssl, systemd
 Section: net
 Priority: optional
-Homepage: https://github.com/
+Homepage: https://xbnc.org
 Description: IRC bouncer with a web panel
  xBNC keeps you connected to IRC networks, stores history for each of your
  devices and is managed from a web panel. https://xbnc.org
 CTL
-install -m0755 "$ROOT"/packaging/deb/{postinst,prerm,postrm} "$D/DEBIAN/"
-DEB="$OUT/xbnc_${VERSION}_${DEB_ARCH}.deb"
-dpkg-deb --root-owner-group --build "$D" "$DEB" >/dev/null
-echo "Built $DEB"
+    install -m0755 "$ROOT"/packaging/deb/{postinst,prerm,postrm} "$D/DEBIAN/"
+    DEB="$OUT/xbnc_${VERSION}_${DEB_ARCH}.deb"
+    dpkg-deb --root-owner-group --build "$D" "$DEB" >/dev/null
+    echo "Built $DEB"
+else
+    echo "dpkg-deb not found: skipping the .deb (CI builds it on Ubuntu)"
+fi
 
 # ---------------------------------------------------------- .rpm
 if command -v rpmbuild >/dev/null; then

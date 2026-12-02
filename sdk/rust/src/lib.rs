@@ -19,7 +19,7 @@
 //! plugin!(Hello);
 //! ```
 //!
-//! Build with `cargo build --release --target wasm32-unknown-unknown` (crate
+//! Build with `RUSTFLAGS="-C target-cpu=mvp" cargo build --release --target wasm32-unknown-unknown` (crate
 //! type `cdylib`) and embed the manifest with
 //! `xbncd plugin pack target/wasm32-unknown-unknown/release/hello.wasm hello.json -o hello.wasm`.
 //! The ABI is described in docs/PLUGINS.md.

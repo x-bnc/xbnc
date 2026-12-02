@@ -1,6 +1,6 @@
 # Testing
 
-*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.1 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Test environment](#test-environment)
 - [Test report](#test-report)
@@ -154,7 +154,7 @@ In *Your account → Test report → Download report* (or `GET /api/v1/diagnosti
 | Field | Contents |
 | --- | --- |
 | `report`, `format` | xbnc-diagnostics, format version 1. |
-| `version`, `brand` | xBNC version and “xBNC v1.1.0 - https://xbnc.org”. |
+| `version`, `brand` | xBNC version and “xBNC v1.1.1 - https://xbnc.org”. |
 | `os`, `arch`, `database` | System, architecture and database (sqlite or postgresql). |
 | `started_at`, `generated_at` | When xBNC started and when the report was generated. |
 | `timezone`, `language` | Your time zone and language. |
@@ -166,7 +166,7 @@ In *Your account → Test report → Download report* (or `GET /api/v1/diagnosti
 
 ## Tested on real networks
 
-Before being declared stable, version 1.1.0 went through the whole real-network test plan (`testenv/real/PLAN.md`) on real networks with NickServ, X, Q and without services: the installer on x86\_64 and on ARM (Raspberry Pi) with real systemd; TLS and SASL (PLAIN and EXTERNAL with a client certificate); login with the services; invite and unban; the modules and the official plugins, including the ones with web access; FiSH against real clients; DCC; the importer. What came up was fixed before publishing it.
+Before being declared stable, version 1.1.1 went through the whole real-network test plan (`testenv/real/PLAN.md`) on real networks with NickServ, X, Q and without services: the installer on x86\_64 and on ARM (Raspberry Pi) with real systemd; TLS and SASL (PLAIN and EXTERNAL with a client certificate); login with the services; invite and unban; the modules and the official plugins, including the ones with web access; FiSH against real clients; DCC; the importer. What came up was fixed before publishing it.
 
 ### Reporting a problem
 

@@ -18,11 +18,15 @@ case "${1:-}" in
         "$HOME/unrealircd/unrealircd" start
         ;;
     solanum)
-        sudo apt-get install -y solanum >/dev/null
-        # The Debian/Ubuntu package runs it as its own user with its own
-        # directories: only the configuration is replaced.
-        sudo cp "$HERE/solanum.conf" /etc/solanum/ircd.conf
-        sudo systemctl restart solanum || sudo journalctl -u solanum -n 50 --no-pager
+        # Built from source: recent Ubuntu releases no longer package it.
+        sudo apt-get install -y build-essential pkg-config meson ninja-build flex bison \
+            libsqlite3-dev libltdl-dev libssl-dev >/dev/null
+        src="$(mktemp -d)"
+        git clone -q --depth 1 https://github.com/solanum-ircd/solanum "$src"
+        (cd "$src" && meson setup build --optimization 2 --prefix="$HOME/solanum" >/dev/null \
+            && meson compile -C build >/dev/null && meson install -C build >/dev/null)
+        cp "$HERE/solanum.conf" "$HOME/solanum/etc/ircd.conf"
+        "$HOME/solanum/bin/solanum"
         ;;
     *)
         echo "usage: $0 unrealircd|solanum" >&2
@@ -33,6 +37,6 @@ for _ in $(seq 60); do
     sleep 2
 done
 echo "$1 did not start" >&2
-systemctl is-active solanum >/dev/null 2>&1 && sudo journalctl -u solanum -n 50 --no-pager >&2
+[[ -f "$HOME/solanum/var/log/solanum/ircd.log" ]] && tail -50 "$HOME/solanum/var/log/solanum/ircd.log" >&2
 [[ -f "$HOME/unrealircd/logs/ircd.log" ]] && tail -50 "$HOME/unrealircd/logs/ircd.log" >&2
 exit 1

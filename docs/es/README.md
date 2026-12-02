@@ -1,4 +1,4 @@
-# Documentación de xBNC 1.1.0
+# Documentación de xBNC 1.1.1
 
 La misma documentación, con buscador y en varios idiomas, está publicada como la wiki de xBNC, una web aparte que cualquiera puede leer sin instalar xBNC. La documentación en inglés está en [../README.md](../README.md), la guía para traductores es [TRANSLATING.md](../../TRANSLATING.md) y la lista de cambios es [CHANGELOG.md](../../CHANGELOG.md).
 
@@ -10,7 +10,7 @@ La misma documentación, con buscador y en varios idiomas, está publicada como 
 | [NETWORKS.md](NETWORKS.md) | **Redes.** Añadir redes IRC, servidores, login en servicios e identidades. |
 | [COMMANDS.md](COMMANDS.md) | **Comandos IRC.** Todos los comandos de `/msg *status`. |
 | [PANEL.md](PANEL.md) | **Panel web, historial y avisos.** El panel web, la búsqueda en el historial y los avisos. |
-| [GUIDES.md](GUIDES.md) | **Guías para principiantes.** Paso a paso: avisos en el móvil, SASL, certificados, FiSH, DCC y recuperar la contraseña. |
+| [GUIDES.md](GUIDES.md) | **Guías para principiantes.** Paso a paso: avisos en el móvil, SASL, certificados, FiSH, DCC, correo con Gmail y recuperar la contraseña. |
 | [MODULES.md](MODULES.md) | **Módulos.** Los 24 módulos nativos y sus ajustes. |
 | [PLUGINS.md](PLUGINS.md) | **Plugins.** Los 18 plugins oficiales y cómo escribir plugins nuevos. |
 | [USERS_AND_SECURITY.md](USERS_AND_SECURITY.md) | **Usuarios, roles y seguridad.** Roles, cuotas, verificación en dos pasos, passkeys, SSO y protecciones. |

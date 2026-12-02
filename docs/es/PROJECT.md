@@ -1,6 +1,6 @@
 # Proyecto
 
-*Parte de la documentación de xBNC 1.1.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.1. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Novedades](#changelog)
 - [Hoja de ruta](#roadmap)
@@ -12,51 +12,24 @@
 
 ## Novedades
 
-xBNC 1.1.0, publicada el 24 de noviembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.1, publicada el 1 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
 
-Recuperación de contraseña por correo, el servidor de correo desde el panel, avisos más finos (palabras clave, no molestar, WhatsApp), listas de bloqueo DNS, SASL SCRAM-SHA-256, entrada con certificados del cliente IRC y un chat del panel mejor. Actualizar desde la 1.0.0 no necesita nada especial: `update.sh` actualiza la base de datos y vuelve atrás solo si algo falla.
+Versión de mantenimiento: todos los comandos de IRC en el chat del panel, y ayuda con Gmail y otros proveedores de correo. Actualizar desde la 1.1.0 no necesita nada especial.
 
 ### Añadido
 
-- Chat del panel: al pulsar en una persona del canal se abren sus opciones: mensaje privado y, para los operadores del canal, dar o quitar op y voz, expulsar, expulsar con un mensaje y expulsar y banear (primero se pide el motivo; el ban usa `!@host` cuando se conoce el host). Los halfops pueden dar voz, expulsar y banear. La lista de personas sigue los cambios de modo al momento y muestra todos los rangos (`@+`).
-- Chat del panel: las entradas, salidas y desconexiones muestran quién y desde dónde: «bob (bob@203.0.113.7) ha entrado en #xbnc», al momento y en el historial.
-- Chat del panel: una X cierra una conversación privada (en la lista y en su cabecera). El historial se conserva y la conversación vuelve sola cuando llega un mensaje nuevo.
-- Servidor de correo desde el panel: los superadministradores ponen el servidor SMTP en *Ajustes → Correo (SMTP)* (servidor, puerto, STARTTLS/TLS/ninguna, usuario, contraseña guardada cifrada y remitente) con un botón de correo de prueba, sin tocar `xbnc.toml` ni reiniciar. `[smtp]` de `xbnc.toml` sigue funcionando y se usa mientras no haya nada guardado en el panel. Una contraseña guardada solo se reutiliza para el mismo servidor y usuario.
-- Cada usuario puede enviar sus correos con su propio servidor de correo (*Tu cuenta → Avisos*): solo TLS o STARTTLS, puertos 465, 587, 25 o 2525, solo direcciones públicas (se vuelve a comprobar al conectar), contraseña guardada cifrada y nunca mostrada.
-- Recuperar la contraseña por correo: un correo de recuperación en *Tu cuenta* (cambiarlo pide la contraseña actual) y «¿Has olvidado tu contraseña?» en la página de entrada. El enlace funciona una vez, durante 30 minutos, solo vale el más nuevo, cualquier contraseña nueva lo anula, la respuesta es la misma exista o no la cuenta, y al cambiarla se cierran todas las sesiones; el dueño recibe un correo que se lo cuenta. Solo se ofrece con servidor de correo y dirección pública (`public_url`). Las cuentas cuya contraseña está en LDAP no se restablecen aquí.
-- Correo al crear usuarios: los administradores pueden poner el correo de recuperación de un usuario nuevo y enviarle una invitación (un enlace válido 48 horas para elegir su propia contraseña, así nadie más la conoce). En *Editar* pueden verlo, cambiarlo y volver a enviar el enlace. Quien no tenga correo de recuperación ve un recordatorio en Inicio.
-- Avisos más finos (*Tu cuenta → Avisos*): tus propias palabras clave avisan como tu nick (palabras completas, mayúsculas o minúsculas, hasta 20); horario de no molestar en tu zona horaria (puede pasar de medianoche); y conversaciones silenciadas: una campana en la cabecera del chat silencia un canal o un privado, y desde los ajustes se puede silenciar una red entera.
-- Avisos de inicio de sesión: cada usuario puede recibir un aviso cuando alguien entra en su cuenta (panel o cliente IRC) desde una dirección nueva (no usada en los últimos 90 días, la opción por defecto), siempre o nunca, por sus canales de avisos. Los administradores también pueden recibir aviso de las entradas desde direcciones nuevas (*Ajustes → Avisos de alertas*), por IRC y por el webhook de alertas.
-- Avisos por WhatsApp con la API de WhatsApp Business Cloud (*Tu cuenta → Avisos*): tu token de acceso (guardado cifrado, nunca se muestra), el ID del número de teléfono y el número de destino, como mensaje normal o con una plantilla aprobada.
-- Nuevas alertas para administradores (*Ajustes → Avisos de alertas*): certificado TLS a punto de caducar (14 días por defecto), poco espacio libre en disco (500 MB por defecto) y copia de seguridad automática fallida, por IRC y el webhook de alertas.
-- Listas de bloqueo DNS (DNSBL) en *Seguridad*: se rechazan las entradas desde direcciones que salen en DroneBL (o las listas que elijas), en el panel y en IRC. Desactivado por defecto, con excepciones (CIDR), caché y un botón para comprobar una dirección. Si una lista no contesta, la entrada sigue adelante.
-- SASL SCRAM-SHA-256 hacia las redes IRC: se usa en lugar de PLAIN cuando la red lo ofrece, así la contraseña nunca viaja; si la red lo rechaza, xBNC vuelve a PLAIN.
-- Entrar desde un cliente IRC con un certificado TLS de cliente (CertFP): añade su huella en *Tu cuenta → Certificados del cliente IRC* (se pide la contraseña) y conecta con SASL EXTERNAL o sin contraseña. Solo en el puerto TLS de IRC (no en el puerto compartido con el panel).
-- Tráfico en bruto de una red (*Redes → red → Tráfico en bruto*): graba lo que se envían xBNC y el servidor, hasta 30 minutos o 2000 líneas, con las contraseñas ocultas, para averiguar por qué falla algo.
-- Los canales separados vuelven solos con más reglas: cuando alguien escribe una de tus palabras o cuando el canal se anima (un número de mensajes en pocos minutos), además de las menciones y los nicks elegidos.
-- `scripts/security-check.sh` ejecuta cargo audit, cargo deny, clippy estricto, cargo geiger, fuzzing, npm audit, shellcheck y gitleaks con un resumen por gravedad, y GitHub lo ejecuta cada semana junto con CodeQL y Dependabot.
-
-### Cambiado
-
-- Instalador y actualizaciones en un clon de git: `git pull && sudo ./scripts/update.sh` usa ahora el programa que corresponde al código. Una compilación local más antigua que el código se vuelve a compilar en vez de reutilizarse, y una compilación al día se prefiere a la que viene hecha en `bin/` cuando es más nueva.
-- Un clon de git limpio y justo en una etiqueta de versión descarga el programa oficial de esa versión para la máquina (x86\_64 o ARM) en vez de compilarlo, tras comprobarlo con el `SHA256SUMS` de la versión y su número de versión. Un clon con cambios locales, en otro commit o de otro origen se compila como antes. La descarga se guarda en `/var/cache/xbnc`.
-- `--reconfigure` mantiene los puertos actuales (un puerto, o los del panel e IRC) como valores por defecto de las preguntas, en vez de los de fábrica.
-- El puerto IRC sin cifrar (`--plain-port`) se comprueba como los demás: si está en uso o coincide con otro puerto de xBNC, el instalador ofrece el siguiente libre (o desactivarlo) en vez de escribir una configuración que no arrancaría.
-- El resumen final del instalador muestra la dirección de la red local solo cuando es privada, y la nota del router solo cuando la dirección es privada.
-- El instalador y `update.sh` ya no usan un programa ya compilado de `bin/` que no sea de la versión que se instala (una carpeta de un `.zip` antiguo actualizada con git), así que una versión nueva nunca puede sustituirse por un programa más antiguo.
-- Los avisos de actualización consultan el repositorio oficial (`x-bnc/xbnc`) cuando no hay ninguno configurado, así funcionan desde el principio.
-- La descripción de la API en `/api/openapi.json` lleva siempre la versión en marcha y documenta todas las rutas nuevas.
-- Esquema 14 de la base de datos (correo de recuperación, enlaces de recuperación e invitación, certificados de cliente); se actualiza solo, y `update.sh` restaura la base de datos anterior si la versión nueva no arranca.
-- Desplazamiento del chat del panel: los mensajes nuevos ya no mueven la vista mientras lees los anteriores (un botón «Mensajes nuevos» te lleva abajo), solo se desplaza el cuadro de mensajes, cargar mensajes anteriores mantiene tu sitio, y los canales con miles de personas siguen fluidos.
-- *Sistema* en Inicio: los medidores muestran la media de los últimos dos minutos, el pico y el total desde que arrancó xBNC, en vez de la última muestra de 2 segundos (que marcaba 0 casi siempre con poca actividad). Los mensajes se cuentan por minuto, los valores pequeños se ven como «\<1 B/s» en vez de 0, y el chat del panel cuenta como tráfico de cliente.
+- El chat del panel acepta todos los comandos de IRC, como un cliente: /whois, /whowas, /oper, /kill, /list, /motd, /stats, /wallops y cualquier otro. Las respuestas del servidor salen en la conversación donde se escribió el comando (WHOIS y LIST como frases claras), y también tus propios modos y los wallops. Atajos nuevos: /quote (o /raw) envía una línea tal cual, /ctcp, /ns, /cs, /ms, /hs y /bs para los servicios, /names y /clear. Solo se quedan fuera los comandos de la propia conexión (/quit, /pass, /user, /cap…).
+- Notas para los proveedores de correo conocidos bajo los campos del servidor de correo: Gmail, Yahoo e iCloud necesitan una contraseña de aplicación (con cómo crearla y el servidor y puerto correctos), y Outlook.com y Hotmail ya no aceptan contraseñas desde otros programas.
+- Una guía en la wiki para enviar correo con Gmail y una contraseña de aplicación, con los datos de otros proveedores.
 
 ### Corregido
 
-- Los cambios hechos desde el panel o la línea de comandos (la foto de perfil, los ajustes, las redes, los usuarios) se escriben en disco al momento (SQLite `synchronous=FULL`), así que no se pierden si la máquina se apaga enseguida, como una máquina virtual que se para desde su anfitrión. El historial de mensajes sigue escribiéndose por lotes, así que el rendimiento no cambia.
-- La foto de perfil no salía justo después de entrar (volvía al recargar o al cambiar el idioma): la respuesta al entrar ya la incluye, como el resto de la sesión.
-- Correos con acentos (textos en español): el asunto se codifica como pide el estándar (RFC 2047) y el texto va en UTF-8 base64, así que «sesión» ya no sale como «sesiÃ³n» en los programas de correo.
-- PostgreSQL: mover por segunda vez la marca de leído de una conversación fallaba («column reference ts is ambiguous»), así que lo leído en un dispositivo no se guardaba para los demás. SQLite no estaba afectado.
-- La CPU marcaba casi 0 con más de un panel abierto (cada uno reiniciaba la medida), y la memoria salía por debajo de la real en máquinas con páginas de más de 4 KiB, como la Raspberry Pi 5.
+- Un /list de una red grande (decenas de miles de canales) ya no desconecta a un cliente lento: si su conexión no da abasto, xBNC deja canales fuera y al final dice cuántos. Sus respuestas solo van al dispositivo que lo pidió. El chat del panel muestra los 500 primeros canales y cómo acotar la lista.
+- La imagen de Docker vuelve a construirse (le faltaba el SDK de plugins, que forma parte del workspace).
+- Los plugins compilados con Rust o clang recientes cargan: usan por defecto los tipos de referencia de WebAssembly, que el entorno aislado ahora acepta, con los mismos límites de tablas. El SDK sigue compilando para el juego de instrucciones básico, así que sus plugins también cargan en xBNC anteriores.
+- El motor de WebAssembly pasa a wasmi 2.0.4 (sus autores retiraron la 2.0.0).
+- El paquete .deb apunta a https://xbnc.org, y el script de paquetes construye el .deb o el .rpm según lo que permita la máquina.
+- Comprobaciones automáticas de GitHub: un aviso nuevo de clippy, las pruebas con UnrealIRCd y Solanum, un límite de tiempo demasiado justo para máquinas ARM, y Dependabot ahora propone actualizaciones una vez al mes y sin versiones mayores.
 
 <a id="roadmap"></a>
 

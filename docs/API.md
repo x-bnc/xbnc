@@ -2,7 +2,7 @@
 
 # REST API
 
-*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.1 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 Everything the panel does is in the API. Base: `/api/v1`, at the same address as the panel. JSON format; errors are `{"error": "code", "message": "text"}` with the right HTTP status. The OpenAPI 3.1 specification is at `GET /api/v1/openapi.json` (and in `docs/openapi.json`); a test checks that it documents every route.
 

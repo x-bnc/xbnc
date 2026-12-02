@@ -138,6 +138,18 @@ async fn panel_chat_mentions_and_channel_history() {
         .await
         .unwrap();
     until(&mut ws, "not available in the panel chat").await;
+    // Any other command goes to the network, as from an IRC client.
+    for line in [
+        "OPER y2k secret",
+        "LIST",
+        "WHOWAS bob",
+        "KILL bob :flooding the network",
+    ] {
+        ws.send(Ws::Text(json!({ "line": line }).to_string().into()))
+            .await
+            .unwrap();
+        h.ircd.expect(line).await;
+    }
     // Reading in the panel moves the read marker for every device.
     let ts = xbncd::util::format_server_time(xbncd::db::now_ms());
     ws.send(Ws::Text(

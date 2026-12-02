@@ -35,9 +35,21 @@ pub fn routes() -> Router<AppState> {
 // ------------------------------------------------------------ chat
 
 /// Commands the panel's chat may send (as the user's own IRC client).
-const CHAT_COMMANDS: &[&str] = &[
-    "PRIVMSG", "NOTICE", "JOIN", "PART", "TOPIC", "MARKREAD", "MODE", "KICK", "INVITE", "NICK",
-    "AWAY", "WHOIS", "WHO", "NAMES",
+/// Commands the panel chat may not send: the ones that belong to the
+/// connection itself (registration, capabilities, keep-alive, leaving).
+/// Everything else goes to the network as from any IRC client of the user
+/// (WHOIS, OPER, KILL, LIST, MOTD, STATS...).
+const BLOCKED_COMMANDS: &[&str] = &[
+    "QUIT",
+    "PASS",
+    "USER",
+    "CAP",
+    "AUTHENTICATE",
+    "PING",
+    "PONG",
+    "BOUNCER",
+    "SERVER",
+    "SERVICE",
 ];
 
 async fn chat(
@@ -142,7 +154,7 @@ async fn chat_session(
                     }
                     let Ok(m) = xbnc_proto::Message::parse(line) else { continue };
                     crate::metrics::Metrics::add(&ctx.metrics.bytes_from_clients, line.len() as u64 + 2);
-                    if !CHAT_COMMANDS.contains(&m.command.to_ascii_uppercase().as_str()) {
+                    if BLOCKED_COMMANDS.contains(&m.command.to_ascii_uppercase().as_str()) {
                         let _ = socket.send(WsMessage::Text(json!({"type":"error","text":format!("{} is not available in the panel chat", m.command)}).to_string().into())).await;
                         continue;
                     }

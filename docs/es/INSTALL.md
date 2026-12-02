@@ -1,6 +1,6 @@
 # Instalación y primeros pasos
 
-*Parte de la documentación de xBNC 1.1.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.1. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Instalación](#install)
 - [Guía paso a paso para principiantes](#beginner-guide)
@@ -34,14 +34,14 @@ cd xbnc
 sudo ./scripts/install.sh
 ```
 
-Eso es todo. Cuando el clon es exactamente una versión publicada (por ejemplo `git clone --branch v1.1.0 …`, o `main` justo después de una versión) y no tiene cambios locales, el instalador descarga de GitHub Releases el programa ya compilado de esa versión, comprobado con su `SHA256SUMS`, y no se compila nada. Si no, lo compila en tu servidor: instala las herramientas de compilación y Rust, compila xBNC (varios minutos; más en un VPS pequeño) y lo instala. Si nunca has montado un servidor, sigue la [guía paso a paso](#beginner-guide).
+Eso es todo. Cuando el clon es exactamente una versión publicada (por ejemplo `git clone --branch v1.1.1 …`, o `main` justo después de una versión) y no tiene cambios locales, el instalador descarga de GitHub Releases el programa ya compilado de esa versión, comprobado con su `SHA256SUMS`, y no se compila nada. Si no, lo compila en tu servidor: instala las herramientas de compilación y Rust, compila xBNC (varios minutos; más en un VPS pequeño) y lo instala. Si nunca has montado un servidor, sigue la [guía paso a paso](#beginner-guide).
 
 ### Con el .zip de una versión
 
 Cada versión estable publicada en [GitHub Releases](https://github.com/x-bnc/xbnc/releases) tiene también un `.zip` con el programa ya compilado para PC y servidores de 64 bits (x86\_64, lo normal en un VPS), en `bin/` y comprobado con `bin/SHA256SUMS`. Funciona en cualquier distribución de 2019 en adelante (glibc 2.28 o posterior) y no hay que compilar nada:
 
 ```sh
-unzip xbnc-1.1.0.zip && cd xbnc
+unzip xbnc-1.1.1.zip && cd xbnc
 sudo ./scripts/install.sh
 ```
 

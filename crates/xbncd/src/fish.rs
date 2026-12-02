@@ -124,7 +124,7 @@ pub fn decrypt(key: &str, body: &str) -> Option<String> {
         return None;
     }
     let mut out = Vec::with_capacity(bytes.len() / 12 * 8);
-    for chunk in bytes.chunks_exact(12) {
+    for chunk in bytes.as_chunks::<12>().0 {
         let mut b = fish_b64_unblock(chunk)?;
         bf.decrypt_block(GenericArray::from_mut_slice(&mut b));
         out.extend_from_slice(&b);

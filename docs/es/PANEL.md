@@ -1,6 +1,6 @@
 # Panel web, historial y avisos
 
-*Parte de la documentación de xBNC 1.1.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.1. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Panel web](#panel)
 - [Historial y búsqueda](#history)
@@ -13,7 +13,7 @@
 | Página | Para qué sirve |
 | --- | --- |
 | Inicio | Estado en vivo de tus redes (se actualiza cada 2 segundos) y, para administradores, memoria, CPU, tráfico, conexiones, IPs bloqueadas, alertas activas y aviso de versiones nuevas. |
-| Chat | Cliente IRC web: canales y privados de todas tus redes, con historial. El panel cuenta como uno de tus dispositivos. Al pulsar en una persona se abren sus opciones (privado y, para operadores, op, voz, expulsar y banear); las entradas y salidas muestran la dirección (bob (bob@203.0.113.7) ha entrado en #xbnc); una X cierra un privado; la campana silencia los avisos de una conversación. |
+| Chat | Cliente IRC web: canales y privados de todas tus redes, con historial. El panel cuenta como uno de tus dispositivos. Al pulsar en una persona se abren sus opciones (privado y, para operadores, op, voz, expulsar y banear); las entradas y salidas muestran la dirección (bob (bob@203.0.113.7) ha entrado en #xbnc); una X cierra un privado; la campana silencia los avisos de una conversación. Funcionan todos los comandos de IRC como en un cliente (/whois, /oper, /list, /motd, /kill, /quote…) y las respuestas del servidor salen en la conversación donde lo escribiste; solo no están los de la propia conexión (/quit, /pass…). /clear vacía la vista. /list muestra los 500 primeros canales y cuántos hay (acótala con /list \>50 o /list \*palabra\*). |
 | Menciones | Todo lo que te han dicho en privado o donde han escrito tu nick, de más nuevo a más antiguo. |
 | Redes | Añadir (asistente de cuatro pasos) y editar redes; control (conectar, desconectar, reconectar); canales; dispositivos conectados (con botón para desconectar uno); historial con búsqueda y exportación; comandos al conectar; certificado de cliente; tarjeta «Conecta tu cliente IRC». |
 | Módulos | Módulos y plugins de cada red. Selector de red que sirve con cualquier número de redes y «Copiar a otras redes» (módulos y plugins, salvo el certificado). |

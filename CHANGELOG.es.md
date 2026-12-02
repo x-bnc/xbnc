@@ -2,6 +2,25 @@
 
 Traducción al español de [CHANGELOG.md](CHANGELOG.md). Las versiones anteriores a la 1.0.0 fueron de desarrollo y no se publicaron; su historial está en `CHANGELOG.md` (en inglés).
 
+## [1.1.1] - 2026-12-01
+
+Versión de mantenimiento: todos los comandos de IRC en el chat del panel, y ayuda con Gmail y otros proveedores de correo. Actualizar desde la 1.1.0 no necesita nada especial.
+
+### Añadido
+
+- El chat del panel acepta todos los comandos de IRC, como un cliente: /whois, /whowas, /oper, /kill, /list, /motd, /stats, /wallops y cualquier otro. Las respuestas del servidor salen en la conversación donde se escribió el comando (WHOIS y LIST como frases claras), y también tus propios modos y los wallops. Atajos nuevos: /quote (o /raw) envía una línea tal cual, /ctcp, /ns, /cs, /ms, /hs y /bs para los servicios, /names y /clear. Solo se quedan fuera los comandos de la propia conexión (/quit, /pass, /user, /cap…).
+- Notas para los proveedores de correo conocidos bajo los campos del servidor de correo: Gmail, Yahoo e iCloud necesitan una contraseña de aplicación (con cómo crearla y el servidor y puerto correctos), y Outlook.com y Hotmail ya no aceptan contraseñas desde otros programas.
+- Una guía en la wiki para enviar correo con Gmail y una contraseña de aplicación, con los datos de otros proveedores.
+
+### Corregido
+
+- Un /list de una red grande (decenas de miles de canales) ya no desconecta a un cliente lento: si su conexión no da abasto, xBNC deja canales fuera y al final dice cuántos. Sus respuestas solo van al dispositivo que lo pidió. El chat del panel muestra los 500 primeros canales y cómo acotar la lista.
+- La imagen de Docker vuelve a construirse (le faltaba el SDK de plugins, que forma parte del workspace).
+- Los plugins compilados con Rust o clang recientes cargan: usan por defecto los tipos de referencia de WebAssembly, que el entorno aislado ahora acepta, con los mismos límites de tablas. El SDK sigue compilando para el juego de instrucciones básico, así que sus plugins también cargan en xBNC anteriores.
+- El motor de WebAssembly pasa a wasmi 2.0.4 (sus autores retiraron la 2.0.0).
+- El paquete .deb apunta a https://xbnc.org, y el script de paquetes construye el .deb o el .rpm según lo que permita la máquina.
+- Comprobaciones automáticas de GitHub: un aviso nuevo de clippy, las pruebas con UnrealIRCd y Solanum, un límite de tiempo demasiado justo para máquinas ARM, y Dependabot ahora propone actualizaciones una vez al mes y sin versiones mayores.
+
 ## [1.1.0] - 2026-11-24
 
 Recuperación de contraseña por correo, el servidor de correo desde el panel, avisos más finos (palabras clave, no molestar, WhatsApp), listas de bloqueo DNS, SASL SCRAM-SHA-256, entrada con certificados del cliente IRC y un chat del panel mejor. Actualizar desde la 1.0.0 no necesita nada especial: `update.sh` actualiza la base de datos y vuelve atrás solo si algo falla.

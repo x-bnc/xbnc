@@ -2,7 +2,7 @@
 
 # Guías para principiantes
 
-*Parte de la documentación de xBNC 1.1.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.1. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Guías cortas de lo que más se pregunta, en el orden que funciona. Cada una lleva pocos minutos.
 
@@ -68,6 +68,25 @@ Usa FiSH en un solo sitio: en xBNC o en tu cliente, no en los dos (FiSHLiM de He
 ### DCC
 
 Activa *Módulos → DCC a través de xBNC* y envía o acepta archivos como siempre desde tu cliente. La otra persona no ve tu IP. Detrás de un router, pon `public_ip` y los puertos de `[dcc]` en `xbnc.toml` y abre esos puertos.
+
+### Enviar correo con Gmail
+
+Gmail, como la mayoría de proveedores, no acepta tu contraseña normal desde otros programas: necesita una **contraseña de aplicación**.
+
+1. En tu cuenta de Google, activa la **verificación en dos pasos** (Seguridad → Cómo inicias sesión en Google). Sin ella no aparecen las contraseñas de aplicación.
+2. Abre `myaccount.google.com/apppasswords`, escribe un nombre (por ejemplo `xBNC`) y pulsa **Crear**.
+3. Copia las 16 letras que te muestra. Google solo las enseña una vez.
+4. En xBNC (*Ajustes → Correo (SMTP)*, o *Tu cuenta → Avisos* con tu propio servidor de correo): servidor `smtp.gmail.com`, STARTTLS en el puerto `587`, tu dirección de Gmail completa como usuario y como remitente, y las 16 letras como contraseña (con o sin espacios).
+5. Pulsa **Enviar correo de prueba**.
+
+| Proveedor | Servidor | Seguridad y puerto | Contraseña |
+| --- | --- | --- | --- |
+| Gmail | `smtp.gmail.com` | STARTTLS 587 (o TLS 465) | Contraseña de aplicación (necesita verificación en dos pasos) |
+| Yahoo | `smtp.mail.yahoo.com` | TLS 465 | Contraseña de aplicación (Seguridad de la cuenta) |
+| iCloud | `smtp.mail.me.com` | STARTTLS 587 | Contraseña específica de app (account.apple.com) |
+| Outlook.com, Hotmail | — | — | Ya no aceptan contraseñas desde otros programas: usa otro proveedor. |
+
+El panel muestra estas notas solo cuando escribes uno de estos servidores. Si la prueba falla con «Application-specific password required» o un mensaje parecido, estás usando tu contraseña normal en lugar de la de aplicación.
 
 ### Has olvidado tu contraseña
 

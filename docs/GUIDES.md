@@ -2,7 +2,7 @@
 
 # Beginner guides
 
-*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.1 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 Short guides for the things people ask about most, in the order that works. Each one takes a few minutes.
 
@@ -68,6 +68,25 @@ Use FiSH in one place only: in xBNC or in your client, not in both (HexChat's Fi
 ### DCC
 
 Turn on *Modules → DCC through xBNC* and send or accept files as usual from your client. The other person does not see your IP. Behind a router, set `public_ip` and the `[dcc]` ports in `xbnc.toml` and open those ports.
+
+### Send e-mail with Gmail
+
+Gmail, like most providers, does not accept your normal password from other programs: it needs an **app password**.
+
+1. In your Google account, turn on **2-Step Verification** (Security → How you sign in to Google). Without it, app passwords do not appear.
+2. Open `myaccount.google.com/apppasswords`, type a name (for example `xBNC`) and press **Create**.
+3. Copy the 16 letters it shows. Google shows them only once.
+4. In xBNC (*Settings → E-mail (SMTP)*, or *Your account → Notifications* with your own mail server): server `smtp.gmail.com`, STARTTLS on port `587`, your full Gmail address as the user name and the sender, and the 16 letters as the password (with or without spaces).
+5. Press **Send test e-mail**.
+
+| Provider | Server | Security and port | Password |
+| --- | --- | --- | --- |
+| Gmail | `smtp.gmail.com` | STARTTLS 587 (or TLS 465) | App password (needs 2-Step Verification) |
+| Yahoo | `smtp.mail.yahoo.com` | TLS 465 | App password (Account security) |
+| iCloud | `smtp.mail.me.com` | STARTTLS 587 | App-specific password (account.apple.com) |
+| Outlook.com, Hotmail | — | — | They no longer accept passwords from other programs: use another provider. |
+
+The panel shows these notes by itself when you type one of these servers. If the test fails with “Application-specific password required” or a similar message, you are using your normal password instead of the app password.
 
 ### Forgot your password
 

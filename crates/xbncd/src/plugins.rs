@@ -507,9 +507,10 @@ pub fn engine() -> Engine {
     let mut c = wasmi::Config::default();
     c.consume_fuel(true);
     // Features a plugin does not need are off: a smaller surface.
-    // (SIMD and memory64 are not compiled in.)
+    // (SIMD and memory64 are not compiled in.) Reference types stay on:
+    // recent Rust and clang use them by default (even only to encode
+    // call_indirect), and the store limits cap the tables (see `limits`).
     c.wasm_multi_memory(false);
-    c.wasm_reference_types(false);
     c.wasm_tail_call(false);
     c.set_max_stack_height(64 * 1024);
     Engine::new(&c)
@@ -1489,7 +1490,9 @@ pub mod tests {
         let t = std::time::Instant::now();
         let err = i.call(&serde_json::json!({})).unwrap_err().to_string();
         assert!(err.contains("CPU"), "{err}");
-        assert!(t.elapsed() < std::time::Duration::from_secs(5));
+        // Generous: slow machines (ARM runners, debug builds) take longer to
+        // burn the fuel; what matters is that it stops.
+        assert!(t.elapsed() < std::time::Duration::from_secs(30));
         assert_eq!(i.failures, 1);
         // Memory cannot grow past the cap.
         let greedy = r#"(module (memory (export "memory") 1)
@@ -1498,6 +1501,16 @@ pub mod tests {
               (if (i32.ne (memory.grow (i32.const 1000)) (i32.const -1)) (then unreachable))
               (i64.const 0)))"#;
         let p = Arc::new(Plugin::compile(&e, &plugin_wasm(greedy, MANIFEST)).unwrap());
+        let mut i = PluginInstance::new(&e, p).unwrap();
+        assert!(i.call(&serde_json::json!({})).is_ok());
+        // Reference types (what recent compilers emit) load, and tables
+        // cannot grow past the cap either.
+        let tables = r#"(module (memory (export "memory") 1) (table 1 funcref)
+            (func (export "xbnc_alloc") (param i32) (result i32) (i32.const 0))
+            (func (export "xbnc_on_event") (param i32 i32) (result i64)
+              (if (i32.ne (table.grow (ref.null func) (i32.const 1000000)) (i32.const -1)) (then unreachable))
+              (i64.const 0)))"#;
+        let p = Arc::new(Plugin::compile(&e, &plugin_wasm(tables, MANIFEST)).unwrap());
         let mut i = PluginInstance::new(&e, p).unwrap();
         assert!(i.call(&serde_json::json!({})).is_ok());
         // Out-of-bounds answers are rejected, not read.

@@ -1,6 +1,6 @@
 # Installation and first steps
 
-*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.1 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Installation](#install)
 - [Step-by-step guide for beginners](#beginner-guide)
@@ -34,14 +34,14 @@ cd xbnc
 sudo ./scripts/install.sh
 ```
 
-That is all. When the clone is exactly a published version (for example `git clone --branch v1.1.0 …`, or `main` right after a release) and has no local changes, the installer downloads the ready-made program of that version from GitHub Releases, checked against its `SHA256SUMS`, and nothing is compiled. Otherwise it builds it on your server: it installs the build tools and Rust, compiles xBNC (several minutes; more on a small VPS) and installs it. If you have never set up a server, follow the [step-by-step guide](#beginner-guide).
+That is all. When the clone is exactly a published version (for example `git clone --branch v1.1.1 …`, or `main` right after a release) and has no local changes, the installer downloads the ready-made program of that version from GitHub Releases, checked against its `SHA256SUMS`, and nothing is compiled. Otherwise it builds it on your server: it installs the build tools and Rust, compiles xBNC (several minutes; more on a small VPS) and installs it. If you have never set up a server, follow the [step-by-step guide](#beginner-guide).
 
 ### With the .zip of a release
 
 Each stable version published on [GitHub Releases](https://github.com/x-bnc/xbnc/releases) also has a `.zip` with the program already built for 64-bit PCs and servers (x86\_64, the usual on a VPS), in `bin/` and checked against `bin/SHA256SUMS`. It works on any distribution from 2019 on (glibc 2.28 or later), and nothing has to be compiled:
 
 ```sh
-unzip xbnc-1.1.0.zip && cd xbnc
+unzip xbnc-1.1.1.zip && cd xbnc
 sudo ./scripts/install.sh
 ```
 

@@ -64,6 +64,66 @@ function newConv(name: string): Conv {
 }
 
 const eventCommands = new Set(["JOIN", "PART", "QUIT", "KICK", "NICK", "TOPIC", "MODE"]);
+/** Lines that never count as unread: events and replies of the server. */
+const quietCommands = new Set([...eventCommands, "SERVER"]);
+
+/** "1h 2m 9s" from seconds. */
+function duration(secs: number): string {
+  const s = Math.max(0, Math.floor(secs));
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+  return [d ? `${d}d` : "", h ? `${h}h` : "", m ? `${m}m` : "", `${s % 60}s`].filter(Boolean).join(" ");
+}
+
+/** A server reply as a sentence; the parameters as they come for the rest. */
+function numericText(cmd: string, p: string[]): string {
+  const a = p.slice(1); // without your own nick
+  const last = a.at(-1) ?? "";
+  switch (cmd) {
+    case "311":
+      return t("{nick} is {mask} ({name})", { nick: a[0], mask: `${a[1]}@${a[2]}`, name: last });
+    case "314":
+      return t("{nick} was {mask} ({name})", { nick: a[0], mask: `${a[1]}@${a[2]}`, name: last });
+    case "319":
+      return t("{nick} is on {channels}", { nick: a[0], channels: last });
+    case "312":
+      return t("{nick} is connected to {server} ({info})", { nick: a[0], server: a[1], info: last });
+    case "317": {
+      const signon = Number(a[2]);
+      return signon > 0
+        ? t("{nick} has been idle {idle}, connected since {date}", { nick: a[0], idle: duration(Number(a[1])), date: new Date(signon * 1000).toLocaleString() })
+        : t("{nick} has been idle {idle}", { nick: a[0], idle: duration(Number(a[1])) });
+    }
+    case "301":
+      return t("{nick} is away: {message}", { nick: a[0], message: last });
+    case "313":
+      return t("{nick} is an IRC operator", { nick: a[0] });
+    case "330":
+      return t("{nick} is logged in as {account}", { nick: a[0], account: a[1] });
+    case "671":
+      return t("{nick} is using a secure connection", { nick: a[0] });
+    case "318":
+    case "369":
+      return t("End of the information about {nick}", { nick: a[0] });
+    case "322":
+      return t("{channel} ({users}): {topic}", { channel: a[0], users: a[1], topic: last });
+    case "381":
+      return t("You are now an IRC operator");
+    default:
+      return a.join(" ");
+  }
+}
+
+/** Replies of a JOIN that the chat already shows its own way (topic, members). */
+const JOIN_NUMERICS = new Set(["332", "333", "329", "353", "366", "324"]);
+/** Replies that are always shown, even without a command typed in the panel. */
+const ALWAYS_NUMERICS = new Set(["381", "491"]);
+/** How long after a command its replies go to the conversation it was typed in. */
+const REPLY_WINDOW_MS = 15000;
+/**
+ * At most this many channels of a /list are shown: a large network has tens
+ * of thousands, which would freeze the page. The rest are counted.
+ */
+const LIST_SHOWN_MAX = 500;
 
 function eventText(l: Line): string {
   const why = (r: string) => (r ? ` (${r})` : "");
@@ -116,6 +176,17 @@ function Linkified({ text }: { text: string }) {
 }
 
 const ChatLine = memo(function ChatLine({ l }: { l: Line }) {
+  if (l.command === "SERVER") {
+    return (
+      <div className="log-line notice server">
+        <time dateTime={new Date(l.ts).toISOString()}>{formatTime(l.ts)}</time>
+        <span className="who">{l.nick || "*"}</span>
+        <span className="text">
+          <Linkified text={stripFormatting(l.text)} />
+        </span>
+      </div>
+    );
+  }
   if (eventCommands.has(l.command)) {
     return (
       <div className="log-line event">
@@ -239,6 +310,12 @@ function ChatNetwork({
   const nickRef = useRef("");
   const currentRef = useRef<string | null>(current);
   currentRef.current = current;
+  // Where the replies of the last command typed go, and until when.
+  const replyTo = useRef<{ target: string; cmd: string; until: number } | null>(null);
+  // The server's name, for the tab of its messages.
+  const serverName = useRef("");
+  // The /list being received: where it goes, channels shown and received.
+  const listing = useRef<{ target: string; shown: number; total: number } | null>(null);
   const history = useRef<string[]>([]);
   const histPos = useRef(-1);
   const markTimer = useRef<number | undefined>(undefined);
@@ -274,7 +351,7 @@ function ChatNetwork({
     c.lines.push(l);
     if (c.lines.length > 2000) c.lines.splice(0, c.lines.length - 2000);
     const viewing = currentRef.current === fold(target) && document.visibilityState === "visible";
-    if (!viewing && !l.self && !eventCommands.has(l.command) && l.ts > c.marker) {
+    if (!viewing && !l.self && !quietCommands.has(l.command) && l.ts > c.marker) {
       c.unread += 1;
       if (l.mention || !isChannel(target)) c.highlight += 1;
     }
@@ -292,12 +369,17 @@ function ChatNetwork({
       case "001":
         nickRef.current = p[0];
         setNick(p[0]);
+        serverName.current = msg.prefix;
         break;
       case "005":
         isup.current = parseIsupport(p.slice(1, -1), isup.current);
         break;
       case "MODE": {
-        if (!isChannel(p[0] ?? "")) break;
+        if (!isChannel(p[0] ?? "")) {
+          // Your own modes (after /mode yournick +x, or set by the server).
+          if (fold(p[0] ?? "") === fold(myNick)) serverLine(msg, t("Your modes: {modes}", { modes: p.slice(1).join(" ") }), ts);
+          break;
+        }
         const changes = statusChanges(p[1] ?? "", p.slice(2), isup.current);
         update((m) => {
           const c = conv(m, p[0], changes.length > 0);
@@ -391,7 +473,7 @@ function ChatNetwork({
         update((m) => {
           const c = conv(m, p[0]);
           c.marker = Math.max(c.marker, when || 0);
-          const left = c.lines.filter((l) => l.ts > c.marker && !l.self && !eventCommands.has(l.command));
+          const left = c.lines.filter((l) => l.ts > c.marker && !l.self && !quietCommands.has(l.command));
           c.unread = c.loaded ? left.length : Math.min(c.unread, left.length);
           c.highlight = c.loaded ? left.filter((l) => l.mention || !isChannel(c.name)).length : Math.min(c.highlight, c.unread);
         });
@@ -419,12 +501,69 @@ function ChatNetwork({
         );
         break;
       }
-      default:
-        if (/^\d{3}$/.test(msg.command) && Number(msg.command) >= 400 && msg.command !== "422") {
-          toast.error(p.slice(1).join(" "));
+      case "WALLOPS":
+        serverLine(msg, `${msg.nick || msg.prefix}: ${p.at(-1) ?? ""}`, ts, true);
+        break;
+      default: {
+        if (!/^\d{3}$/.test(msg.command)) break;
+        // A /list: xBNC sends its replies only to the client that asked,
+        // however long it takes; show the first channels and count the rest.
+        const l = listing.current;
+        if (l && (msg.command === "321" || msg.command === "322" || msg.command === "323")) {
+          if (msg.command === "322") {
+            l.total++;
+            if (l.shown >= LIST_SHOWN_MAX) break;
+            l.shown++;
+          }
+          const line =
+            msg.command === "321"
+              ? t("Channel list:")
+              : msg.command === "323"
+                ? l.total > l.shown
+                  ? t("Showing {shown} of {total} channels. To narrow it: /list >50 (channels with more than 50 people) or /list *word*.", { shown: l.shown, total: l.total })
+                  : t("{total} channels.", { total: l.total })
+                : numericText("322", p);
+          if (msg.command === "323") listing.current = null;
+          update((m) =>
+            addLine(m, l.target, { key: `list-${ts}-${l.total}-${msg.command}`, ts, nick: "*", command: "SERVER", text: line, self: false, mention: false }),
+          );
+          break;
         }
+        const text = numericText(msg.command, p);
+        const r = replyTo.current;
+        const answering = r !== null && Date.now() < r.until && !(r.cmd === "JOIN" && JOIN_NUMERICS.has(msg.command));
+        const isError = Number(msg.command) >= 400 && msg.command !== "422";
+        if (answering) {
+          serverLine(msg, text, ts);
+        } else if (ALWAYS_NUMERICS.has(msg.command)) {
+          serverLine(msg, text, ts, true);
+        } else if (isError) {
+          toast.error(text);
+        }
+        // Anything else (the burst when connecting or joining) stays hidden.
+      }
     }
   }, []);
+
+  /**
+   * A reply of the server: in the conversation where the command was typed
+   * (or the server tab), as its own kind of line.
+   */
+  const serverLine = (msg: IrcMsg, text: string, ts: number, toServerTab = false) => {
+    const r = replyTo.current;
+    const target = !toServerTab && r && Date.now() < r.until ? r.target : serverName.current || msg.prefix || "*server";
+    update((m) =>
+      addLine(m, target, {
+        key: `srv-${ts}-${msg.command}-${Math.random()}`,
+        ts,
+        nick: "*",
+        command: "SERVER",
+        text,
+        self: false,
+        mention: false,
+      }),
+    );
+  };
 
   // The connection: the panel is one more client of the network.
   useEffect(() => {
@@ -668,15 +807,27 @@ function ChatNetwork({
     e.preventDefault();
     const r = inputToLine(input, cur?.name ?? null);
     if (!r) return;
+    if ("action" in r) {
+      // /clear: empties the view of this conversation (the history is kept).
+      if (cur) update((all) => void (conv(all, cur.name).lines = []));
+      setInput("");
+      return;
+    }
     if ("error" in r) {
       toast.error(
-        r.error === "unknown"
-          ? t("Unknown command. Available: /me /msg /join /part /topic /nick /away /op /voice /kick /invite /whois")
+        r.error === "blocked"
+          ? t("That command belongs to the connection and is not available in the panel chat. To disconnect, use the network's page.")
           : r.error === "no-target"
             ? t("Choose a conversation first.")
             : t("The command is missing something."),
       );
       return;
+    }
+    const verb = r.line.split(" ")[0].toUpperCase();
+    if (verb !== "PRIVMSG" && verb !== "NOTICE") {
+      // Its replies (WHOIS, MOTD, LIST…) are shown where it was typed.
+      replyTo.current = { target: cur?.name ?? (serverName.current || "*server"), cmd: verb, until: Date.now() + REPLY_WINDOW_MS };
+      if (verb === "LIST") listing.current = { target: replyTo.current.target, shown: 0, total: 0 };
     }
     if (send(r.line)) {
       history.current.unshift(input);

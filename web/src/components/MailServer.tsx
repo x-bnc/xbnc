@@ -4,6 +4,7 @@ import { api, errorText } from "../lib/api";
 import { useToast } from "../lib/toast";
 import { useMe } from "../lib/session";
 import { Callout, Confirm, Field, SelectField } from "./ui";
+import { MailProviderHint } from "./MailProviderHint";
 import { t, tx } from "../lib/i18n";
 
 interface Smtp {
@@ -147,6 +148,7 @@ export function MailServer() {
             hint={keepsPassword ? t("Saved. Leave it empty to keep it.") : t("Stored encrypted. It is never shown again.")}
           />
         </div>
+        <MailProviderHint host={form.host} />
         <div className="row">
           <button className="btn btn-primary" disabled={busy !== null}>
             {busy === "save" ? t("Saving…") : t("Save mail server")}

@@ -2,6 +2,25 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [1.1.1] - 2026-12-01
+
+A patch release: every IRC command in the panel chat, and help with Gmail and other e-mail providers. Updating from 1.1.0 needs nothing special.
+
+### Added
+
+- The panel chat accepts every IRC command, as a client does: /whois, /whowas, /oper, /kill, /list, /motd, /stats, /wallops and any other. The server's replies appear in the conversation where the command was typed (WHOIS and LIST as clear sentences), and your own modes and wallops are shown too. New shortcuts: /quote (or /raw) sends a line as typed, /ctcp, /ns, /cs, /ms, /hs and /bs for the services, /names and /clear. Only the commands of the connection itself (/quit, /pass, /user, /cap…) stay out.
+- Notes for well-known e-mail providers under the mail server fields: Gmail, Yahoo and iCloud need an app password (with how to create it and the right server and port), and Outlook.com and Hotmail no longer accept passwords from other programs.
+- A guide in the wiki to send e-mail with Gmail and an app password, with the settings of other providers.
+
+### Fixed
+
+- A /list of a large network (tens of thousands of channels) no longer disconnects a slow client: if its connection cannot keep up, xBNC leaves channels out and says how many at the end. Its replies only ever go to the device that asked. The panel chat shows the first 500 channels and how to narrow the list.
+- The Docker image builds again (the plugin SDK, part of the workspace, was missing from it).
+- Plugins built with recent Rust or clang load: they use WebAssembly reference types by default, which the sandbox now accepts, within the same table limits. The SDK still builds for the baseline instruction set, so its plugins also load on older xBNC.
+- The WebAssembly engine is updated to wasmi 2.0.4 (2.0.0 was withdrawn by its authors).
+- The .deb package points to https://xbnc.org, and the package script builds whichever of .deb and .rpm the machine can.
+- Automatic checks on GitHub: a new clippy lint, the tests against UnrealIRCd and Solanum, a time limit too tight for ARM machines, and Dependabot now proposes updates once a month and no major versions.
+
 ## [1.1.0] - 2026-11-24
 
 Password reset by e-mail, the mail server set from the panel, finer notifications (keywords, do not disturb, WhatsApp), DNS blocklists, SASL SCRAM-SHA-256, sign-in with IRC client certificates and a better panel chat. Updating from 1.0.0 needs nothing special: `update.sh` upgrades the database and goes back on its own if something fails.

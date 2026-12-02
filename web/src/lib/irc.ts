@@ -72,11 +72,50 @@ export function mentions(text: string, nick: string): boolean {
   return false;
 }
 
+/** Commands of the connection itself, which the panel chat cannot send. */
+export const PANEL_BLOCKED = new Set(["QUIT", "PASS", "USER", "CAP", "AUTHENTICATE", "PING", "PONG", "BOUNCER", "SERVER", "SERVICE"]);
+
+/**
+ * Commands whose last parameter is free text: from that position on, the
+ * words go together as one parameter (":reason with spaces"), as an IRC
+ * client does. Position counted from 0.
+ */
+const TRAILING_FROM: Record<string, number> = {
+  KILL: 1,
+  WALLOPS: 0,
+  GLOBOPS: 0,
+  LOCOPS: 0,
+  OPERWALL: 0,
+  KNOCK: 1,
+  GLINE: 2,
+  KLINE: 2,
+  ZLINE: 2,
+  SHUN: 2,
+  SETNAME: 0,
+};
+
+/** A command not known to the panel, sent to the network as typed. */
+export function rawLine(cmd: string, args: string[]): string {
+  const name = cmd.toUpperCase();
+  const from = TRAILING_FROM[name];
+  const parts = args.filter((a) => a !== "");
+  if (from !== undefined && parts.length > from && !parts[from].startsWith(":")) {
+    const tail = parts.slice(from).join(" ");
+    return [name, ...parts.slice(0, from), ":" + tail].join(" ");
+  }
+  return [name, ...parts].join(" ");
+}
+
 /**
  * Turns what the user types into an IRC line. Returns null for an empty
- * input and { error } for an unknown command.
+ * input, { action } for what the panel does by itself and { error } when
+ * the command cannot be used here. Any other command goes to the network as
+ * typed, as in an IRC client (/whois, /oper, /list, /motd, /kill…).
  */
-export function inputToLine(input: string, target: string | null): { line: string } | { error: string } | null {
+export function inputToLine(
+  input: string,
+  target: string | null,
+): { line: string } | { action: "clear" } | { error: string } | null {
   const text = input.replace(/[\r\n]+/g, " ");
   if (!text.trim()) return null;
   if (!text.startsWith("/") || text.startsWith("//")) {
@@ -132,8 +171,35 @@ export function inputToLine(input: string, target: string | null): { line: strin
       return args[0] ? { line: `INVITE ${args[0]} ${args[1] ?? target ?? ""}`.trim() } : { error: "usage" };
     case "whois":
       return args[0] ? { line: `WHOIS ${args[0]}` } : { error: "usage" };
-    default:
-      return { error: "unknown" };
+    case "names":
+      return args[0] || target ? { line: `NAMES ${args[0] ?? target}` } : { error: "usage" };
+    case "ctcp": {
+      const [to, what, ...m] = args;
+      if (!to || !what) return { error: "usage" };
+      return { line: `PRIVMSG ${to} :\x01${what.toUpperCase()}${m.length ? " " + m.join(" ") : ""}\x01` };
+    }
+    case "ns":
+    case "cs":
+    case "ms":
+    case "hs":
+    case "bs": {
+      if (!rest) return { error: "usage" };
+      const bot = { ns: "NickServ", cs: "ChanServ", ms: "MemoServ", hs: "HostServ", bs: "BotServ" }[cmd.toLowerCase()]!;
+      return { line: `PRIVMSG ${bot} :${rest}` };
+    }
+    case "quote":
+    case "raw": {
+      if (!rest.trim()) return { error: "usage" };
+      const first = rest.trim().split(" ")[0].toUpperCase();
+      return PANEL_BLOCKED.has(first) ? { error: "blocked" } : { line: rest.trim() };
+    }
+    case "clear":
+      return { action: "clear" };
+    default: {
+      if (!/^[A-Za-z][A-Za-z0-9]*$/.test(cmd)) return { error: "usage" };
+      if (PANEL_BLOCKED.has(cmd.toUpperCase())) return { error: "blocked" };
+      return { line: rawLine(cmd, args) };
+    }
   }
 }
 

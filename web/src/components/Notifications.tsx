@@ -1,3 +1,4 @@
+import { MailProviderHint } from "./MailProviderHint";
 import { useEffect, useState } from "react";
 import { BellRing, Smartphone, Trash2 } from "lucide-react";
 import { api, errorText } from "../lib/api";
@@ -341,6 +342,7 @@ export function Notifications() {
         description={t("For example your e-mail provider's SMTP. Only encrypted connections; the password is stored encrypted.")}
       />
       {ownMail && (
+        <>
         <div className="grid-2">
           <Field label={t("Server")} value={s.smtp_host} onChange={(e) => set("smtp_host", e.target.value)} placeholder="smtp.example.org" maxLength={253} autoComplete="off" />
           <SelectField
@@ -370,6 +372,8 @@ export function Notifications() {
           />
           <Field label={t("Sender address")} type="email" value={s.smtp_from} onChange={(e) => set("smtp_from", e.target.value)} maxLength={200} placeholder={s.smtp_username || "you@example.org"} hint={t("Empty: the user name.")} />
         </div>
+        <MailProviderHint host={s.smtp_host} />
+        </>
       )}
       {results && (
         <ul className="stack-sm" style={{ listStyle: "none", padding: 0 }}>

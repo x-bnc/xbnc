@@ -1,6 +1,6 @@
 # Pruebas
 
-*Parte de la documentación de xBNC 1.1.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.1. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Entorno de pruebas](#test-environment)
 - [Informe para pruebas](#test-report)
@@ -154,7 +154,7 @@ En *Tu cuenta → Informe para pruebas → Descargar informe* (o `GET /api/v1/di
 | Campo | Contenido |
 | --- | --- |
 | `report`, `format` | xbnc-diagnostics, versión 1 del formato. |
-| `version`, `brand` | Versión de xBNC y «xBNC v1.1.0 - https://xbnc.org». |
+| `version`, `brand` | Versión de xBNC y «xBNC v1.1.1 - https://xbnc.org». |
 | `os`, `arch`, `database` | Sistema, arquitectura y base de datos (sqlite o postgresql). |
 | `started_at`, `generated_at` | Cuándo arrancó xBNC y cuándo se generó el informe. |
 | `timezone`, `language` | Tu zona horaria e idioma. |
@@ -166,7 +166,7 @@ En *Tu cuenta → Informe para pruebas → Descargar informe* (o `GET /api/v1/di
 
 ## Probado en redes reales
 
-Antes de declararla estable, la versión 1.1.0 pasó todo el plan de pruebas en redes reales (`testenv/real/PLAN.md`) en redes reales con NickServ, X, Q y sin servicios: el instalador en x86\_64 y en ARM (Raspberry Pi) con systemd real; TLS y SASL (PLAIN y EXTERNAL con certificado de cliente); el login con los servicios; invitación y desbaneo; los módulos y los plugins oficiales, también los que usan la web; FiSH con clientes reales; DCC; el importador. Lo que salió se corrigió antes de publicarla.
+Antes de declararla estable, la versión 1.1.1 pasó todo el plan de pruebas en redes reales (`testenv/real/PLAN.md`) en redes reales con NickServ, X, Q y sin servicios: el instalador en x86\_64 y en ARM (Raspberry Pi) con systemd real; TLS y SASL (PLAIN y EXTERNAL con certificado de cliente); el login con los servicios; invitación y desbaneo; los módulos y los plugins oficiales, también los que usan la web; FiSH con clientes reales; DCC; el importador. Lo que salió se corrigió antes de publicarla.
 
 ### Avisar de un problema
 

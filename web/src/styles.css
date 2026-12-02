@@ -1176,6 +1176,14 @@ td.actions {
 .log-line.action .text {
   font-style: italic;
 }
+/* Replies of the server (WHOIS, MOTD, LIST…), quieter than messages. */
+.log-line.server .who {
+  color: var(--ink-3);
+  font-weight: 600;
+}
+.log-line.server .text {
+  color: var(--ink-2);
+}
 mark {
   background: color-mix(in srgb, var(--warn) 35%, transparent);
   color: inherit;

@@ -279,6 +279,24 @@ impl Harness {
         web_extra: &str,
         extra: &str,
     ) -> Harness {
+        Harness::start_inner(on_connect, modules, plugins, web_extra, extra, "").await
+    }
+
+    /// With extra keys in the `[limits]` section (for example a small
+    /// `client_queue`).
+    #[allow(dead_code)]
+    pub async fn start_with_limits(limits: &str) -> Harness {
+        Harness::start_inner(None, &[], &[], "", "", limits).await
+    }
+
+    async fn start_inner(
+        on_connect: Option<&str>,
+        modules: &[(&str, bool, serde_json::Value)],
+        plugins: &[(&[u8], serde_json::Value)],
+        web_extra: &str,
+        extra: &str,
+        limits_extra: &str,
+    ) -> Harness {
         let mut ircd = FakeIrcd::start().await;
         let dir = tempfile::tempdir().unwrap();
         let cfg_path = dir.path().join("xbnc.toml");
@@ -294,6 +312,7 @@ impl Harness {
                 address = "127.0.0.1:0"
                 [limits]
                 login_max_failures = 3
+                {limits_extra}
                 [web]
                 address = "127.0.0.1:0"
                 {web_extra}

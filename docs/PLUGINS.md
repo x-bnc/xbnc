@@ -1,6 +1,6 @@
 # Plugins
 
-*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.1 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Plugins](#plugins)
 - [Writing plugins](#plugin-development)
@@ -733,7 +733,7 @@ void on_event(const xbnc_event *ev) {
 
 ```sh
 cd sdk/c
-clang --target=wasm32 -O2 -nostdlib -fno-builtin -I. \
+clang --target=wasm32 -mcpu=mvp -O2 -nostdlib -fno-builtin -I. \
   -Wl,--no-entry -Wl,--export-dynamic -Wl,--strip-debug -Wl,-z,stack-size=65536 \
   -o hello.raw.wasm hello.c
 xbncd plugin pack hello.raw.wasm hello.json -o hello.wasm

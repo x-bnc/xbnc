@@ -1,6 +1,6 @@
 # Web panel, history and notifications
 
-*Part of the xBNC 1.1.0 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.1 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Web panel](#panel)
 - [History and search](#history)
@@ -13,7 +13,7 @@
 | Page | What it is for |
 | --- | --- |
 | Home | Live state of your networks (updated every 2 seconds) and, for administrators, memory, CPU, traffic, connections, blocked IPs, active alerts and new version notices. |
-| Chat | Web IRC client: channels and private conversations of all your networks, with history. The panel counts as one of your devices. Clicking a person opens their options (private message and, for operators, op, voice, kick and ban); joins and parts show the address (bob (bob@203.0.113.7) joined #xbnc); an X closes a private conversation; the bell mutes notifications of a conversation. |
+| Chat | Web IRC client: channels and private conversations of all your networks, with history. The panel counts as one of your devices. Clicking a person opens their options (private message and, for operators, op, voice, kick and ban); joins and parts show the address (bob (bob@203.0.113.7) joined #xbnc); an X closes a private conversation; the bell mutes notifications of a conversation. Every IRC command works as in a client (/whois, /oper, /list, /motd, /kill, /quote…) and the server's replies appear in the conversation where you typed it; only the commands of the connection itself (/quit, /pass…) are not available. /clear empties the view. /list shows the first 500 channels and how many there are (narrow it with /list \>50 or /list \*word\*). |
 | Mentions | Everything said to you in private or where your nick was written, newest first. |
 | Networks | Add (four-step wizard) and edit networks; control (connect, disconnect, reconnect); channels; connected devices (with a button to disconnect one); history with search and export; commands on connect; client certificate; the card “Connect your IRC client”. |
 | Modules | Modules and plugins of each network. A network selector that works with any number of networks, and “Copy to other networks” (modules and plugins, except the certificate). |

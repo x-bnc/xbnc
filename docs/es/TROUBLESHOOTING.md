@@ -2,7 +2,7 @@
 
 # Problemas frecuentes
 
-*Parte de la documentación de xBNC 1.1.0. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.1. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Empieza siempre por el registro y por `*status`: `sudo journalctl -u xbnc -n 100 --no-pager` y, desde tu cliente, `/msg *status status`.
 
