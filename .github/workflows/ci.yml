@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v7
       # A fixed version: every new Rust brings new clippy lints, and the
       # lints change only when this line is updated on purpose.
-      - uses: dtolnay/rust-toolchain@1.97
+      - uses: dtolnay/rust-toolchain@1.120
         with:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
@@ -179,7 +179,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.89
+      - uses: dtolnay/rust-toolchain@1.120
       - run: cargo build --all --locked
 
   deps:
