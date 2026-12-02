@@ -2,7 +2,7 @@
 
 # Módulos
 
-*Parte de la documentación de xBNC 1.1.1. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.2. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Los módulos son funciones nativas de xBNC, compiladas dentro del programa, que se activan y configuran **por red**: en el panel (*Módulos*), con la API o desde IRC con `/msg *status`. Los cambios se aplican al momento, sin reconectar. Toda la configuración se valida (tipos, rangos, longitudes, sin caracteres de control). Las contraseñas y claves se guardan cifradas y el panel no las vuelve a mostrar: para cambiarlas se escriben de nuevo.
 

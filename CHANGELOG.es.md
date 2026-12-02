@@ -2,6 +2,16 @@
 
 Traducción al español de [CHANGELOG.md](CHANGELOG.md). Las versiones anteriores a la 1.0.0 fueron de desarrollo y no se publicaron; su historial está en `CHANGELOG.md` (en inglés).
 
+## [1.1.2] - 2026-12-02
+
+Versión de mantenimiento que corrige las comprobaciones automáticas pendientes en GitHub. Actualizar desde la 1.1.1 no necesita nada especial.
+
+### Corregido
+
+- La imagen de Docker vuelve a construirse: le faltaban las traducciones y los plugins de ejemplo incluidos.
+- El panel traduce los errores de la foto de perfil (demasiado grande, tipo incorrecto, dañada…), que salían en inglés.
+- Comprobaciones automáticas en GitHub: la revisión de textos del panel, las pruebas con UnrealIRCd recientes (ahora exige un módulo de cloaking) y una espera demasiado corta para máquinas de CI ocupadas.
+
 ## [1.1.1] - 2026-12-01
 
 Versión de mantenimiento: todos los comandos de IRC en el chat del panel, y ayuda con Gmail y otros proveedores de correo. Actualizar desde la 1.1.0 no necesita nada especial.

@@ -1,6 +1,6 @@
-# Status of version 1.1.1
+# Status of version 1.1.2
 
-Version 1.1.1 is a patch of 1.1.0, the second **stable** version of xBNC: every IRC command in the panel chat and help with Gmail and other e-mail providers. Version 1.1.0 added password reset by e-mail, the mail server set from the panel, finer notifications (keywords, do not disturb, WhatsApp), DNS blocklists, SASL SCRAM-SHA-256, sign-in with IRC client certificates and a better panel chat, on top of everything in 1.0.0. Everything is covered by automatic tests and checked on real networks before it is published. What is still left needs people outside the project: an external security audit.
+Version 1.1.2 is a patch of 1.1.0, the second **stable** version of xBNC: it fixes the Docker image and the remaining automatic checks on GitHub. Version 1.1.1 brought every IRC command to the panel chat and help with Gmail and other e-mail providers. Version 1.1.0 added password reset by e-mail, the mail server set from the panel, finer notifications (keywords, do not disturb, WhatsApp), DNS blocklists, SASL SCRAM-SHA-256, sign-in with IRC client certificates and a better panel chat, on top of everything in 1.0.0. Everything is covered by automatic tests and checked on real networks before it is published. What is still left needs people outside the project: an external security audit.
 
 This page lists what is included, how it was checked and the known limits. The test plan for real networks, which version 1.0.0 passed, is in [testenv/real/PLAN.md](../testenv/real/PLAN.md).
 

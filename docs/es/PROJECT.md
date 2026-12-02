@@ -1,6 +1,6 @@
 # Proyecto
 
-*Parte de la documentación de xBNC 1.1.1. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.2. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Novedades](#changelog)
 - [Hoja de ruta](#roadmap)
@@ -12,24 +12,15 @@
 
 ## Novedades
 
-xBNC 1.1.1, publicada el 1 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.2, publicada el 2 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
 
-Versión de mantenimiento: todos los comandos de IRC en el chat del panel, y ayuda con Gmail y otros proveedores de correo. Actualizar desde la 1.1.0 no necesita nada especial.
-
-### Añadido
-
-- El chat del panel acepta todos los comandos de IRC, como un cliente: /whois, /whowas, /oper, /kill, /list, /motd, /stats, /wallops y cualquier otro. Las respuestas del servidor salen en la conversación donde se escribió el comando (WHOIS y LIST como frases claras), y también tus propios modos y los wallops. Atajos nuevos: /quote (o /raw) envía una línea tal cual, /ctcp, /ns, /cs, /ms, /hs y /bs para los servicios, /names y /clear. Solo se quedan fuera los comandos de la propia conexión (/quit, /pass, /user, /cap…).
-- Notas para los proveedores de correo conocidos bajo los campos del servidor de correo: Gmail, Yahoo e iCloud necesitan una contraseña de aplicación (con cómo crearla y el servidor y puerto correctos), y Outlook.com y Hotmail ya no aceptan contraseñas desde otros programas.
-- Una guía en la wiki para enviar correo con Gmail y una contraseña de aplicación, con los datos de otros proveedores.
+Versión de mantenimiento que corrige las comprobaciones automáticas pendientes en GitHub. Actualizar desde la 1.1.1 no necesita nada especial.
 
 ### Corregido
 
-- Un /list de una red grande (decenas de miles de canales) ya no desconecta a un cliente lento: si su conexión no da abasto, xBNC deja canales fuera y al final dice cuántos. Sus respuestas solo van al dispositivo que lo pidió. El chat del panel muestra los 500 primeros canales y cómo acotar la lista.
-- La imagen de Docker vuelve a construirse (le faltaba el SDK de plugins, que forma parte del workspace).
-- Los plugins compilados con Rust o clang recientes cargan: usan por defecto los tipos de referencia de WebAssembly, que el entorno aislado ahora acepta, con los mismos límites de tablas. El SDK sigue compilando para el juego de instrucciones básico, así que sus plugins también cargan en xBNC anteriores.
-- El motor de WebAssembly pasa a wasmi 2.0.4 (sus autores retiraron la 2.0.0).
-- El paquete .deb apunta a https://xbnc.org, y el script de paquetes construye el .deb o el .rpm según lo que permita la máquina.
-- Comprobaciones automáticas de GitHub: un aviso nuevo de clippy, las pruebas con UnrealIRCd y Solanum, un límite de tiempo demasiado justo para máquinas ARM, y Dependabot ahora propone actualizaciones una vez al mes y sin versiones mayores.
+- La imagen de Docker vuelve a construirse: le faltaban las traducciones y los plugins de ejemplo incluidos.
+- El panel traduce los errores de la foto de perfil (demasiado grande, tipo incorrecto, dañada…), que salían en inglés.
+- Comprobaciones automáticas en GitHub: la revisión de textos del panel, las pruebas con UnrealIRCd recientes (ahora exige un módulo de cloaking) y una espera demasiado corta para máquinas de CI ocupadas.
 
 <a id="roadmap"></a>
 

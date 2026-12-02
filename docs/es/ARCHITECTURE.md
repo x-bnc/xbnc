@@ -2,7 +2,7 @@
 
 # Arquitectura
 
-*Parte de la documentación de xBNC 1.1.1. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.2. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 xBNC es un único programa (`xbncd`) con el panel incluido. El código se divide en `crates/xbnc-proto` (protocolo IRC sin E/S: parser y serializador con etiquetas IRCv3, prefijos, casemapping, ISUPPORT y CTCP) y `crates/xbncd` (servicio, CLI, API y panel), más los SDK de plugins en `sdk/`, el panel (React y TypeScript) en `web/` y las traducciones en `locales/`.
 

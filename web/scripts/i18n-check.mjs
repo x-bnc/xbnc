@@ -45,7 +45,7 @@ for (const f of files("src")) {
 // translated: report JSX text and string branches of conditionals inside
 // JSX that look like words.
 const raw = [];
-const ALLOWED = new Set(["xBNC", "IRC", "TLS", "SSL", "SASL", "API", "OK", "JSON", "IP", "SHA-1", "SHA-256", "SHA-256:", "SHA-512", "sudo xbncd setup-code", "#xbnc"]);
+const ALLOWED = new Set(["xBNC", "IRC", "TLS", "SSL", "SASL", "API", "OK", "JSON", "IP", "SHA-1", "SHA-256", "SHA-256:", "SHA-512", "sudo xbncd setup-code", "#xbnc", "xBNC v", "https://xbnc.org", "WhatsApp"]);
 const wordy = (s) => /[a-záéíóúñ]{2,}/i.test(s) && !ALLOWED.has(s.trim());
 for (const f of files("src").filter((f) => f.endsWith(".tsx"))) {
   const sf = ts.createSourceFile(f, fs.readFileSync(f, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

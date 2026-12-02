@@ -1,6 +1,6 @@
 # Project
 
-*Part of the xBNC 1.1.1 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.2 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [What's new](#changelog)
 - [Roadmap](#roadmap)
@@ -12,24 +12,15 @@
 
 ## What's new
 
-xBNC 1.1.1, published on 1 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.2, published on 2 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
 
-A patch release: every IRC command in the panel chat, and help with Gmail and other e-mail providers. Updating from 1.1.0 needs nothing special.
-
-### Added
-
-- The panel chat accepts every IRC command, as a client does: /whois, /whowas, /oper, /kill, /list, /motd, /stats, /wallops and any other. The server's replies appear in the conversation where the command was typed (WHOIS and LIST as clear sentences), and your own modes and wallops are shown too. New shortcuts: /quote (or /raw) sends a line as typed, /ctcp, /ns, /cs, /ms, /hs and /bs for the services, /names and /clear. Only the commands of the connection itself (/quit, /pass, /user, /cap…) stay out.
-- Notes for well-known e-mail providers under the mail server fields: Gmail, Yahoo and iCloud need an app password (with how to create it and the right server and port), and Outlook.com and Hotmail no longer accept passwords from other programs.
-- A guide in the wiki to send e-mail with Gmail and an app password, with the settings of other providers.
+A patch release that fixes the remaining automatic checks on GitHub. Updating from 1.1.1 needs nothing special.
 
 ### Fixed
 
-- A /list of a large network (tens of thousands of channels) no longer disconnects a slow client: if its connection cannot keep up, xBNC leaves channels out and says how many at the end. Its replies only ever go to the device that asked. The panel chat shows the first 500 channels and how to narrow the list.
-- The Docker image builds again (the plugin SDK, part of the workspace, was missing from it).
-- Plugins built with recent Rust or clang load: they use WebAssembly reference types by default, which the sandbox now accepts, within the same table limits. The SDK still builds for the baseline instruction set, so its plugins also load on older xBNC.
-- The WebAssembly engine is updated to wasmi 2.0.4 (2.0.0 was withdrawn by its authors).
-- The .deb package points to https://xbnc.org, and the package script builds whichever of .deb and .rpm the machine can.
-- Automatic checks on GitHub: a new clippy lint, the tests against UnrealIRCd and Solanum, a time limit too tight for ARM machines, and Dependabot now proposes updates once a month and no major versions.
+- The Docker image builds again: the translations and the bundled example plugins were missing from it.
+- The panel translates the errors of the profile photo (too large, wrong type, damaged…), which were shown in English.
+- Automatic checks on GitHub: the text check of the panel, the tests against recent UnrealIRCd (it now needs a cloaking module) and a wait too short for busy CI machines.
 
 <a id="roadmap"></a>
 

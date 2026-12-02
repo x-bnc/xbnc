@@ -2,6 +2,16 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [1.1.2] - 2026-12-02
+
+A patch release that fixes the remaining automatic checks on GitHub. Updating from 1.1.1 needs nothing special.
+
+### Fixed
+
+- The Docker image builds again: the translations and the bundled example plugins were missing from it.
+- The panel translates the errors of the profile photo (too large, wrong type, damaged…), which were shown in English.
+- Automatic checks on GitHub: the text check of the panel, the tests against recent UnrealIRCd (it now needs a cloaking module) and a wait too short for busy CI machines.
+
 ## [1.1.1] - 2026-12-01
 
 A patch release: every IRC command in the panel chat, and help with Gmail and other e-mail providers. Updating from 1.1.0 needs nothing special.

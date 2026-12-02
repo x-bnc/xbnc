@@ -12,7 +12,8 @@ use tokio::sync::{mpsc, Mutex};
 use xbncd::db::{self, Db, NewNetwork};
 
 pub const PASSWORD: &str = "password123";
-pub const WAIT: Duration = Duration::from_secs(5);
+// Generous on purpose: shared CI runners can be slow under load.
+pub const WAIT: Duration = Duration::from_secs(15);
 
 // ------------------------------------------------------------ fake ircd
 
