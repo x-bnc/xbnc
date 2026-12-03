@@ -2152,6 +2152,23 @@
     "opt_non_interactive_arg": "",
     "opt_non_interactive": "ask nothing (by default it asks when run in a terminal)",
     "installing_language": "Installing the language {0} ({1})",
-    "default_language_set": "Default language of xBNC: {0}"
+    "default_language_set": "Default language of xBNC: {0}",
+    "ident_xbnc_is_not_installed": "xBNC is not installed here ({0} is missing). Install it first with scripts/install.sh.",
+    "ident_no_xbnc_user": "The system user xbnc or its home directory does not exist. Install xBNC with scripts/install.sh.",
+    "ident_turning_on": "Turning on idents through oidentd",
+    "ident_turning_off": "Turning off idents through oidentd",
+    "ident_needs_newer_xbnc": "This needs xBNC 1.1.3 or later. Update first: sudo ./scripts/update.sh",
+    "ident_installing_oidentd": "Installing oidentd...",
+    "ident_install_oidentd_yourself": "Install oidentd with your package manager and run this again.",
+    "ident_port_113_busy": "Another program answers on port 113 (ident) instead of oidentd: {0}. Stop it and run this again.",
+    "ident_oidentd_has_xbnc_block": "{0} already has its own rules for the user xbnc. Remove them (or add \"allow spoof\" and \"allow spoof_all\" to them yourself) and run this again.",
+    "ident_config_refused": "xBNC did not accept the new [ident] section, so {0} was left as it was.",
+    "ident_on_done": "Done: each network now answers with its own ident (user name), without the ~.",
+    "ident_cloud_firewall": "If your provider has its own firewall (in its control panel), open TCP port 113 there too.",
+    "ident_reconnect": "The networks already reconnected; new connections use it straight away.",
+    "ident_off_done": "Done: idents through oidentd are off. oidentd is still installed.",
+    "opt_ident": "turn on idents through oidentd: each network answers with its own user name, without the ~ (installs oidentd and opens port 113; also later with scripts/ident.sh)",
+    "opt_ident_arg": "",
+    "upd_ident_hint": "oidentd is installed: to make each network answer with its own ident instead of xbnc, run: sudo ./scripts/ident.sh"
   }
 }

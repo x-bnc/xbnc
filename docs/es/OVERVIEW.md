@@ -1,6 +1,6 @@
 # Qué es xBNC
 
-*Parte de la documentación de xBNC 1.1.2. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.3. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Qué es xBNC](#intro)
 - [Cómo funciona](#how-it-works)
@@ -12,6 +12,8 @@
 xBNC es un **bouncer IRC**: un programa que se queda conectado a tus redes IRC las 24 horas, aunque cierres el cliente o apagues el ordenador. Cuando vuelves, te entrega lo que te perdiste, una sola vez en cada dispositivo.
 
 Se instala en un servidor propio (un VPS, una Raspberry Pi, un ordenador de casa), se usa con tu cliente IRC de siempre y se configura entero desde un panel web, o desde IRC con `/msg *status`. Es un único programa escrito en Rust, con el panel incluido dentro.
+
+<a id="persistent"></a>
 
 ### Persistente: sigue funcionando mientras no estás
 
@@ -38,7 +40,7 @@ Se instala en un servidor propio (un VPS, una Raspberry Pi, un ordenador de casa
 - **Administración:** panel web, API REST con tokens, WebSocket, métricas para Prometheus con panel de Grafana, alertas por panel, IRC y webhook.
 - **Seguridad:** Argon2id, credenciales cifradas, bloqueo de fuerza bruta, CSRF, CSP, servicio sin privilegios, plugins aislados y *fuzzing* continuo.
 
-> **Versión 1.1.2, estable.** Es la primera versión completa de xBNC, probada en redes reales antes de declararla estable. Qué se ha probado y cómo avisar de un problema: [Probado en redes reales](TESTING.md#beta).
+> **Versión 1.1.3, estable.** Es la primera versión completa de xBNC, probada en redes reales antes de declararla estable. Qué se ha probado y cómo avisar de un problema: [Probado en redes reales](TESTING.md#beta).
 
 <a id="how-it-works"></a>
 

@@ -540,12 +540,23 @@ async fn open_stream(
     tls_cfg: Option<Arc<rustls::ClientConfig>>,
     bind: Option<std::net::IpAddr>,
 ) -> anyhow::Result<(BoxStream, Option<std::net::IpAddr>)> {
-    let tcp = match bind {
-        None => TcpStream::connect((net.host.as_str(), net.port)).await?,
-        Some(ip) => connect_from(ip, &net.host, net.port).await?,
+    let (tcp, ident) = match bind {
+        None if !ctx.ident.enabled() => (
+            TcpStream::connect((net.host.as_str(), net.port)).await?,
+            None,
+        ),
+        _ => {
+            let (s, g) = connect_from(&ctx.ident, &net.username, bind, &net.host, net.port).await?;
+            (s, Some(g))
+        }
     };
     tcp.set_nodelay(true)?;
     let local = tcp.local_addr().ok().map(|a| a.ip());
+    // The oidentd rule lives as long as the connection.
+    let tcp = WithIdent {
+        inner: tcp,
+        _ident: ident,
+    };
     if !net.tls {
         return Ok((Box::new(tcp), local));
     }
@@ -557,32 +568,99 @@ async fn open_stream(
 }
 
 /// Connects from a chosen local address (`*status setbindhost`), to the
-/// server addresses of the same family.
-async fn connect_from(ip: std::net::IpAddr, host: &str, port: u16) -> anyhow::Result<TcpStream> {
+/// server addresses of the same family, or from any address when `ip` is
+/// None. The socket is bound before it connects, so its local port is known
+/// and the oidentd rule (`[ident]`) is in place before the server asks.
+async fn connect_from(
+    ident: &crate::ident::IdentFile,
+    username: &str,
+    ip: Option<std::net::IpAddr>,
+    host: &str,
+    port: u16,
+) -> anyhow::Result<(TcpStream, crate::ident::IdentGuard)> {
     let mut last = None;
     for addr in tokio::net::lookup_host((host, port)).await? {
-        if addr.is_ipv4() != ip.is_ipv4() {
+        if ip.is_some_and(|ip| addr.is_ipv4() != ip.is_ipv4()) {
             continue;
         }
-        let sock = if ip.is_ipv4() {
+        let sock = if addr.is_ipv4() {
             tokio::net::TcpSocket::new_v4()?
         } else {
             tokio::net::TcpSocket::new_v6()?
         };
-        if let Err(e) = sock.bind(std::net::SocketAddr::new(ip, 0)) {
-            anyhow::bail!("cannot use the local address {ip}: {e}");
+        let from = ip.unwrap_or(if addr.is_ipv4() {
+            std::net::Ipv4Addr::UNSPECIFIED.into()
+        } else {
+            std::net::Ipv6Addr::UNSPECIFIED.into()
+        });
+        if let Err(e) = sock.bind(std::net::SocketAddr::new(from, 0)) {
+            if ip.is_some() {
+                anyhow::bail!("cannot use the local address {from}: {e}");
+            }
+            last = Some(e);
+            continue;
         }
+        let guard = ident.register(sock.local_addr()?.port(), username);
         match sock.connect(addr).await {
-            Ok(s) => return Ok(s),
+            Ok(s) => return Ok((s, guard)),
             Err(e) => last = Some(e),
         }
     }
-    match last {
-        Some(e) => Err(e.into()),
-        None => anyhow::bail!(
+    match (last, ip) {
+        (Some(e), _) => Err(e.into()),
+        (None, Some(ip)) => anyhow::bail!(
             "{host} has no {} address for the local address {ip}",
             if ip.is_ipv4() { "IPv4" } else { "IPv6" }
         ),
+        (None, None) => anyhow::bail!("{host} has no address"),
+    }
+}
+
+/// A connection to a server with its oidentd rule, removed when it closes.
+struct WithIdent {
+    inner: TcpStream,
+    _ident: Option<crate::ident::IdentGuard>,
+}
+
+impl tokio::io::AsyncRead for WithIdent {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.inner).poll_read(cx, buf)
+    }
+}
+
+impl tokio::io::AsyncWrite for WithIdent {
+    fn poll_write(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &[u8],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        std::pin::Pin::new(&mut self.inner).poll_write(cx, buf)
+    }
+    fn poll_flush(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.inner).poll_flush(cx)
+    }
+    fn poll_shutdown(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+    fn poll_write_vectored(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        bufs: &[std::io::IoSlice<'_>],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        std::pin::Pin::new(&mut self.inner).poll_write_vectored(cx, bufs)
+    }
+    fn is_write_vectored(&self) -> bool {
+        self.inner.is_write_vectored()
     }
 }
 

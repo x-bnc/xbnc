@@ -56,6 +56,9 @@ pub struct Config {
     /// A remote plugin catalog (signed index) besides the official plugins.
     #[serde(default)]
     pub catalog: Option<crate::catalog::CatalogConfig>,
+    /// Idents through oidentd: each network answers with its own user name.
+    #[serde(default)]
+    pub ident: Option<crate::ident::IdentConfig>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -293,6 +296,9 @@ impl Config {
     pub fn validate(&self) -> Result<()> {
         self.dcc.port_range()?;
         self.updates.validate()?;
+        if let Some(i) = &self.ident {
+            i.validate()?;
+        }
         if let Some(s) = &self.smtp {
             s.validate()?;
         }

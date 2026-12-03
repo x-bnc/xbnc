@@ -2,6 +2,15 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [1.1.3] - 2026-12-03
+
+A patch release: networks show the ident each user set, without the `~`, on servers with oidentd. Updating from 1.1.2 needs nothing special; ident stays off until you turn it on.
+
+### Fixed
+
+- With oidentd on the server, every connection showed the ident `xbnc` (the system user xBNC runs as) instead of the one set for the network. With ident on, xBNC tells oidentd the ident of each connection, so networks show `luis@…` without the `~`. Turn it on with `sudo ./scripts/ident.sh` (or `--ident` in the installer): it installs oidentd if it is missing, keeps the one you have, and changes only what it needs, with a copy of every file. `sudo ./scripts/ident.sh --off` leaves everything as it was. `update.sh` points to it when it finds oidentd.
+- `install.sh --reconfigure` keeps the `[ident]` section.
+
 ## [1.1.2] - 2026-12-02
 
 A patch release that fixes the remaining automatic checks on GitHub. Updating from 1.1.1 needs nothing special.

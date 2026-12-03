@@ -75,6 +75,11 @@ systemctl start xbnc
 sleep 3
 if systemctl is-active --quiet xbnc; then
     say upd_complete "$NEW_VERSION"
+    # oidentd answers for xBNC's connections with the system user (xbnc)
+    # until ident.sh lets each network answer with its own user name.
+    if command -v oidentd >/dev/null && ! grep -q '^\[ident\]' /etc/xbnc/xbnc.toml 2>/dev/null; then
+        note 2 upd_ident_hint
+    fi
     exit 0
 fi
 

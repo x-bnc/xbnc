@@ -2,7 +2,7 @@
 
 # Configuration (xbnc.toml)
 
-*Part of the xBNC 1.1.2 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.3 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 `/etc/xbnc/xbnc.toml` only holds process settings: users, networks and channels are in the database. The installer creates it for you. After editing it: `sudo xbncd check-config` and `sudo systemctl restart xbnc`. An unknown key is an error, so that a typo does not go unnoticed. What you set in *Settings* in the panel takes priority over `[history]` and `[limits]`.
 
@@ -131,6 +131,12 @@
 | --- | --- | --- |
 | `url` | — | https:// address of the JSON index. |
 | `public_key` | — | Ed25519 public key (base64) that signs the index. |
+
+### \[ident\] (idents through oidentd)
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `oidentd_file` | required | The .oidentd.conf in the home of the user xBNC runs as (/var/lib/xbnc/.oidentd.conf). xBNC writes one rule per connection to an IRC server with the network's user name. oidentd must allow that user to spoof: `scripts/ident.sh` sets everything (see [Ident](INSTALL.md#install-ident)). |
 
 ### Complete example
 

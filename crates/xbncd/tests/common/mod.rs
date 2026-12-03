@@ -25,6 +25,9 @@ pub struct FakeIrcd {
     pub history: Vec<String>,
     pub received: mpsc::UnboundedReceiver<String>,
     pub inject: mpsc::UnboundedSender<String>,
+    /// Address of each connection the bouncer opened, in order.
+    #[allow(dead_code)]
+    pub peers: Arc<std::sync::Mutex<Vec<SocketAddr>>>,
 }
 
 impl FakeIrcd {
@@ -34,11 +37,14 @@ impl FakeIrcd {
         let (rec_tx, rec_rx) = mpsc::unbounded_channel();
         let (inj_tx, inj_rx) = mpsc::unbounded_channel::<String>();
         let inj_rx = Arc::new(Mutex::new(inj_rx));
+        let peers = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = peers.clone();
         tokio::spawn(async move {
             loop {
-                let Ok((sock, _)) = listener.accept().await else {
+                let Ok((sock, peer)) = listener.accept().await else {
                     return;
                 };
+                seen.lock().unwrap().push(peer);
                 serve_fake(sock, rec_tx.clone(), inj_rx.clone()).await;
             }
         });
@@ -47,6 +53,7 @@ impl FakeIrcd {
             history: Vec::new(),
             received: rec_rx,
             inject: inj_tx,
+            peers,
         }
     }
 

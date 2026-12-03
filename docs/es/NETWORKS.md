@@ -2,7 +2,7 @@
 
 # Redes
 
-*Parte de la documentación de xBNC 1.1.2. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.3. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 ### Ajustes de una red
 
@@ -46,7 +46,7 @@ Las redes con el servicio **X** a menudo no tienen SASL ni TLS. Activa [Login en
 ```text
 *** Tu host es ahora y2k.users.ejemplo.org
 * y2k ha entrado en #xbnc
-<*status> xBNC v1.1.2 - https://xbnc.org
+<*status> xBNC v1.1.3 - https://xbnc.org
 ```
 
 - Con [Invitación y desbaneo](MODULES.md#mod-invite), si no puedes entrar en un canal tuyo, xBNC pide a X `INVITE` o `UNBAN`.

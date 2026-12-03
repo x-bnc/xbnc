@@ -67,6 +67,8 @@ pub struct Ctx {
     /// (`*status setmotd`).
     pub motd: std::sync::RwLock<Vec<String>>,
     pub oidc: crate::sso::OidcCache,
+    /// Rules for oidentd, one per connection to an IRC server (`[ident]`).
+    pub ident: crate::ident::IdentFile,
 }
 
 /// Settings key of the server's message of the day (lines joined by \n).
@@ -949,7 +951,9 @@ pub async fn start(config: Config, create_secret: bool) -> Result<Running> {
     sync_plugin_files(&db, &plugins.dir, &installed);
     plugins.load_all(&installed);
     let (tls_roots, tls_client) = tls_client_parts()?;
+    let ident = crate::ident::IdentFile::new(config.ident.as_ref());
     let ctx = Arc::new(Ctx {
+        ident,
         tls_client,
         tls_roots,
         config,

@@ -2,7 +2,7 @@
 
 # Beginner guides
 
-*Part of the xBNC 1.1.2 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.3 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 Short guides for the things people ask about most, in the order that works. Each one takes a few minutes.
 
@@ -87,6 +87,17 @@ Gmail, like most providers, does not accept your normal password from other prog
 | Outlook.com, Hotmail | — | — | They no longer accept passwords from other programs: use another provider. |
 
 The panel shows these notes by itself when you type one of these servers. If the test fails with “Application-specific password required” or a similar message, you are using your normal password instead of the app password.
+
+### Your own ident, without the ~
+
+For networks to show `luis@…` instead of `~luis@…` or `xbnc@…` (administrator, once per server):
+
+1. On the server, in the xBNC folder: `sudo ./scripts/ident.sh`. It installs oidentd if it is missing and sets everything.
+2. If your provider has a firewall in its control panel, open TCP port 113 there.
+3. Each user puts the ident they want in the panel: *Networks → the network → Connection → Ident*.
+4. Reconnect the network: `/msg *status jump`. A `/whois` of your nick shows `luis@…`.
+
+More details in [Ident (oidentd)](INSTALL.md#install-ident).
 
 ### Forgot your password
 

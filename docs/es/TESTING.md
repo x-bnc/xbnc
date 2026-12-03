@@ -1,6 +1,6 @@
 # Pruebas
 
-*Parte de la documentación de xBNC 1.1.2. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.3. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Entorno de pruebas](#test-environment)
 - [Informe para pruebas](#test-report)
@@ -46,7 +46,7 @@ El plan de pruebas por red, módulo y plugin está en `testenv/real/PLAN.md`. Ve
 | Conjunto | Dónde | Qué cubre |
 | --- | --- | --- |
 | Protocolo (16) | `crates/xbnc-proto` | Parser y serializador, escapado de tags, prefijos, *casemapping*, ISUPPORT, CTCP. |
-| Unitarios del servicio (178) | `crates/xbncd/src` | Configuración, Argon2id, cifrado y permisos de la clave, base de datos y migraciones (SQLite y PostgreSQL, y actualización de un esquema antiguo), historial y búsqueda, cursores, sesiones, copias, login, limitador de fuerza bruta, enmascarado de logs, codec, CAP, roles, ajustes, TOTP (vectores del RFC 6238), métricas, tokens, cookies, origen, IP tras un proxy, cobertura de OpenAPI, redirección HTTP→HTTPS, catálogo y validación de módulos, globs, menciones, alias, registros, certificados de cliente y de confianza (con un *handshake* TLS real), FiSH, zonas horarias, idiomas (todas las claves usadas existen, español completo, ficheros comprobados y cargados), plugins (permisos, límites, regresiones del *fuzzing*), DCC, cliente HTTP, firmas de versiones, el ayudante de actualización y límites de conexiones, para qué nombres es válido un certificado TLS, y la dirección del panel que se muestra al instalar, y los textos del instalador (completos en inglés y en español, comprobados en cualquier fichero de idioma, y que existe cada clave que usan los scripts). |
+| Unitarios del servicio (182) | `crates/xbncd/src` | Configuración, Argon2id, cifrado y permisos de la clave, base de datos y migraciones (SQLite y PostgreSQL, y actualización de un esquema antiguo), historial y búsqueda, cursores, sesiones, copias, login, limitador de fuerza bruta, enmascarado de logs, codec, CAP, roles, ajustes, TOTP (vectores del RFC 6238), métricas, tokens, cookies, origen, IP tras un proxy, cobertura de OpenAPI, redirección HTTP→HTTPS, catálogo y validación de módulos, globs, menciones, alias, registros, certificados de cliente y de confianza (con un *handshake* TLS real), FiSH, zonas horarias, idiomas (todas las claves usadas existen, español completo, ficheros comprobados y cargados), plugins (permisos, límites, regresiones del *fuzzing*), DCC, cliente HTTP, firmas de versiones, el ayudante de actualización y límites de conexiones, para qué nombres es válido un certificado TLS, y la dirección del panel que se muestra al instalar, y los textos del instalador (completos en inglés y en español, comprobados en cualquier fichero de idioma, y que existe cada clave que usan los scripts). |
 | API (16) | `tests/api.rs` | Primera instalación con código de un solo uso, login, sesiones, CSRF, origen, cabeceras, fuerza bruta, redes, canales, historial, exportación, aislamiento entre usuarios, roles, ajustes en caliente, 2FA, panel, OpenAPI, módulos, certificados, notas, idioma, tokens, métricas, alertas, importación y plugins. |
 | Extremo a extremo (16) | `tests/e2e.rs` | El bouncer completo contra un servidor IRC simulado (escenarios abajo). |
 | Módulos (18 + 13) | `tests/modules.rs`, `tests/modules_v1.rs` | Cada módulo contra el servidor simulado: ausente y resumen, recuperar nick, respuestas al dispositivo que pregunta, eventos, CTCP, canales fijos, alias, op automático, volver tras un kick, vigilar palabras, MOTD y registros; y los módulos de la 1.0: extras IRCv3 solo para los clientes que los piden, login en servicios (X con la IP oculta y Login on Connect), invitación, ignorar y quitar colores, FiSH en los dos sentidos y DH1080, canales desacoplados, canales inundados, recuperar op, Latin-1 y tareas programadas. |
@@ -154,7 +154,7 @@ En *Tu cuenta → Informe para pruebas → Descargar informe* (o `GET /api/v1/di
 | Campo | Contenido |
 | --- | --- |
 | `report`, `format` | xbnc-diagnostics, versión 1 del formato. |
-| `version`, `brand` | Versión de xBNC y «xBNC v1.1.2 - https://xbnc.org». |
+| `version`, `brand` | Versión de xBNC y «xBNC v1.1.3 - https://xbnc.org». |
 | `os`, `arch`, `database` | Sistema, arquitectura y base de datos (sqlite o postgresql). |
 | `started_at`, `generated_at` | Cuándo arrancó xBNC y cuándo se generó el informe. |
 | `timezone`, `language` | Tu zona horaria e idioma. |
@@ -166,7 +166,7 @@ En *Tu cuenta → Informe para pruebas → Descargar informe* (o `GET /api/v1/di
 
 ## Probado en redes reales
 
-Antes de declararla estable, la versión 1.1.2 pasó todo el plan de pruebas en redes reales (`testenv/real/PLAN.md`) en redes reales con NickServ, X, Q y sin servicios: el instalador en x86\_64 y en ARM (Raspberry Pi) con systemd real; TLS y SASL (PLAIN y EXTERNAL con certificado de cliente); el login con los servicios; invitación y desbaneo; los módulos y los plugins oficiales, también los que usan la web; FiSH con clientes reales; DCC; el importador. Lo que salió se corrigió antes de publicarla.
+Antes de declararla estable, la versión 1.1.3 pasó todo el plan de pruebas en redes reales (`testenv/real/PLAN.md`) en redes reales con NickServ, X, Q y sin servicios: el instalador en x86\_64 y en ARM (Raspberry Pi) con systemd real; TLS y SASL (PLAIN y EXTERNAL con certificado de cliente); el login con los servicios; invitación y desbaneo; los módulos y los plugins oficiales, también los que usan la web; FiSH con clientes reales; DCC; el importador. Lo que salió se corrigió antes de publicarla.
 
 ### Avisar de un problema
 

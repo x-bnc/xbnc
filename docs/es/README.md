@@ -1,4 +1,4 @@
-# Documentación de xBNC 1.1.2
+# Documentación de xBNC 1.1.3
 
 La misma documentación, con buscador y en varios idiomas, está publicada como la wiki de xBNC, una web aparte que cualquiera puede leer sin instalar xBNC. La documentación en inglés está en [../README.md](../README.md), la guía para traductores es [TRANSLATING.md](../../TRANSLATING.md) y la lista de cambios es [CHANGELOG.md](../../CHANGELOG.md).
 

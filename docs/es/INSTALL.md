@@ -1,6 +1,6 @@
 # Instalación y primeros pasos
 
-*Parte de la documentación de xBNC 1.1.2. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.3. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Instalación](#install)
 - [Guía paso a paso para principiantes](#beginner-guide)
@@ -34,14 +34,16 @@ cd xbnc
 sudo ./scripts/install.sh
 ```
 
-Eso es todo. Cuando el clon es exactamente una versión publicada (por ejemplo `git clone --branch v1.1.2 …`, o `main` justo después de una versión) y no tiene cambios locales, el instalador descarga de GitHub Releases el programa ya compilado de esa versión, comprobado con su `SHA256SUMS`, y no se compila nada. Si no, lo compila en tu servidor: instala las herramientas de compilación y Rust, compila xBNC (varios minutos; más en un VPS pequeño) y lo instala. Si nunca has montado un servidor, sigue la [guía paso a paso](#beginner-guide).
+Eso es todo. Cuando el clon es exactamente una versión publicada (por ejemplo `git clone --branch v1.1.3 …`, o `main` justo después de una versión) y no tiene cambios locales, el instalador descarga de GitHub Releases el programa ya compilado de esa versión, comprobado con su `SHA256SUMS`, y no se compila nada. Si no, lo compila en tu servidor: instala las herramientas de compilación y Rust, compila xBNC (varios minutos; más en un VPS pequeño) y lo instala. Si nunca has montado un servidor, sigue la [guía paso a paso](#beginner-guide).
+
+<a id="install-zip"></a>
 
 ### Con el .zip de una versión
 
 Cada versión estable publicada en [GitHub Releases](https://github.com/x-bnc/xbnc/releases) tiene también un `.zip` con el programa ya compilado para PC y servidores de 64 bits (x86\_64, lo normal en un VPS), en `bin/` y comprobado con `bin/SHA256SUMS`. Funciona en cualquier distribución de 2019 en adelante (glibc 2.28 o posterior) y no hay que compilar nada:
 
 ```sh
-unzip xbnc-1.1.2.zip && cd xbnc
+unzip xbnc-1.1.3.zip && cd xbnc
 sudo ./scripts/install.sh
 ```
 
@@ -116,6 +118,7 @@ Abre el panel, escribe el código y crea el primer administrador (será superadm
 | `--single-port N` | Un solo puerto para el panel e IRC con SSL: https://DIRECCIÓN:N en el navegador y el mismo puerto en el cliente IRC. Los navegadores rechazan algunos puertos (6667, 6697…); el 8443 funciona. |
 | `--dcc-ports A-B\|off` | Puertos para los envíos por DCC, escritos en \[dcc\] y abiertos en el cortafuegos (50000-50100 por defecto); off los deja cerrados. |
 | `--plain-port N\|off` | Puerto IRC sin SSL, solo red local (6667 por defecto); off lo quita. |
+| `--ident` | Ident con oidentd: cada red responde con el nombre de usuario que tiene puesto, sin la ~ (instala oidentd y abre el puerto 113). Mira [Ident](#install-ident). |
 | `--no-firewall` | No abrir puertos en ufw o firewalld. |
 | `--reconfigure` | Rehacer la configuración y el certificado de una instalación existente (guarda una copia de la anterior). No toca usuarios, redes ni historial. |
 | `--binary RUTA` | Binario que instalar. Por defecto, el ya compilado de bin/ para esta máquina, o se compila si no hay ninguno. |
@@ -125,6 +128,8 @@ Abre el panel, escribe el código y crea el primer administrador (será superadm
 | `--hostname NOMBRE` | Otro nombre de --domain (sintaxis antigua); con una IP equivale a --ip. |
 
 Para cambiar los puertos de una instalación existente, añade `--reconfigure`: sin él, el instalador conserva la configuración y rechaza las opciones de puertos que no se aplicarían. `--reconfigure` vuelve a escribir `xbnc.toml` con las respuestas y opciones de esa ejecución: en una terminal vuelve a hacer las preguntas, ofreciendo los puertos actuales como respuesta por defecto, y sin terminal (o con `--non-interactive`) los puertos que no indiques conservan sus valores actuales. Los cambios que hiciste a mano en `xbnc.toml` quedan en la copia que guarda (`xbnc.toml.bak-FECHA`).
+
+<a id="install-build"></a>
 
 ### Compilar desde el código fuente
 
@@ -168,6 +173,23 @@ sudo ./scripts/install.sh --domain bnc.ejemplo.org --letsencrypt tu@correo.org -
 sudo ./scripts/install.sh --domain bnc.ejemplo.org --letsencrypt tu@correo.org --dns cloudflare --dns-credentials /root/cloudflare.ini
 ```
 
+<a id="install-ident"></a>
+
+### Ident (oidentd)
+
+Los servidores IRC preguntan al servidor ident de tu máquina (puerto 113) de quién es cada conexión. Si no hay ninguno, muestran el nombre de usuario que envía xBNC con una `~` delante (`~luis@…`). Con oidentd solo, todas las conexiones salen como `xbnc`, el usuario de sistema con el que funciona xBNC. Para que salga el nombre de usuario de cada red, sin la `~` (`luis@…`), activa el ident:
+
+```sh
+sudo ./scripts/ident.sh          # activarlo (instala oidentd si falta)
+sudo ./scripts/ident.sh --off    # desactivarlo (oidentd sigue instalado)
+```
+
+- Instala oidentd si no está y respeta el que ya tengas, tanto si funciona como servicio como si lo arranca su socket.
+- Añade a `/etc/oidentd.conf` un bloque, entre marcas `xBNC`, que deja al usuario `xbnc` responder por sus propias conexiones, y añade `[ident]` a `xbnc.toml`. El resto de los dos archivos no se toca, y se guarda una copia de cada uno (`.bak-FECHA`).
+- xBNC escribe en `/var/lib/xbnc/.oidentd.conf` una regla por cada conexión a un servidor IRC, con el ident (nombre de usuario) de esa red, y la quita cuando la conexión se cierra. La carpeta pasa a 0711 para que oidentd pueda abrir ese archivo; todo lo de dentro sigue siendo privado.
+- Abre el puerto 113 en ufw. Si tu proveedor tiene un firewall propio en su panel, abre allí también el puerto TCP 113.
+- Cada usuario cambia su ident en el panel, en el campo **Ident** (*Redes → la red → Conexión*). Se aplica en la siguiente conexión (`/msg *status jump`).
+
 ### Dónde queda cada cosa
 
 | Ruta | Contenido |
@@ -181,6 +203,7 @@ sudo ./scripts/install.sh --domain bnc.ejemplo.org --letsencrypt tu@correo.org -
 | `/var/lib/xbnc/logs/` | Registros en ficheros del módulo log (carpetas 0700, ficheros 0600). |
 | `/var/lib/xbnc/plugins/` | Plugins instalados (0600). En `dev/`, los del modo desarrollo. |
 | `/var/lib/xbnc/backups/` | Copias de seguridad hechas desde el panel. |
+| `/var/lib/xbnc/.oidentd.conf` | Con el ident activado: las reglas que xBNC escribe para oidentd, una por conexión (0644). |
 
 El servicio corre como el usuario sin privilegios `xbnc`. `sudo systemctl status xbnc`, `sudo systemctl restart xbnc`; `sudo systemctl reload xbnc` hace que relea redes, canales y usuarios cambiados con la terminal, y los ficheros de idioma. El registro: `sudo journalctl -u xbnc -f`.
 

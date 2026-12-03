@@ -21,6 +21,7 @@ pub mod fish;
 pub mod ha;
 pub mod http;
 pub mod i18n;
+pub mod ident;
 pub mod import;
 pub mod logs;
 pub mod metrics;

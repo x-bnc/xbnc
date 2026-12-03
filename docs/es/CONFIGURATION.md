@@ -2,7 +2,7 @@
 
 # Configuración (xbnc.toml)
 
-*Parte de la documentación de xBNC 1.1.2. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.3. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 `/etc/xbnc/xbnc.toml` solo guarda ajustes del proceso: usuarios, redes y canales están en la base de datos. El instalador lo crea por ti. Tras editarlo: `sudo xbncd check-config` y `sudo systemctl restart xbnc`. Una clave desconocida es un error, para que una errata no pase desapercibida. Lo de *Ajustes* en el panel tiene prioridad sobre `[history]` y `[limits]`.
 
@@ -131,6 +131,12 @@
 | --- | --- | --- |
 | `url` | — | Dirección https:// del índice JSON. |
 | `public_key` | — | Clave pública Ed25519 (base64) que firma el índice. |
+
+### \[ident\] (ident con oidentd)
+
+| Clave | Por defecto | Qué hace |
+| --- | --- | --- |
+| `oidentd_file` | obligatoria | El .oidentd.conf de la carpeta del usuario con el que funciona xBNC (/var/lib/xbnc/.oidentd.conf). xBNC escribe una regla por cada conexión a un servidor IRC con el nombre de usuario de la red. oidentd debe permitir a ese usuario cambiar la respuesta: `scripts/ident.sh` lo deja todo hecho (mira [Ident](INSTALL.md#install-ident)). |
 
 ### Ejemplo completo
 

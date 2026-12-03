@@ -2,6 +2,15 @@
 
 Traducción al español de [CHANGELOG.md](CHANGELOG.md). Las versiones anteriores a la 1.0.0 fueron de desarrollo y no se publicaron; su historial está en `CHANGELOG.md` (en inglés).
 
+## [1.1.3] - 2026-12-03
+
+Versión de mantenimiento: en servidores con oidentd, las redes muestran el ident que puso cada usuario, sin la `~`. Actualizar desde la 1.1.2 no necesita nada especial; el ident sigue desactivado hasta que lo actives.
+
+### Corregido
+
+- Con oidentd en el servidor, todas las conexiones salían con el ident `xbnc` (el usuario de sistema con el que funciona xBNC) en lugar del que tiene puesto la red. Con el ident activado, xBNC le dice a oidentd el ident de cada conexión, así que las redes muestran `luis@…` sin la `~`. Se activa con `sudo ./scripts/ident.sh` (o `--ident` en el instalador): instala oidentd si falta, respeta el que ya tengas y solo cambia lo necesario, con copia de cada archivo. `sudo ./scripts/ident.sh --off` lo deja todo como estaba. `update.sh` lo indica cuando encuentra oidentd.
+- `install.sh --reconfigure` conserva la sección `[ident]`.
+
 ## [1.1.2] - 2026-12-02
 
 Versión de mantenimiento que corrige las comprobaciones automáticas pendientes en GitHub. Actualizar desde la 1.1.1 no necesita nada especial.

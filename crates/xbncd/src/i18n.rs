@@ -691,6 +691,7 @@ mod tests {
             "binary.sh",
             "update.sh",
             "i18n.sh",
+            "ident.sh",
         ] {
             src.push_str(&std::fs::read_to_string(format!("{dir}{f}")).unwrap());
             src.push('\n');

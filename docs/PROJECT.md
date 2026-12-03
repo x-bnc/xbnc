@@ -1,6 +1,6 @@
 # Project
 
-*Part of the xBNC 1.1.2 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.3 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [What's new](#changelog)
 - [Roadmap](#roadmap)
@@ -12,15 +12,14 @@
 
 ## What's new
 
-xBNC 1.1.2, published on 2 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.3, published on 3 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
 
-A patch release that fixes the remaining automatic checks on GitHub. Updating from 1.1.1 needs nothing special.
+A patch release: networks show the ident each user set, without the `~`, on servers with oidentd. Updating from 1.1.2 needs nothing special; ident stays off until you turn it on.
 
 ### Fixed
 
-- The Docker image builds again: the translations and the bundled example plugins were missing from it.
-- The panel translates the errors of the profile photo (too large, wrong type, damaged…), which were shown in English.
-- Automatic checks on GitHub: the text check of the panel, the tests against recent UnrealIRCd (it now needs a cloaking module) and a wait too short for busy CI machines.
+- With oidentd on the server, every connection showed the ident `xbnc` (the system user xBNC runs as) instead of the one set for the network. With ident on, xBNC tells oidentd the ident of each connection, so networks show `luis@…` without the `~`. Turn it on with `sudo ./scripts/ident.sh` (or `--ident` in the installer): it installs oidentd if it is missing, keeps the one you have, and changes only what it needs, with a copy of every file. `sudo ./scripts/ident.sh --off` leaves everything as it was. `update.sh` points to it when it finds oidentd.
+- `install.sh --reconfigure` keeps the `[ident]` section.
 
 <a id="roadmap"></a>
 

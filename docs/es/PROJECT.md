@@ -1,6 +1,6 @@
 # Proyecto
 
-*Parte de la documentación de xBNC 1.1.2. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.3. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Novedades](#changelog)
 - [Hoja de ruta](#roadmap)
@@ -12,15 +12,14 @@
 
 ## Novedades
 
-xBNC 1.1.2, publicada el 2 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.3, publicada el 3 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
 
-Versión de mantenimiento que corrige las comprobaciones automáticas pendientes en GitHub. Actualizar desde la 1.1.1 no necesita nada especial.
+Versión de mantenimiento: en servidores con oidentd, las redes muestran el ident que puso cada usuario, sin la `~`. Actualizar desde la 1.1.2 no necesita nada especial; el ident sigue desactivado hasta que lo actives.
 
 ### Corregido
 
-- La imagen de Docker vuelve a construirse: le faltaban las traducciones y los plugins de ejemplo incluidos.
-- El panel traduce los errores de la foto de perfil (demasiado grande, tipo incorrecto, dañada…), que salían en inglés.
-- Comprobaciones automáticas en GitHub: la revisión de textos del panel, las pruebas con UnrealIRCd recientes (ahora exige un módulo de cloaking) y una espera demasiado corta para máquinas de CI ocupadas.
+- Con oidentd en el servidor, todas las conexiones salían con el ident `xbnc` (el usuario de sistema con el que funciona xBNC) en lugar del que tiene puesto la red. Con el ident activado, xBNC le dice a oidentd el ident de cada conexión, así que las redes muestran `luis@…` sin la `~`. Se activa con `sudo ./scripts/ident.sh` (o `--ident` en el instalador): instala oidentd si falta, respeta el que ya tengas y solo cambia lo necesario, con copia de cada archivo. `sudo ./scripts/ident.sh --off` lo deja todo como estaba. `update.sh` lo indica cuando encuentra oidentd.
+- `install.sh --reconfigure` conserva la sección `[ident]`.
 
 <a id="roadmap"></a>
 
