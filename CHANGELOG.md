@@ -2,7 +2,7 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
-## [1.1.4] - 2026-12-03
+## [1.1.4] - 2026-12-04
 
 A patch release. Updating from 1.1.3 needs nothing special.
 
