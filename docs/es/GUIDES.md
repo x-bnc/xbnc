@@ -2,7 +2,7 @@
 
 # Guías para principiantes
 
-*Parte de la documentación de xBNC 1.1.3. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.4. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Guías cortas de lo que más se pregunta, en el orden que funciona. Cada una lleva pocos minutos.
 
@@ -88,11 +88,75 @@ Gmail, como la mayoría de proveedores, no acepta tu contraseña normal desde ot
 
 El panel muestra estas notas solo cuando escribes uno de estos servidores. Si la prueba falla con «Application-specific password required» o un mensaje parecido, estás usando tu contraseña normal en lugar de la de aplicación.
 
+<a id="guide-certificate"></a>
+
+### Certificado verificado: de la IP a un dominio
+
+Si instalaste con la IP del servidor, el panel y el IRC usan un certificado hecho por el propio xBNC, y los navegadores y clientes avisan. Con un dominio tienes un certificado gratuito de Let's Encrypt con el candado, en todos los puertos (también el 8443 del panel y el 6697 del IRC): el certificado es para el dominio, no para un puerto.
+
+1. Haz que el dominio apunte al servidor: en el DNS de tu dominio, un registro **A** (y **AAAA** si tiene IPv6), por ejemplo `bnc.example.org`, con la IP del servidor. Compruébalo: `dig +short bnc.example.org` responde la IP.
+2. Elige cómo comprueba Let's Encrypt que el dominio es tuyo:
+  - **Puerto 80** (lo más sencillo): tiene que estar abierto en el firewall, también en el del panel de tu proveedor. No puede usarlo nada más; si hay Nginx, el instalador responde a través de él.
+  - **DNS**, sin el puerto 80: con Cloudflare, DigitalOcean, OVH, Linode o tu propio servidor DNS (rfc2136) y un token de API en un archivo que solo pueda leer root.
+3. En la carpeta de xBNC, vuelve a ejecutar el instalador con el dominio. Se conservan usuarios, redes e historial, y se guarda una copia de la configuración:
+   ```sh
+   # Puerto 80
+   sudo ./scripts/install.sh --reconfigure --domain bnc.example.org --letsencrypt tu@example.org
+
+   # DNS (Cloudflare; el archivo tiene una línea: dns_cloudflare_api_token = TOKEN)
+   sudo ./scripts/install.sh --reconfigure --domain bnc.example.org --letsencrypt tu@example.org \
+     --dns cloudflare --dns-credentials /root/cloudflare.ini
+   ```
+4. Abre `https://bnc.example.org:8443`: ya tiene el candado. En los clientes IRC, conecta a `bnc.example.org` con TLS, sin aviso de certificado.
+5. Comprueba la renovación automática: `sudo certbot renew --dry-run`. Cada renovación copia el certificado nuevo a xBNC y lo reinicia.
+
+**Cualquier otro proveedor de DNS, a mano.** No se renueva solo: repítelo cada 3 meses.
+
+```sh
+sudo certbot certonly --manual --preferred-challenges dns -d bnc.example.org -m tu@example.org --agree-tos
+# Crea el registro TXT que te muestra (_acme-challenge.bnc.example.org), espera unos minutos y pulsa Enter. Después:
+sudo install -m 0644 -o root -g xbnc /etc/letsencrypt/live/bnc.example.org/fullchain.pem /etc/xbnc/tls/fullchain.pem
+sudo install -m 0640 -o root -g xbnc /etc/letsencrypt/live/bnc.example.org/privkey.pem /etc/xbnc/tls/privkey.pem
+sudo systemctl restart xbnc
+```
+
+Si lo haces a mano, pon también la dirección del panel en `/etc/xbnc/xbnc.toml`, en `[web]`: `public_url = "https://bnc.example.org:8443"` (una instalación hecha con la IP no tiene esa línea; `--reconfigure --domain` la añade). Es la dirección de los enlaces de los correos (cambio de contraseña, invitaciones) y la que muestra el panel.
+
+<a id="guide-vhost"></a>
+
+### Tu propio host (vhost) con DNS inverso
+
+Lo que IRC muestra después de la `@` (`luis@bnc.example.org`) no lo pone xBNC ni tu cliente: el servidor IRC toma la IP de la que llega la conexión y pregunta su DNS inverso (PTR). Ningún bouncer puede poner el host que quiera.
+
+1. Elige un nombre de tu dominio que apunte a la IP del servidor (un registro A), por ejemplo `bnc.example.org`. No uses un nombre que apunte a otro sitio (como una web en otro hosting): la red comprueba que el nombre lleva de vuelta a la IP, y si no, muestra la IP.
+2. En el panel de tu proveedor del servidor, busca **DNS inverso**, **rDNS** o **PTR** (suele estar en red o IPs) y pon ese nombre a la IP. Algunos proveedores lo hacen por ticket de soporte.
+3. Compruébalo desde tu ordenador: `dig +short bnc.example.org` da la IP y `dig +short -x IP` da `bnc.example.org.` Los dos tienen que coincidir.
+4. Reconecta: `/msg *status jump`.
+
+- **Una IP, un nombre.** Todo lo que conecte desde esa IP sale con el mismo nombre. Si el servidor envía correo propio, los servidores de correo también comprueban ese nombre.
+- **Varias IPs** (IPv4 adicionales o IPv6, cada una con su PTR): un administrador elige cuál usa cada red con `/msg *status setbindhost IP`, o para todas las redes del usuario con `setuserbindhost`.
+- **El vhost de la red** (`HostServ`, el `+x` de X o Q…) lo da cada red y tapa el host real. Se pueden usar los dos a la vez.
+
+<a id="guide-cannot-connect"></a>
+
+### Tu cliente IRC no conecta
+
+El panel abre, pero HexChat, mIRC u otro cliente no consigue conectar a xBNC. Por orden:
+
+1. **El firewall del proveedor.** Muchos proveedores tienen un firewall en su panel, aparte del del servidor. Abre el puerto IRC que muestra xBNC en *Conecta tu cliente IRC* (6697 por defecto), y también el 113 (ident) y el 80 (Let's Encrypt) si los usas.
+2. **El nombre lleva al servidor:** `dig +short bnc.example.org` responde la IP del servidor.
+3. **El puerto responde con TLS** (comando de abajo). Si no sale nada: el puerto está cerrado (punto 1) o xBNC no está en marcha (`sudo systemctl status xbnc`). `Verify return code: 0 (ok)`: el certificado es válido. Cualquier otro código: es el certificado hecho por xBNC; en HexChat marca **Accept invalid SSL certificates**, o pide uno verificado ([guía de arriba](#guide-certificate)).
+   ```sh
+   openssl s_client -connect bnc.example.org:6697 -servername bnc.example.org </dev/null 2>/dev/null | grep -E "subject=|Verify return"
+   ```
+4. **Los datos del cliente**, como en *Conecta tu cliente IRC*: servidor y puerto con **SSL/TLS** activado, y en **Contraseña del servidor** (/PASS): `usuario/red@dispositivo:contraseña`, la contraseña del panel. En HexChat el método de acceso es *Server password (/PASS password)*.
+5. Si sigue sin conectar: `sudo journalctl -u xbnc -n 50 --no-pager` muestra por qué xBNC rechazó la conexión.
+
 ### Tu propio ident, sin la ~
 
 Para que las redes muestren `luis@…` en lugar de `~luis@…` o `xbnc@…` (el administrador, una vez por servidor):
 
-1. En el servidor, en la carpeta de xBNC: `sudo ./scripts/ident.sh`. Instala oidentd si falta y lo deja todo configurado.
+1. Las instalaciones nuevas y las actualizaciones lo hacen solas. Si no, en el servidor, en la carpeta de xBNC: `sudo ./scripts/ident.sh`. Instala oidentd si falta y lo deja todo configurado.
 2. Si tu proveedor tiene un firewall en su panel, abre allí el puerto TCP 113.
 3. Cada usuario pone el ident que quiera en el panel: *Redes → la red → Conexión → Ident*.
 4. Reconecta la red: `/msg *status jump`. Un `/whois` de tu nick muestra `luis@…`.

@@ -1,6 +1,6 @@
 # Project
 
-*Part of the xBNC 1.1.3 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.4 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [What's new](#changelog)
 - [Roadmap](#roadmap)
@@ -12,14 +12,25 @@
 
 ## What's new
 
-xBNC 1.1.3, published on 3 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.4, published on 3 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
 
-A patch release: networks show the ident each user set, without the `~`, on servers with oidentd. Updating from 1.1.2 needs nothing special; ident stays off until you turn it on.
+A patch release. Updating from 1.1.3 needs nothing special.
+
+### Added
+
+- **Away since when.** The automatic away module can add when you left to the away message, in the time zone of your account: “Away (since 12/03/2026 6:25 PM CET)”. Month/day/year by default, or day/month/year (03/12/2026 18:25). Off by default.
+- **Ready-made program for 64-bit ARM** (Raspberry Pi 3, 4, 5 and Zero 2 with the 64-bit system, ARM VPS) in the .zip, next to the x86\_64 one. Installing and updating on those machines no longer builds xBNC: it takes seconds, as on a PC or a VPS.
+- **Download button** on the website, always pointing at the latest published version.
+- Wiki, beginner guides: a verified certificate (from the IP to a domain), your own host with reverse DNS, and what to check when your IRC client cannot connect.
+
+### Changed
+
+- **Idents are set up on their own.** The installer sets up oidentd (it installs it if it is missing, or sets up the one already there) so each network shows the ident set for it, without the `~`; `--no-ident` skips it. `update.sh` turns it on when oidentd is installed.
+- The GitHub Sponsors section is hidden until the other ways to support the project are ready.
 
 ### Fixed
 
-- With oidentd on the server, every connection showed the ident `xbnc` (the system user xBNC runs as) instead of the one set for the network. With ident on, xBNC tells oidentd the ident of each connection, so networks show `luis@…` without the `~`. Turn it on with `sudo ./scripts/ident.sh` (or `--ident` in the installer): it installs oidentd if it is missing, keeps the one you have, and changes only what it needs, with a copy of every file. `sudo ./scripts/ident.sh --off` leaves everything as it was. `update.sh` points to it when it finds oidentd.
-- `install.sh --reconfigure` keeps the `[ident]` section.
+- `scripts/ident.sh` stopped with “Another program answers on port 113” when oidentd is started by its systemd socket (systemd holds the port for it).
 
 <a id="roadmap"></a>
 
@@ -27,7 +38,6 @@ A patch release: networks show the ident each user set, without the `~`, on serv
 
 What comes next, in no fixed order. It can change with what people ask for: propose ideas or vote for them in the [issues](https://github.com/x-bnc/xbnc/issues).
 
-- **Ready-made program for ARM** (Raspberry Pi, ARM VPS). Today the installer builds it on those machines, which takes longer.
 - **The official signed plugin catalogue switched on**, so plugin fixes and new plugins reach every server without waiting for a new version of xBNC.
 - **More notification channels**: ntfy, Gotify and Pushover.
 - **Panel chat**: link and image previews (optional, with size limits), the typing indicator and multi-line messages (IRCv3).

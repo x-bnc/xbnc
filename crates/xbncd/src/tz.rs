@@ -79,6 +79,13 @@ impl Zone {
         )
     }
 
+    /// Short name of the zone at `ts_ms` (CET, CEST, EST…), or the offset
+    /// (+03) where the zone has no abbreviation.
+    pub fn abbreviation(&self, ts_ms: i64) -> String {
+        let t = jiff::Timestamp::from_millisecond(ts_ms).unwrap_or(jiff::Timestamp::UNIX_EPOCH);
+        self.tz.to_offset_info(t).abbreviation().to_string()
+    }
+
     /// UTC milliseconds of a local date and time. In the hour skipped when
     /// clocks go forward the later offset is used; in the repeated hour, the
     /// first one.
@@ -88,6 +95,25 @@ impl Zone {
                 .ok()?;
         let z = self.tz.to_ambiguous_zoned(dt).compatible().ok()?;
         Some(z.timestamp().as_millisecond())
+    }
+}
+
+/// Date, time and zone of `ts_ms` for an away message: month first with a
+/// 12-hour clock (12/03/2026 6:25 PM CET), or day first with a 24-hour
+/// clock (03/12/2026 18:25 CET).
+pub fn away_date(zone: &Zone, ts_ms: i64, day_first: bool) -> String {
+    let (y, mo, d, h, mi, _, _) = zone.local(ts_ms);
+    let abbr = zone.abbreviation(ts_ms);
+    if day_first {
+        format!("{d:02}/{mo:02}/{y} {h:02}:{mi:02} {abbr}")
+    } else {
+        let (h12, ampm) = match h {
+            0 => (12, "AM"),
+            1..=11 => (h, "AM"),
+            12 => (12, "PM"),
+            _ => (h - 12, "PM"),
+        };
+        format!("{mo:02}/{d:02}/{y} {h12}:{mi:02} {ampm} {abbr}")
     }
 }
 
@@ -114,6 +140,33 @@ mod tests {
         let a = z.to_utc_ms(2026, 3, 29, 1, 30, 0).unwrap();
         let b = z.to_utc_ms(2026, 3, 29, 3, 30, 0).unwrap();
         assert_eq!(b - a, 3600 * 1000);
+    }
+
+    #[test]
+    fn away_dates() {
+        let z = Zone::parse("Europe/Madrid").unwrap();
+        // 2026-12-03 17:25 UTC → 18:25 in Madrid (CET).
+        let ts = 1_796_318_700_000;
+        assert_eq!(away_date(&z, ts, false), "12/03/2026 6:25 PM CET");
+        assert_eq!(away_date(&z, ts, true), "03/12/2026 18:25 CET");
+        // Summer time, midnight and noon.
+        assert_eq!(
+            away_date(&z, 1_782_907_200_000, false),
+            "07/01/2026 2:00 PM CEST"
+        );
+        let utc = Zone::default();
+        assert_eq!(
+            away_date(&utc, 1_796_256_000_000, false),
+            "12/03/2026 12:00 AM UTC"
+        );
+        assert_eq!(
+            away_date(&utc, 1_796_299_200_000, false),
+            "12/03/2026 12:00 PM UTC"
+        );
+        assert_eq!(
+            away_date(&utc, 1_796_299_200_000, true),
+            "03/12/2026 12:00 UTC"
+        );
     }
 
     #[test]

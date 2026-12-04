@@ -24,6 +24,7 @@
     "away_default": "Ausente",
     "away_summary": "Mientras no estabas: {0} mensaje(s) privado(s) y {1} mención(es){2}.",
     "away_summary_in": " en {0}",
+    "away_since": "{0} (desde el {1})",
     "broadcast_notice": "[Aviso del administrador] {0}",
     "cert_no_external": "El servidor no ofrece SASL EXTERNAL; se usa solo el certificado.",
     "channel_users": "{0} ({1} usuarios)",
@@ -1947,7 +1948,12 @@
     "iCloud needs an app-specific password: create it at account.apple.com, under Sign-In and Security. Server smtp.mail.me.com, STARTTLS on port 587, and your full iCloud address as the user name.": "iCloud necesita una contraseña específica de app: créala en account.apple.com, en Inicio de sesión y seguridad. Servidor smtp.mail.me.com, STARTTLS en el puerto 587, y tu dirección de iCloud completa como usuario.",
     "Channel list:": "Lista de canales:",
     "Showing {shown} of {total} channels. To narrow it: /list >50 (channels with more than 50 people) or /list *word*.": "Se muestran {shown} de {total} canales. Para acotarla: /list >50 (canales con más de 50 personas) o /list *palabra*.",
-    "{total} channels.": "{total} canales."
+    "{total} channels.": "{total} canales.",
+    "Add when I left to the away message": "Añadir al mensaje de ausencia cuándo me fui",
+    "Others see it in /whois and in the automatic away replies, for example “Away (since 12/03/2026 6:25 PM CET)”. It uses the time zone of your account.": "Los demás lo ven en el /whois y en las respuestas automáticas de ausencia, por ejemplo «Ausente (desde el 12/03/2026 6:25 PM CET)». Usa la zona horaria de tu cuenta.",
+    "Date format": "Formato de la fecha",
+    "Month/day/year (12/03/2026 6:25 PM)": "Mes/día/año (12/03/2026 6:25 PM)",
+    "Day/month/year (03/12/2026 18:25)": "Día/mes/año (03/12/2026 18:25)"
   },
   "installer": {
     "unknown_option": "Opción desconocida: {0}",
@@ -2167,8 +2173,10 @@
     "ident_cloud_firewall": "Si tu proveedor tiene un firewall propio (en su panel), abre también allí el puerto TCP 113.",
     "ident_reconnect": "Las redes ya se han reconectado; las conexiones nuevas lo usan desde ahora.",
     "ident_off_done": "Hecho: los ident con oidentd están desactivados. oidentd sigue instalado.",
-    "opt_ident": "activa los ident con oidentd: cada red responde con su propio nombre de usuario, sin la ~ (instala oidentd y abre el puerto 113; también después con scripts/ident.sh)",
-    "opt_ident_arg": "",
-    "upd_ident_hint": "oidentd está instalado: para que cada red responda con su propio ident en lugar de xbnc, ejecuta: sudo ./scripts/ident.sh"
+    "upd_ident_hint": "No se pudieron activar los ident con oidentd. Prueba: sudo ./scripts/ident.sh",
+    "opt_no_ident": "no configurar los ident con oidentd (por defecto cada red responde con su propio nombre de usuario, sin la ~; instala oidentd si falta y abre el puerto 113)",
+    "opt_no_ident_arg": "",
+    "ident_failed_install_goes_on": "No se pudieron configurar los ident con oidentd; xBNC funciona igualmente (las redes muestran el ident con una ~). Pruébalo más tarde: sudo ./scripts/ident.sh",
+    "upd_ident_hint_install": "Para que cada red muestre su propio ident sin la ~, ejecuta: sudo ./scripts/ident.sh (instala oidentd)."
   }
 }

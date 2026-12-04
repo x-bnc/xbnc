@@ -22,10 +22,14 @@ xbnc_language_exists "${LANGUAGE:-x}" || LANGUAGE=en
 xbnc_load_texts "$LANGUAGE"
 
 OFF=0
+RESTART=1   # --no-restart: the installer starts xBNC itself (or not, with --no-start)
+FIREWALL=1  # --no-firewall: leave ufw alone (the installer's --no-firewall)
 for a in "$@"; do
     case "$a" in
         --off) OFF=1 ;;
-        -h|--help) echo "Usage: sudo $0 [--off]"; exit 0 ;;
+        --no-restart) RESTART=0 ;;
+        --no-firewall) FIREWALL=0 ;;
+        -h|--help) echo "Usage: sudo $0 [--off] [--no-restart] [--no-firewall]"; exit 0 ;;
         *) die unknown_option "$a" ;;
     esac
 done
@@ -94,7 +98,7 @@ if [[ $OFF -eq 1 ]]; then
     rm -f "$XBNC_HOME/.oidentd.conf"
     chmod 0700 "$XBNC_HOME"
     restart_oidentd
-    systemctl restart xbnc
+    if [[ $RESTART -eq 1 ]]; then systemctl restart xbnc; fi
     say ident_off_done
     exit 0
 fi
@@ -117,9 +121,18 @@ if ! command -v oidentd >/dev/null; then
         die ident_install_oidentd_yourself
     fi
 fi
-# Another ident server on port 113 would answer instead of oidentd.
-if command -v ss >/dev/null && ss -ltnpH 'sport = :113' 2>/dev/null | grep -v oidentd | grep -q .; then
-    die ident_port_113_busy "$(ss -ltnpH 'sport = :113' | head -n1)"
+# Another ident server on port 113 would answer instead of oidentd. When
+# oidentd is started by its socket, systemd itself (pid 1) holds the port.
+port113_owner_ok() {
+    local l="$1"
+    [[ "$l" == *oidentd* ]] && return 0
+    [[ "$l" == *'"systemd",pid=1,'* ]] && systemctl list-sockets --all --no-legend 2>/dev/null | grep -E '(^|[[:space:]])[^[:space:]]*:113[[:space:]]' | grep -q 'oidentd\.socket'
+}
+if command -v ss >/dev/null; then
+    while IFS= read -r l; do
+        [[ -n "$l" ]] || continue
+        port113_owner_ok "$l" || die ident_port_113_busy "$l"
+    done < <(ss -ltnpH 'sport = :113' 2>/dev/null)
 fi
 
 # 2. Let the xbnc user answer for its own connections.
@@ -160,11 +173,11 @@ if ! grep -q '^\[ident\]' "$CONF"; then
 fi
 
 # 5. Port 113 and services
-if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "Status: active"; then
+if [[ $FIREWALL -eq 1 ]] && command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "Status: active"; then
     ufw allow 113/tcp >/dev/null
 fi
 start_oidentd
-systemctl restart xbnc
+if [[ $RESTART -eq 1 ]]; then systemctl restart xbnc; fi
 say ident_on_done
 note 4 ident_cloud_firewall
-note 4 ident_reconnect
+if [[ $RESTART -eq 1 ]]; then note 4 ident_reconnect; fi

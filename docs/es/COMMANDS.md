@@ -2,7 +2,7 @@
 
 # Comandos IRC
 
-*Parte de la documentación de xBNC 1.1.3. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.4. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Se escriben desde tu cliente con `/msg *servicio comando`. Las respuestas salen en tu idioma.
 

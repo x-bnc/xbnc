@@ -45,7 +45,7 @@ DCC_GIVEN=0
 FIREWALL=1
 RECONFIGURE=0
 NGINX=0
-IDENT=0
+IDENT=1     # oidentd answers with each network's ident; --no-ident turns it off
 INTERACTIVE=auto
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/i18n.sh
@@ -90,7 +90,7 @@ usage() {
     local o
     for o in "--domain|opt_domain" "--letsencrypt|opt_letsencrypt" "--dns|opt_dns" "--dns-credentials|opt_dns_credentials" "--ip|opt_ip" "--language|opt_language" \
              "--nginx|opt_nginx" "--behind-proxy|opt_behind_proxy" "--web-port|opt_web_port" "--irc-port|opt_irc_port" \
-             "--plain-port|opt_plain_port" "--single-port|opt_single_port" "--dcc-ports|opt_dcc_ports" "--ident|opt_ident" "--no-firewall|opt_no_firewall" "--reconfigure|opt_reconfigure" \
+             "--plain-port|opt_plain_port" "--single-port|opt_single_port" "--dcc-ports|opt_dcc_ports" "--no-ident|opt_no_ident" "--no-firewall|opt_no_firewall" "--reconfigure|opt_reconfigure" \
              "--binary|opt_binary" "--build|opt_build" "--no-start|opt_no_start" "--non-interactive|opt_non_interactive"; do
         printf '  %s %s\n' "$(pad 24 "${o%%|*} $(t "${o##*|}_arg")")" "$(t "${o##*|}" "$WEB_PORT" "$IRC_PORT" "$PLAIN_PORT")"
     done
@@ -115,7 +115,8 @@ while [[ $# -gt 0 ]]; do
         --dcc-ports) DCC_PORTS="$2"; DCC_GIVEN=1; shift 2 ;;
         --plain-port) PLAIN_PORT="$2"; PLAIN_GIVEN=1; shift 2 ;;
         --no-firewall) FIREWALL=0; shift ;;
-        --ident) IDENT=1; shift ;;
+        --no-ident) IDENT=0; shift ;;
+        --ident) IDENT=1; shift ;;  # the default since 1.1.4; still accepted
         --reconfigure) RECONFIGURE=1; shift ;;
         --language) shift 2 ;;
         --no-start) START=0; shift ;;
@@ -813,9 +814,17 @@ if [[ $START -eq 1 ]]; then
         journalctl -u xbnc -n 20 --no-pager || true
         die the_service_did_not_start
     fi
-    # Each network answers ident queries with its own user name (oidentd).
-    if [[ $IDENT -eq 1 ]]; then
-        bash "$SRC_DIR/scripts/ident.sh"
+fi
+# Each network answers ident queries with its own user name: oidentd is
+# installed if it is missing, or the one already there is set up for xBNC.
+# A failure here does not stop the installation: xBNC works without it
+# (networks then show the ident with a ~).
+if [[ $IDENT -eq 1 ]]; then
+    ident_args=()
+    [[ $START -eq 1 ]] || ident_args+=(--no-restart)
+    [[ $FIREWALL -eq 1 ]] || ident_args+=(--no-firewall)
+    if ! bash "$SRC_DIR/scripts/ident.sh" "${ident_args[@]}"; then
+        note 4 ident_failed_install_goes_on
     fi
 fi
 

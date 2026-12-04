@@ -50,6 +50,8 @@ const TEXT: Record<string, Text> = {
       delay: { label: tk("Wait before marking you away (seconds)") },
       summary: { label: tk("When I come back, tell me about private messages and mentions received") },
       nick: { label: tk("Nick while you are away"), help: tk("Empty: unchanged. {nick} is your nick, for example {nick}|away. It is cut to what the network allows (some networks allow only 12 characters)."), placeholder: tk("{nick}|away") },
+      since: { label: tk("Add when I left to the away message"), help: tk("Others see it in /whois and in the automatic away replies, for example “Away (since 12/03/2026 6:25 PM CET)”. It uses the time zone of your account.") },
+      date_format: { label: tk("Date format"), options: { mdy: tk("Month/day/year (12/03/2026 6:25 PM)"), dmy: tk("Day/month/year (03/12/2026 18:25)") } },
     },
   },
   autoop: {

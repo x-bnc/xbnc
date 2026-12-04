@@ -49,6 +49,52 @@ async fn away_is_set_when_detached_and_summarised_on_return() {
     );
 }
 
+/// "MM/DD/YYYY H:MM AM UTC" (month first) or "DD/MM/YYYY HH:MM UTC".
+fn looks_like_away_date(s: &str, day_first: bool) -> bool {
+    let p: Vec<&str> = s.split(' ').collect();
+    let date: Vec<&str> = p[0].split('/').collect();
+    let ok_date = date.len() == 3
+        && date[0].len() == 2
+        && date[1].len() == 2
+        && date[2].len() == 4
+        && date.iter().all(|x| x.chars().all(|c| c.is_ascii_digit()));
+    if day_first {
+        p.len() == 3 && ok_date && p[1].len() == 5 && p[2] == "UTC"
+    } else {
+        p.len() == 4 && ok_date && (p[2] == "AM" || p[2] == "PM") && p[3] == "UTC"
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn away_message_can_say_since_when() {
+    for (format, day_first) in [("mdy", false), ("dmy", true)] {
+        let mut h = Harness::start_opts(
+            None,
+            &[(
+                "away",
+                true,
+                json!({"delay": 0, "message": "brb", "since": true, "date_format": format}),
+            )],
+        )
+        .await;
+        let l = h.ircd.expect("AWAY").await;
+        let text = l.split_once(" :").map(|x| x.1).unwrap_or("");
+        let date = text
+            .strip_prefix("brb (since ")
+            .and_then(|r| r.strip_suffix(')'))
+            .unwrap_or_else(|| panic!("{l}"));
+        assert!(looks_like_away_date(date, day_first), "{format}: {l}");
+    }
+    // Off by default: the message stays as it is.
+    let mut h = Harness::start_opts(
+        None,
+        &[("away", true, json!({"delay": 0, "message": "brb"}))],
+    )
+    .await;
+    let l = h.ircd.expect("AWAY").await;
+    assert!(l.ends_with(" :brb") || l.ends_with(" brb"), "{l}");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn keepnick_takes_the_nick_back() {
     let mut h = Harness::start().await;

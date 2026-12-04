@@ -2,6 +2,26 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [1.1.4] - 2026-12-03
+
+A patch release. Updating from 1.1.3 needs nothing special.
+
+### Added
+
+- **Away since when.** The automatic away module can add when you left to the away message, in the time zone of your account: “Away (since 12/03/2026 6:25 PM CET)”. Month/day/year by default, or day/month/year (03/12/2026 18:25). Off by default.
+- **Ready-made program for 64-bit ARM** (Raspberry Pi 3, 4, 5 and Zero 2 with the 64-bit system, ARM VPS) in the .zip, next to the x86_64 one. Installing and updating on those machines no longer builds xBNC: it takes seconds, as on a PC or a VPS.
+- **Download button** on the website, always pointing at the latest published version.
+- Wiki, beginner guides: a verified certificate (from the IP to a domain), your own host with reverse DNS, and what to check when your IRC client cannot connect.
+
+### Changed
+
+- **Idents are set up on their own.** The installer sets up oidentd (it installs it if it is missing, or sets up the one already there) so each network shows the ident set for it, without the `~`; `--no-ident` skips it. `update.sh` turns it on when oidentd is installed.
+- The GitHub Sponsors section is hidden until the other ways to support the project are ready.
+
+### Fixed
+
+- `scripts/ident.sh` stopped with “Another program answers on port 113” when oidentd is started by its systemd socket (systemd holds the port for it).
+
 ## [1.1.3] - 2026-12-03
 
 A patch release: networks show the ident each user set, without the `~`, on servers with oidentd. Updating from 1.1.2 needs nothing special; ident stays off until you turn it on.

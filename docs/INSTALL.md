@@ -1,6 +1,6 @@
 # Installation and first steps
 
-*Part of the xBNC 1.1.3 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.4 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Installation](#install)
 - [Step-by-step guide for beginners](#beginner-guide)
@@ -34,16 +34,16 @@ cd xbnc
 sudo ./scripts/install.sh
 ```
 
-That is all. When the clone is exactly a published version (for example `git clone --branch v1.1.3 …`, or `main` right after a release) and has no local changes, the installer downloads the ready-made program of that version from GitHub Releases, checked against its `SHA256SUMS`, and nothing is compiled. Otherwise it builds it on your server: it installs the build tools and Rust, compiles xBNC (several minutes; more on a small VPS) and installs it. If you have never set up a server, follow the [step-by-step guide](#beginner-guide).
+That is all. When the clone is exactly a published version (for example `git clone --branch v1.1.4 …`, or `main` right after a release) and has no local changes, the installer downloads the ready-made program of that version from GitHub Releases, checked against its `SHA256SUMS`, and nothing is compiled. Otherwise it builds it on your server: it installs the build tools and Rust, compiles xBNC (several minutes; more on a small VPS) and installs it. If you have never set up a server, follow the [step-by-step guide](#beginner-guide).
 
 <a id="install-zip"></a>
 
 ### With the .zip of a release
 
-Each stable version published on [GitHub Releases](https://github.com/x-bnc/xbnc/releases) also has a `.zip` with the program already built for 64-bit PCs and servers (x86\_64, the usual on a VPS), in `bin/` and checked against `bin/SHA256SUMS`. It works on any distribution from 2019 on (glibc 2.28 or later), and nothing has to be compiled:
+Each stable version published on [GitHub Releases](https://github.com/x-bnc/xbnc/releases) also has a `.zip` with the program already built for 64-bit PCs and servers (x86\_64, the usual on a VPS) and for 64-bit ARM (aarch64: Raspberry Pi 3, 4, 5 and Zero 2 with the 64-bit system, ARM VPS), in `bin/` and checked against `bin/SHA256SUMS`. It works on any distribution from 2019 on (glibc 2.28 or later), and nothing has to be compiled:
 
 ```sh
-unzip xbnc-1.1.3.zip && cd xbnc
+unzip xbnc-1.1.4.zip && cd xbnc
 sudo ./scripts/install.sh
 ```
 
@@ -118,7 +118,7 @@ Open the panel, enter the code and create the first administrator (it will be a 
 | `--single-port N` | One port for the panel and IRC with SSL: https://ADDRESS:N in the browser and the same port in the IRC client. Browsers refuse some ports (6667, 6697…); 8443 works. |
 | `--dcc-ports A-B\|off` | Ports for DCC transfers, written in \[dcc\] and opened in the firewall (50000-50100 by default); off leaves them closed. |
 | `--plain-port N\|off` | IRC port without SSL, local network only (6667 by default); off removes it. |
-| `--ident` | Idents through oidentd: each network answers with the user name set for it, without the ~ (installs oidentd and opens port 113). See [Ident](#install-ident). |
+| `--no-ident` | Do not set up idents with oidentd. By default the installer does it: each network answers with the user name set for it, without the ~ (it installs oidentd if it is missing, or sets up the one already there, and opens port 113). See [Ident](#install-ident). |
 | `--no-firewall` | Do not open ports in ufw or firewalld. |
 | `--reconfigure` | Redo the configuration and the certificate of an existing installation (keeps a copy of the previous one). Does not touch users, networks or history. |
 | `--binary PATH` | Binary to install. By default, the ready-made one in bin/ for this machine, or it is built when there is none. |
@@ -177,14 +177,20 @@ sudo ./scripts/install.sh --domain bnc.example.org --letsencrypt you@example.org
 
 ### Ident (oidentd)
 
-IRC servers ask the ident server of your machine (port 113) who owns each connection. Without one, they show the user name xBNC sends with a `~` in front (`~luis@…`). With oidentd on its own, every connection shows `xbnc`, the system user xBNC runs as. To show the user name set for each network, without the `~` (`luis@…`), turn on ident:
+IRC servers ask the ident server of your machine (port 113) who owns each connection. Without one, they show the user name xBNC sends with a `~` in front (`~luis@…`). With oidentd on its own, every connection shows `xbnc`, the system user xBNC runs as. xBNC makes each network show the user name set for it, without the `~` (`luis@…`):
+
+- **New installations:** the installer sets it up on its own (unless you add `--no-ident`).
+- **Updates:** if oidentd is installed, `update.sh` turns it on on its own. If it is not, it tells you the command.
+- **By hand**, at any time:
 
 ```sh
 sudo ./scripts/ident.sh          # turn it on (installs oidentd if it is missing)
 sudo ./scripts/ident.sh --off    # turn it off (oidentd stays installed)
 ```
 
-- It installs oidentd if it is not there and keeps the one you already have, whether it runs as a service or started by its socket.
+What it does:
+
+- It installs oidentd if it is not there and keeps the one you already have, whether it runs as a service or started by its socket (then systemd holds port 113 for it).
 - It adds a block, between `xBNC` marks, to `/etc/oidentd.conf` that lets the `xbnc` user answer for its own connections, and adds `[ident]` to `xbnc.toml`. The rest of both files is left alone, and a copy of each is kept (`.bak-DATE`).
 - xBNC writes one rule per connection to an IRC server in `/var/lib/xbnc/.oidentd.conf`, with the ident (user name) of that network, and removes it when the connection closes. The folder changes to 0711 so oidentd can open that file; everything inside stays private.
 - It opens port 113 in ufw. If your provider has its own firewall in its control panel, open TCP port 113 there too.

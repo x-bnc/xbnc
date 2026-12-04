@@ -255,11 +255,21 @@ impl NetActor {
             if self.clients.is_empty() && !self.rt.away_auto && !self.rt.away_client {
                 if let Some(t) = self.rt.detached_at {
                     if now.duration_since(t) >= Duration::from_secs(cfg.delay) {
-                        let msg = if cfg.message.is_empty() {
+                        let mut msg = if cfg.message.is_empty() {
                             self.t("away_default", &[])
                         } else {
                             cfg.message.clone()
                         };
+                        if cfg.since {
+                            // When the last client left, in the user's time zone.
+                            let left = std::time::SystemTime::now()
+                                .checked_sub(now.duration_since(t))
+                                .unwrap_or_else(std::time::SystemTime::now)
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .map_or(0, |d| d.as_millis() as i64);
+                            let when = crate::tz::away_date(&self.zone, left, cfg.day_first);
+                            msg = self.t("away_since", &[&msg, &when]);
+                        }
                         self.send(Message::cmd("AWAY", &[&msg]));
                         self.rt.away_auto = true;
                         if !cfg.nick.is_empty() {

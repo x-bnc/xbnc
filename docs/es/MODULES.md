@@ -2,7 +2,7 @@
 
 # Módulos
 
-*Parte de la documentación de xBNC 1.1.3. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.4. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Los módulos son funciones nativas de xBNC, compiladas dentro del programa, que se activan y configuran **por red**: en el panel (*Módulos*), con la API o desde IRC con `/msg *status`. Los cambios se aplican al momento, sin reconectar. Toda la configuración se valida (tipos, rangos, longitudes, sin caracteres de control). Las contraseñas y claves se guardan cifradas y el panel no las vuelve a mostrar: para cambiarlas se escriben de nuevo.
 
@@ -280,13 +280,17 @@ Te marca como ausente cuando cierras todos tus clientes y, al volver, te resume 
 | Esperar antes de marcarte ausente (segundos) (`delay`) | número (0–3600) | 60 |   |
 | Al volver, avisarme de los privados y menciones recibidos (`summary`) | sí/no | sí |   |
 | Nick mientras estás ausente (`nick`) | texto | vacío | Vacío: sin cambios. {nick} es tu nick, por ejemplo {nick}\|away. Se recorta a lo que permite la red (algunas redes solo permiten 12 caracteres). |
+| Añadir al mensaje de ausencia cuándo me fui (`since`) | sí/no | no | Los demás lo ven en el /whois y en las respuestas automáticas de ausencia, por ejemplo «Ausente (desde el 12/03/2026 6:25 PM CET)». Usa la zona horaria de tu cuenta. |
+| Formato de la fecha (`date_format`) | opción | mdy | Opciones: `mdy` Mes/día/año (12/03/2026 6:25 PM), `dmy` Día/mes/año (03/12/2026 18:25). |
 
 **Ejemplo**
 
 ```
 Mensaje de ausencia: Vuelvo enseguida
 Nick mientras estás ausente: {nick}|away
+Añadir al mensaje de ausencia cuándo me fui: sí
 
+Los demás ven en el /whois: «Vuelvo enseguida (desde el 12/03/2026 6:25 PM CET)».
 Al volver, *status te resume: «Mientras no estabas: 3 mensaje(s) privado(s) y 2 mención(es) en #xbnc.»
 ```
 

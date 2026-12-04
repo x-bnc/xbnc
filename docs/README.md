@@ -1,4 +1,4 @@
-# xBNC 1.1.3 documentation
+# xBNC 1.1.4 documentation
 
 The same documentation, with search and in several languages, is published as the xBNC wiki, a website of its own that anyone can read without installing xBNC. The Spanish documentation is in [es/README.md](es/README.md). The guide for translators is [TRANSLATING.md](../TRANSLATING.md) and the list of changes is [CHANGELOG.md](../CHANGELOG.md).
 

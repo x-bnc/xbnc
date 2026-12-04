@@ -24,6 +24,7 @@
     "away_default": "Away",
     "away_summary": "While you were away: {0} private message(s) and {1} mention(s){2}.",
     "away_summary_in": " in {0}",
+    "away_since": "{0} (since {1})",
     "broadcast_notice": "[Administrator notice] {0}",
     "cert_no_external": "The server does not offer SASL EXTERNAL; using the certificate only.",
     "channel_users": "{0} ({1} users)",
@@ -1947,7 +1948,12 @@
     "iCloud needs an app-specific password: create it at account.apple.com, under Sign-In and Security. Server smtp.mail.me.com, STARTTLS on port 587, and your full iCloud address as the user name.": "iCloud needs an app-specific password: create it at account.apple.com, under Sign-In and Security. Server smtp.mail.me.com, STARTTLS on port 587, and your full iCloud address as the user name.",
     "Channel list:": "Channel list:",
     "Showing {shown} of {total} channels. To narrow it: /list >50 (channels with more than 50 people) or /list *word*.": "Showing {shown} of {total} channels. To narrow it: /list >50 (channels with more than 50 people) or /list *word*.",
-    "{total} channels.": "{total} channels."
+    "{total} channels.": "{total} channels.",
+    "Add when I left to the away message": "Add when I left to the away message",
+    "Others see it in /whois and in the automatic away replies, for example “Away (since 12/03/2026 6:25 PM CET)”. It uses the time zone of your account.": "Others see it in /whois and in the automatic away replies, for example “Away (since 12/03/2026 6:25 PM CET)”. It uses the time zone of your account.",
+    "Date format": "Date format",
+    "Month/day/year (12/03/2026 6:25 PM)": "Month/day/year (12/03/2026 6:25 PM)",
+    "Day/month/year (03/12/2026 18:25)": "Day/month/year (03/12/2026 18:25)"
   },
   "installer": {
     "unknown_option": "Unknown option: {0}",
@@ -2167,8 +2173,10 @@
     "ident_cloud_firewall": "If your provider has its own firewall (in its control panel), open TCP port 113 there too.",
     "ident_reconnect": "The networks already reconnected; new connections use it straight away.",
     "ident_off_done": "Done: idents through oidentd are off. oidentd is still installed.",
-    "opt_ident": "turn on idents through oidentd: each network answers with its own user name, without the ~ (installs oidentd and opens port 113; also later with scripts/ident.sh)",
-    "opt_ident_arg": "",
-    "upd_ident_hint": "oidentd is installed: to make each network answer with its own ident instead of xbnc, run: sudo ./scripts/ident.sh"
+    "upd_ident_hint": "Idents with oidentd could not be turned on. Try: sudo ./scripts/ident.sh",
+    "opt_no_ident": "do not set up idents with oidentd (by default each network answers with its own user name, without the ~; this installs oidentd if it is missing and opens port 113)",
+    "opt_no_ident_arg": "",
+    "ident_failed_install_goes_on": "Idents with oidentd could not be set up; xBNC works anyway (networks show the ident with a ~). Try later: sudo ./scripts/ident.sh",
+    "upd_ident_hint_install": "To make each network show its own ident without the ~, run: sudo ./scripts/ident.sh (it installs oidentd)."
   }
 }

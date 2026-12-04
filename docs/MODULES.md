@@ -2,7 +2,7 @@
 
 # Modules
 
-*Part of the xBNC 1.1.3 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.4 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 Modules are native xBNC features, built into the program, that are turned on and configured **per network**: in the panel (*Modules*), with the API or from IRC with `/msg *status`. Changes apply at once, without reconnecting. Every setting is validated (types, ranges, lengths, no control characters). Passwords and keys are stored encrypted and the panel never shows them again: to change them, type them again.
 
@@ -280,13 +280,17 @@ Marks you away when you close all your clients and, when you come back, sums up 
 | Wait before marking you away (seconds) (`delay`) | number (0–3600) | 60 |   |
 | When I come back, tell me about private messages and mentions received (`summary`) | yes/no | yes |   |
 | Nick while you are away (`nick`) | text | empty | Empty: unchanged. {nick} is your nick, for example {nick}\|away. It is cut to what the network allows (some networks allow only 12 characters). |
+| Add when I left to the away message (`since`) | yes/no | no | Others see it in /whois and in the automatic away replies, for example “Away (since 12/03/2026 6:25 PM CET)”. It uses the time zone of your account. |
+| Date format (`date_format`) | choice | mdy | Options: `mdy` Month/day/year (12/03/2026 6:25 PM), `dmy` Day/month/year (03/12/2026 18:25). |
 
 **Example**
 
 ```
 Away message: Back soon
 Nick while you are away: {nick}|away
+Add when I left to the away message: yes
 
+Others see in /whois: “Back soon (since 12/03/2026 6:25 PM CET)”.
 When you return, *status sums up: “While you were away: 3 private message(s) and 2 mention(s) in #xbnc.”
 ```
 

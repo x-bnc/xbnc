@@ -1,6 +1,6 @@
 # Instalación y primeros pasos
 
-*Parte de la documentación de xBNC 1.1.3. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.4. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Instalación](#install)
 - [Guía paso a paso para principiantes](#beginner-guide)
@@ -34,16 +34,16 @@ cd xbnc
 sudo ./scripts/install.sh
 ```
 
-Eso es todo. Cuando el clon es exactamente una versión publicada (por ejemplo `git clone --branch v1.1.3 …`, o `main` justo después de una versión) y no tiene cambios locales, el instalador descarga de GitHub Releases el programa ya compilado de esa versión, comprobado con su `SHA256SUMS`, y no se compila nada. Si no, lo compila en tu servidor: instala las herramientas de compilación y Rust, compila xBNC (varios minutos; más en un VPS pequeño) y lo instala. Si nunca has montado un servidor, sigue la [guía paso a paso](#beginner-guide).
+Eso es todo. Cuando el clon es exactamente una versión publicada (por ejemplo `git clone --branch v1.1.4 …`, o `main` justo después de una versión) y no tiene cambios locales, el instalador descarga de GitHub Releases el programa ya compilado de esa versión, comprobado con su `SHA256SUMS`, y no se compila nada. Si no, lo compila en tu servidor: instala las herramientas de compilación y Rust, compila xBNC (varios minutos; más en un VPS pequeño) y lo instala. Si nunca has montado un servidor, sigue la [guía paso a paso](#beginner-guide).
 
 <a id="install-zip"></a>
 
 ### Con el .zip de una versión
 
-Cada versión estable publicada en [GitHub Releases](https://github.com/x-bnc/xbnc/releases) tiene también un `.zip` con el programa ya compilado para PC y servidores de 64 bits (x86\_64, lo normal en un VPS), en `bin/` y comprobado con `bin/SHA256SUMS`. Funciona en cualquier distribución de 2019 en adelante (glibc 2.28 o posterior) y no hay que compilar nada:
+Cada versión estable publicada en [GitHub Releases](https://github.com/x-bnc/xbnc/releases) tiene también un `.zip` con el programa ya compilado para PC y servidores de 64 bits (x86\_64, lo normal en un VPS) y para ARM de 64 bits (aarch64: Raspberry Pi 3, 4, 5 y Zero 2 con el sistema de 64 bits, VPS ARM), en `bin/` y comprobado con `bin/SHA256SUMS`. Funciona en cualquier distribución de 2019 en adelante (glibc 2.28 o posterior) y no hay que compilar nada:
 
 ```sh
-unzip xbnc-1.1.3.zip && cd xbnc
+unzip xbnc-1.1.4.zip && cd xbnc
 sudo ./scripts/install.sh
 ```
 
@@ -118,7 +118,7 @@ Abre el panel, escribe el código y crea el primer administrador (será superadm
 | `--single-port N` | Un solo puerto para el panel e IRC con SSL: https://DIRECCIÓN:N en el navegador y el mismo puerto en el cliente IRC. Los navegadores rechazan algunos puertos (6667, 6697…); el 8443 funciona. |
 | `--dcc-ports A-B\|off` | Puertos para los envíos por DCC, escritos en \[dcc\] y abiertos en el cortafuegos (50000-50100 por defecto); off los deja cerrados. |
 | `--plain-port N\|off` | Puerto IRC sin SSL, solo red local (6667 por defecto); off lo quita. |
-| `--ident` | Ident con oidentd: cada red responde con el nombre de usuario que tiene puesto, sin la ~ (instala oidentd y abre el puerto 113). Mira [Ident](#install-ident). |
+| `--no-ident` | No configurar los ident con oidentd. Por defecto el instalador lo hace: cada red responde con el nombre de usuario que tiene puesto, sin la ~ (instala oidentd si falta, o configura el que ya hay, y abre el puerto 113). Mira [Ident](#install-ident). |
 | `--no-firewall` | No abrir puertos en ufw o firewalld. |
 | `--reconfigure` | Rehacer la configuración y el certificado de una instalación existente (guarda una copia de la anterior). No toca usuarios, redes ni historial. |
 | `--binary RUTA` | Binario que instalar. Por defecto, el ya compilado de bin/ para esta máquina, o se compila si no hay ninguno. |
@@ -177,14 +177,20 @@ sudo ./scripts/install.sh --domain bnc.ejemplo.org --letsencrypt tu@correo.org -
 
 ### Ident (oidentd)
 
-Los servidores IRC preguntan al servidor ident de tu máquina (puerto 113) de quién es cada conexión. Si no hay ninguno, muestran el nombre de usuario que envía xBNC con una `~` delante (`~luis@…`). Con oidentd solo, todas las conexiones salen como `xbnc`, el usuario de sistema con el que funciona xBNC. Para que salga el nombre de usuario de cada red, sin la `~` (`luis@…`), activa el ident:
+Los servidores IRC preguntan al servidor ident de tu máquina (puerto 113) de quién es cada conexión. Si no hay ninguno, muestran el nombre de usuario que envía xBNC con una `~` delante (`~luis@…`). Con oidentd solo, todas las conexiones salen como `xbnc`, el usuario de sistema con el que funciona xBNC. xBNC hace que cada red muestre el nombre de usuario que tiene puesto, sin la `~` (`luis@…`):
+
+- **Instalaciones nuevas:** el instalador lo configura solo (salvo que añadas `--no-ident`).
+- **Actualizaciones:** si oidentd está instalado, `update.sh` lo activa solo. Si no lo está, te indica el comando.
+- **A mano**, en cualquier momento:
 
 ```sh
 sudo ./scripts/ident.sh          # activarlo (instala oidentd si falta)
 sudo ./scripts/ident.sh --off    # desactivarlo (oidentd sigue instalado)
 ```
 
-- Instala oidentd si no está y respeta el que ya tengas, tanto si funciona como servicio como si lo arranca su socket.
+Qué hace:
+
+- Instala oidentd si no está y respeta el que ya tengas, tanto si funciona como servicio como si lo arranca su socket (entonces es systemd quien tiene el puerto 113 para él).
 - Añade a `/etc/oidentd.conf` un bloque, entre marcas `xBNC`, que deja al usuario `xbnc` responder por sus propias conexiones, y añade `[ident]` a `xbnc.toml`. El resto de los dos archivos no se toca, y se guarda una copia de cada uno (`.bak-FECHA`).
 - xBNC escribe en `/var/lib/xbnc/.oidentd.conf` una regla por cada conexión a un servidor IRC, con el ident (nombre de usuario) de esa red, y la quita cuando la conexión se cierra. La carpeta pasa a 0711 para que oidentd pueda abrir ese archivo; todo lo de dentro sigue siendo privado.
 - Abre el puerto 113 en ufw. Si tu proveedor tiene un firewall propio en su panel, abre allí también el puerto TCP 113.

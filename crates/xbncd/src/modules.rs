@@ -116,6 +116,9 @@ const fn lines(key: &'static str, max_lines: usize, max_len: usize) -> Setting {
     }
 }
 
+/// Order of the date in the away message: month first or day first.
+const AWAY_DATE_FORMATS: &[&str] = &["mdy", "dmy"];
+
 pub const MODULES: &[ModuleInfo] = &[
     ModuleInfo {
         id: "keepnick",
@@ -130,6 +133,8 @@ pub const MODULES: &[ModuleInfo] = &[
             int("delay", 0, 3600, "60"),
             b("summary", "true"),
             text("nick", 30, ""),
+            b("since", "false"),
+            choice("date_format", AWAY_DATE_FORMATS, "mdy"),
         ],
     },
     ModuleInfo {
@@ -1148,6 +1153,11 @@ pub struct AwayCfg {
     pub summary: bool,
     /// Nick while away; `{nick}` is the usual nick ("{nick}|away").
     pub nick: String,
+    /// Adds when the user left to the away message.
+    pub since: bool,
+    /// Day/month order of that date: month first (12/03/2026 6:25 PM) or
+    /// day first (03/12/2026 18:25).
+    pub day_first: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -1215,6 +1225,8 @@ impl NetModules {
                         delay: int_of(c, "delay").max(0) as u64,
                         summary: bool_of(c, "summary"),
                         nick: str_of(c, "nick").trim().to_string(),
+                        since: bool_of(c, "since"),
+                        day_first: str_of(c, "date_format") == "dmy",
                     })
                 }
                 "autoop" => {

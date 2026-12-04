@@ -76,9 +76,14 @@ sleep 3
 if systemctl is-active --quiet xbnc; then
     say upd_complete "$NEW_VERSION"
     # oidentd answers for xBNC's connections with the system user (xbnc)
-    # until ident.sh lets each network answer with its own user name.
-    if command -v oidentd >/dev/null && ! grep -q '^\[ident\]' /etc/xbnc/xbnc.toml 2>/dev/null; then
-        note 2 upd_ident_hint
+    # until ident.sh lets each network answer with its own user name: with
+    # oidentd installed, turn it on now. Without oidentd, only say how.
+    if ! grep -q '^\[ident\]' /etc/xbnc/xbnc.toml 2>/dev/null; then
+        if command -v oidentd >/dev/null; then
+            bash "$SRC_DIR/scripts/ident.sh" || note 2 upd_ident_hint
+        else
+            note 2 upd_ident_hint_install
+        fi
     fi
     exit 0
 fi

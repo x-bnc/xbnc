@@ -1,6 +1,6 @@
 # Proyecto
 
-*Parte de la documentación de xBNC 1.1.3. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.4. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Novedades](#changelog)
 - [Hoja de ruta](#roadmap)
@@ -12,14 +12,25 @@
 
 ## Novedades
 
-xBNC 1.1.3, publicada el 3 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.4, publicada el 3 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
 
-Versión de mantenimiento: en servidores con oidentd, las redes muestran el ident que puso cada usuario, sin la `~`. Actualizar desde la 1.1.2 no necesita nada especial; el ident sigue desactivado hasta que lo actives.
+Versión de mantenimiento. Actualizar desde la 1.1.3 no necesita nada especial.
+
+### Añadido
+
+- **Ausente desde cuándo.** El módulo de ausencia automática puede añadir al mensaje de ausencia cuándo te fuiste, en la zona horaria de tu cuenta: «Ausente (desde el 12/03/2026 6:25 PM CET)». Mes/día/año por defecto, o día/mes/año (03/12/2026 18:25). Desactivado por defecto.
+- **Programa ya compilado para ARM de 64 bits** (Raspberry Pi 3, 4, 5 y Zero 2 con el sistema de 64 bits, VPS ARM) en el .zip, junto al de x86\_64. Instalar y actualizar en esas máquinas ya no compila xBNC: tarda segundos, como en un PC o un VPS.
+- **Botón de descarga** en la web, que lleva siempre a la última versión publicada.
+- Wiki, guías para principiantes: certificado verificado (de la IP a un dominio), tu propio host con DNS inverso, y qué revisar cuando tu cliente IRC no conecta.
+
+### Cambiado
+
+- **Los ident se configuran solos.** El instalador configura oidentd (lo instala si falta, o configura el que ya hay) para que cada red muestre el ident que tiene puesto, sin la `~`; `--no-ident` lo omite. `update.sh` lo activa cuando oidentd está instalado.
+- La sección de GitHub Sponsors queda oculta hasta que estén listas las otras formas de apoyar el proyecto.
 
 ### Corregido
 
-- Con oidentd en el servidor, todas las conexiones salían con el ident `xbnc` (el usuario de sistema con el que funciona xBNC) en lugar del que tiene puesto la red. Con el ident activado, xBNC le dice a oidentd el ident de cada conexión, así que las redes muestran `luis@…` sin la `~`. Se activa con `sudo ./scripts/ident.sh` (o `--ident` en el instalador): instala oidentd si falta, respeta el que ya tengas y solo cambia lo necesario, con copia de cada archivo. `sudo ./scripts/ident.sh --off` lo deja todo como estaba. `update.sh` lo indica cuando encuentra oidentd.
-- `install.sh --reconfigure` conserva la sección `[ident]`.
+- `scripts/ident.sh` se paraba con «Otro programa responde en el puerto 113» cuando oidentd lo arranca su socket de systemd (systemd tiene el puerto para él).
 
 <a id="roadmap"></a>
 
@@ -27,7 +38,6 @@ Versión de mantenimiento: en servidores con oidentd, las redes muestran el iden
 
 Lo que viene, sin un orden fijo. Puede cambiar según lo que pida la gente: propón ideas o vota las que ya hay en las [issues](https://github.com/x-bnc/xbnc/issues).
 
-- **Programa preparado para ARM** (Raspberry Pi, VPS ARM). Hoy el instalador lo compila en esas máquinas, y tarda más.
 - **El catálogo oficial firmado de plugins activado**, para que los arreglos de plugins y los plugins nuevos lleguen a todos los servidores sin esperar a una nueva versión de xBNC.
 - **Más canales de avisos**: ntfy, Gotify y Pushover.
 - **Chat del panel**: vista previa de enlaces e imágenes (opcional, con límites de tamaño), el indicador de «escribiendo» y mensajes de varias líneas (IRCv3).
