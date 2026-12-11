@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { NavLink, Link, useLocation } from "react-router-dom";
-import { Home, Network as NetIcon, Users, ShieldCheck, SlidersHorizontal, UserCircle, LogOut, Moon, Sun, Menu, Plus, Puzzle, Blocks, MessagesSquare, AtSign } from "lucide-react";
+import { Home, Network as NetIcon, Users, ShieldCheck, SlidersHorizontal, UserCircle, LogOut, Moon, Sun, Menu, Plus, Puzzle, Blocks, MessagesSquare, AtSign, Heart } from "lucide-react";
 import { useLive } from "../lib/live";
+import { api } from "../lib/api";
 import { useMe, useSession } from "../lib/session";
 import { colorFor, roleLabel } from "../lib/format";
 import { Avatar } from "./ui";
@@ -56,6 +57,23 @@ export function Layout({ children }: { children: ReactNode }) {
   useEffect(() => setOpen(false), [loc.pathname]);
 
   const p = me.permissions;
+  // Superadministrators: plugins new in the catalogue or with a new version.
+  const [pluginNews, setPluginNews] = useState(0);
+  useEffect(() => {
+    if (!p.edit_settings) return;
+    const load = () =>
+      api
+        .get<{ new: string[]; updates: string[] }>("/plugins/catalog-news")
+        .then((n) => setPluginNews(n.new.length + n.updates.length))
+        .catch(() => {});
+    load();
+    const every = window.setInterval(load, 30 * 60 * 1000);
+    window.addEventListener("xbnc-catalog-seen", load);
+    return () => {
+      window.clearInterval(every);
+      window.removeEventListener("xbnc-catalog-seen", load);
+    };
+  }, [p.edit_settings]);
   const networks = live.frame?.networks ?? [];
   const mine = networks.filter((n) => n.owner === me.user.username);
 
@@ -80,6 +98,11 @@ export function Layout({ children }: { children: ReactNode }) {
       </NavLink>
       <NavLink to="/plugins" className="nav-link">
         <Blocks size={19} /> {t("Plugins")}
+        {pluginNews > 0 && (
+          <span className="badge badge-accent nav-count" title={t("New plugins or new versions in the catalog")}>
+            {pluginNews}
+          </span>
+        )}
       </NavLink>
 
       <div className="nav-group">{t("Your networks")}</div>
@@ -139,6 +162,10 @@ export function Layout({ children }: { children: ReactNode }) {
           xBNC v{VERSION} -{" "}
           <a href="https://xbnc.org" target="_blank" rel="noopener noreferrer">
             https://xbnc.org
+          </a>
+          <br />
+          <a className="credit-support" href="https://xbnc.org/#sponsor" target="_blank" rel="noopener noreferrer">
+            <Heart size={12} aria-hidden="true" /> {t("Support xBNC")}
           </a>
         </p>
       </div>

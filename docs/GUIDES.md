@@ -2,7 +2,7 @@
 
 # Beginner guides
 
-*Part of the xBNC 1.1.4 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.5 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 Short guides for the things people ask about most, in the order that works. Each one takes a few minutes.
 
@@ -134,8 +134,23 @@ What IRC shows after the `@` (`luis@bnc.example.org`) is not set by xBNC or by y
 4. Reconnect: `/msg *status jump`.
 
 - **One IP, one name.** Everything that connects from that IP shows the same name. If the server sends its own e-mail, mail servers also check that name.
-- **Several IPs** (extra IPv4 or IPv6 addresses, each with its own PTR): an administrator chooses which one each network uses with `/msg *status setbindhost IP`, or for all the user's networks with `setuserbindhost`.
+- **Several IPs** (extra IPv4 or IPv6 addresses, each with its own PTR): an administrator chooses which one each network uses with `/msg *status setbindhost IP`, or for all the user's networks with `setuserbindhost`. The name works too: `/msg *status setbindhost bnc.example.org` uses the address of this server that the name points to (it is resolved on every connection). The name alone does not change the host: other people see the PTR of that address.
 - **The network's vhost** (`HostServ`, the `+x` of X or Q…) is given by each network and hides the real host. Both can be used together.
+
+<a id="guide-ipv6"></a>
+
+### IPv6: clients and networks over IPv6
+
+If your server has an IPv6 address, xBNC can use it in both directions: your IRC clients and the panel can reach xBNC over IPv6, and xBNC can connect to the networks over IPv6 with its own name. The examples use `bnc.example.org` and `2001:db8::1`: put your own name and address.
+
+1. **xBNC listens on IPv6.** In `/etc/xbnc/xbnc.toml`, change `0.0.0.0` to `[::]` in the `address` of `[[listen]]` and of `[web]`, for example `address = "[::]:6697"`. On Linux, `[::]` takes IPv4 and IPv6 at the same time (check that `sysctl net.ipv6.bindv6only` says `0`, the usual value). Restart: `sudo systemctl restart xbnc`, and check it with `ss -ltn | grep 6697`, which shows `[::]:6697`.
+2. **The name clients use has an AAAA record.** In the DNS of your domain, add an **AAAA** record to `bnc.example.org` with the IPv6 address, next to its A record. Check it: `dig +short AAAA bnc.example.org` answers `2001:db8::1`. If Nginx serves the panel (installation with a domain), it already listens on IPv6 (`listen [::]:443`); with another web server, make it listen on IPv6 too, or clients that prefer IPv6 cannot open the panel.
+3. **The firewalls let IPv6 in.** ufw opens IPv6 together with IPv4 when `IPV6=yes` is in `/etc/default/ufw` (the default). Your provider's firewall usually has separate IPv6 rules: open the same ports there (IRC, panel and 113).
+4. **Test from your computer**, if it has IPv6: `nc -6 -vz bnc.example.org 6697` says *succeeded*. *Connection refused* means xBNC is not listening on IPv6 (step 1); no answer at all means a firewall (step 3).
+5. **Your own host over IPv6 (PTR).** To show a name instead of the address when xBNC connects to a network over IPv6, set the reverse DNS of the IPv6 address in your provider's control panel, as in [the vhost guide](#guide-vhost): `dig +short -x 2001:db8::1` answers `bnc.example.org.` and that name has the AAAA record of step 2. Then choose that address for the network: `/msg *status setbindhost 2001:db8::1` (or `setuserbindhost` for all of a user's networks), and `/msg *status jump`.
+6. **Ident over IPv6.** The network asks for the ident at the address the connection comes from, so with IPv6 it asks at `2001:db8::1` port 113. oidentd answers on IPv4 and IPv6; open TCP port 113 for IPv6 as well (step 3). A `/whois` of your nick shows `luis@bnc.example.org`.
+
+The network must accept IPv6 too: if its name has no AAAA record, xBNC connects to it over IPv4, whatever the bindhost.
 
 <a id="guide-cannot-connect"></a>
 

@@ -2,7 +2,28 @@
 
 Traducción al español de [CHANGELOG.md](CHANGELOG.md). Las versiones anteriores a la 1.0.0 fueron de desarrollo y no se publicaron; su historial está en `CHANGELOG.md` (en inglés).
 
-## [1.1.4] - 2026-12-03
+## [1.1.5] - 2026-12-09
+
+Versión de mantenimiento. Actualizar desde la 1.1.4 no necesita nada especial.
+
+### Añadido
+
+- **El catálogo oficial de plugins, activo para todos.** xBNC trae la dirección y la clave pública del catálogo, así que *Plugins → Catálogo* muestra los plugins de [xbnc-plugins](https://x-bnc.github.io/xbnc-plugins/) y los mantiene al día sin tocar `xbnc.toml`. `[catalog] enabled = false` lo apaga; un `[catalog]` con `url` y `public_key` sigue usando otro catálogo, y las líneas que se añadían en la 1.1.4 siguen funcionando.
+- **Aviso de plugins nuevos.** Un número junto a *Plugins* en el menú dice cuántos plugins del catálogo son nuevos o tienen versión nueva; el catálogo los marca y el número se quita al abrirlo.
+- **Apoya el proyecto:** donaciones con PayPal, en la web, en la wiki, en el README y con un enlace pequeño en el pie del panel.
+- `*status setbindhost` y `setuserbindhost` aceptan también un nombre de este servidor (por ejemplo `setbindhost bnc.example.org`), no solo una dirección IP. El nombre se resuelve en cada conexión, y con dirección IPv4 e IPv6 cada servidor usa la de su familia.
+- Wiki: una guía de IPv6 (xBNC escuchando en IPv6, el registro AAAA, el DNS inverso y el ident por IPv6).
+
+### Cambiado
+
+- `update.sh` configura los ident igual que el instalador: instala oidentd si falta, o usa el que ya hay. `--no-ident` lo omite.
+- Los secretos guardados en *Notificaciones* (token del bot de Telegram, token de WhatsApp, contraseña del correo) se muestran como un campo vacío con sus últimos caracteres, así que pegar uno nuevo lo sustituye entero en vez de añadirse al anterior.
+
+### Corregido
+
+- Wiki: la firma del catálogo se publica como `index.json.sig`, no `index.sig`.
+
+## [1.1.4] - 2026-12-04
 
 Versión de mantenimiento. Actualizar desde la 1.1.3 no necesita nada especial.
 

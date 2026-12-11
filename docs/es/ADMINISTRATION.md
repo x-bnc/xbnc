@@ -1,6 +1,6 @@
 # Administración
 
-*Parte de la documentación de xBNC 1.1.4. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.5. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Línea de comandos](#cli)
 - [Alertas y monitorización](#monitoring)
@@ -77,7 +77,7 @@ sudo systemctl reload xbnc
 | Script | Uso |
 | --- | --- |
 | `scripts/install.sh` | Instala o reconfigura el servicio (ver [Instalación](INSTALL.md#install)). |
-| `scripts/update.sh [--binary RUTA] [--build]` | Actualiza el binario con copia previa y vuelta atrás automática. Después de git pull usa el programa que corresponde al código nuevo; --build obliga a compilar (ver [Instalación](INSTALL.md#install)). |
+| `scripts/update.sh [--binary RUTA] [--build] [--no-ident]` | Actualiza el binario con copia previa y vuelta atrás automática. Después de git pull usa el programa que corresponde al código nuevo; --build obliga a compilar; --no-ident no toca oidentd (ver [Instalación](INSTALL.md#install)). |
 | `scripts/prereqs.sh [--check]` | Instala lo necesario para compilar xBNC (herramientas y Rust), o con --check solo dice qué falta. |
 | `scripts/backup.sh [CARPETA] [--keep N]` | Copia en caliente: base de datos, clave secreta y /etc/xbnc en un .tar.gz 0600 (en /var/backups/xbnc, conserva 14). |
 | `scripts/restore.sh ARCHIVO [--with-config] [--yes]` | Restaura una copia de backup.sh. Guarda los ficheros actuales como \*.pre-restore-FECHA. |

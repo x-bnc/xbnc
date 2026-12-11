@@ -2,7 +2,7 @@
 
 # Configuration (xbnc.toml)
 
-*Part of the xBNC 1.1.4 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.5 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 `/etc/xbnc/xbnc.toml` only holds process settings: users, networks and channels are in the database. The installer creates it for you. After editing it: `sudo xbncd check-config` and `sudo systemctl restart xbnc`. An unknown key is an error, so that a typo does not go unnoticed. What you set in *Settings* in the panel takes priority over `[history]` and `[limits]`.
 
@@ -127,10 +127,13 @@
 
 ### \[catalog\] (remote plugin catalogue)
 
+Without this section xBNC uses the official catalogue ([x-bnc.github.io/xbnc-plugins](https://x-bnc.github.io/xbnc-plugins/)), whose public key comes inside xBNC. Only set it to turn the catalogue off or to use another one.
+
 | Key | Default | What it does |
 | --- | --- | --- |
-| `url` | — | https:// address of the JSON index. |
-| `public_key` | — | Ed25519 public key (base64) that signs the index. |
+| `enabled` | true | false turns the remote catalogue off: no checks, no automatic updates and no notices of new plugins. The 18 built-in official plugins stay. |
+| `url` | the official one | https:// address of the JSON index of another catalogue. It goes together with public\_key. |
+| `public_key` | the official one | Ed25519 public key (base64) that signs the index of that catalogue. |
 
 ### \[ident\] (idents through oidentd)
 
@@ -214,7 +217,7 @@ bind_dn = "uid={username},ou=people,dc=example,dc=org"
 [updates]
 repository = "owner/xbnc"
 
-[catalog]
+[catalog]                 # only for a catalogue other than the official one
 url = "https://plugins.example.org/index.json"
 public_key = "BASE64..."
 ```

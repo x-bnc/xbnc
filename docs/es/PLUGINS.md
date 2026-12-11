@@ -1,6 +1,6 @@
 # Plugins
 
-*Parte de la documentación de xBNC 1.1.4. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.5. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Plugins](#plugins)
 - [Escribir plugins](#plugin-development)
@@ -13,7 +13,7 @@ Los plugins añaden funciones para todo el canal. Se ejecutan en **WebAssembly, 
 
 1. Los **18 plugins oficiales vienen instalados**: xBNC instala los que faltan al arrancar por primera vez y después de cada actualización, y actualiza los que tengan una versión antigua (o la misma versión con un arreglo). Quedan desactivados en todas las redes. Uno que un superadministrador desinstala a propósito no vuelve hasta la siguiente versión de xBNC (o hasta que se instala de nuevo desde *Plugins → Catálogo*).
 2. Un **superadministrador** puede instalar otros desde el catálogo remoto o subiendo un fichero `.wasm`, y aprueba los sitios web de los plugins que salen a internet («Sitios a los que puede conectarse»). Los de los oficiales (títulos de enlaces, el tiempo y noticias) vienen aprobados, y ahí se puede bloquear cualquiera.
-3. Cuando el catálogo oficial firmado está activo, xBNC lo consulta una vez al día y actualiza los plugins instalados que tengan allí una versión más nueva (conservan sus ajustes). Antes de instalar nada se comprueban la firma del índice (Ed25519) y el SHA-256 de cada fichero.
+3. El **catálogo oficial firmado** está activo por defecto. xBNC lo consulta una vez al día y actualiza los plugins instalados que tengan allí una versión más nueva (conservan sus ajustes). Antes de instalar nada se comprueban la firma del índice (Ed25519) y el SHA-256 de cada fichero. Cuando hay plugins nuevos o versiones nuevas, aparece un número junto a *Plugins* en el menú y el catálogo los marca; se quita al abrir el catálogo. `[catalog] enabled = false` lo apaga (mira [Configuración](CONFIGURATION.md#configuration)).
 4. Cada usuario los activa en sus redes desde *Módulos*, en la sección Plugins, y ajusta su configuración.
 5. Contestan en tu idioma de xBNC (o en el del ajuste «Idioma») y funcionan también con tus propios mensajes. Los oficiales hablan inglés y español; en otro idioma responden en inglés.
 
@@ -805,7 +805,7 @@ sudo cp hola.wasm hola.json /var/lib/xbnc/plugins/dev/
 
 ### Publicar un catálogo propio
 
-Además de los oficiales, xBNC puede ofrecer los plugins de un catálogo remoto firmado (`[catalog]` en `xbnc.toml`). El índice es un JSON `{"plugins": [{"id", "version", "url", "sha256", "size", "manifest"}]}` y su firma Ed25519 en base64 se publica en `índice.sig`. Cada plugin se comprueba contra el SHA-256 firmado antes de instalarlo.
+Además de los oficiales, xBNC puede ofrecer los plugins de un catálogo remoto firmado (`[catalog]` en `xbnc.toml`). El índice es un JSON `{"plugins": [{"id", "version", "url", "sha256", "size", "manifest"}]}` y su firma Ed25519 en base64 se publica a su lado como `index.json.sig` (la dirección del índice más `.sig`). Cada plugin se comprueba contra el SHA-256 firmado antes de instalarlo.
 
 ```sh
 xbncd plugin catalog-keygen -o catalogo.key        # una vez; la pública va en [catalog] public_key

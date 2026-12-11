@@ -33,10 +33,12 @@ xbnc_language_exists "${LANGUAGE:-x}" || LANGUAGE=en
 xbnc_load_texts "$LANGUAGE"
 BINARY=""
 FORCE_BUILD=0
+IDENT=1   # --no-ident: leave idents (oidentd) as they are
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --binary) BINARY="$2"; shift 2 ;;
         --build) FORCE_BUILD=1; shift ;;
+        --no-ident) IDENT=0; shift ;;
         --language) shift 2 ;;
         -h|--help) say upd_usage_sudo_binary_path_build "$0"; exit 0 ;;
         *) die upd_unknown_option "$1" ;;
@@ -75,15 +77,11 @@ systemctl start xbnc
 sleep 3
 if systemctl is-active --quiet xbnc; then
     say upd_complete "$NEW_VERSION"
-    # oidentd answers for xBNC's connections with the system user (xbnc)
-    # until ident.sh lets each network answer with its own user name: with
-    # oidentd installed, turn it on now. Without oidentd, only say how.
-    if ! grep -q '^\[ident\]' /etc/xbnc/xbnc.toml 2>/dev/null; then
-        if command -v oidentd >/dev/null; then
-            bash "$SRC_DIR/scripts/ident.sh" || note 2 upd_ident_hint
-        else
-            note 2 upd_ident_hint_install
-        fi
+    # Each network answers ident queries with its own user name: ident.sh
+    # installs oidentd if it is missing, or sets up the one already there.
+    # A failure here does not undo the update (xBNC works without it).
+    if [[ $IDENT -eq 1 ]] && ! grep -q '^\[ident\]' /etc/xbnc/xbnc.toml 2>/dev/null; then
+        bash "$SRC_DIR/scripts/ident.sh" || note 2 upd_ident_hint
     fi
     exit 0
 fi

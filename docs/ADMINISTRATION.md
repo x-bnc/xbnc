@@ -1,6 +1,6 @@
 # Administration
 
-*Part of the xBNC 1.1.4 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.5 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Command line](#cli)
 - [Alerts and monitoring](#monitoring)
@@ -78,7 +78,7 @@ sudo systemctl reload xbnc
 | Script | Use |
 | --- | --- |
 | `scripts/install.sh` | Installs or reconfigures the service (see [Installation](INSTALL.md#install)). |
-| `scripts/update.sh [--binary PATH] [--build]` | Updates the binary with a backup first and automatic rollback. After git pull it uses the program that matches the new code; --build forces building (see [Installation](INSTALL.md#install)). |
+| `scripts/update.sh [--binary PATH] [--build] [--no-ident]` | Updates the binary with a backup first and automatic rollback. After git pull it uses the program that matches the new code; --build forces building; --no-ident leaves oidentd alone (see [Installation](INSTALL.md#install)). |
 | `scripts/prereqs.sh [--check]` | Installs what is needed to build xBNC (build tools and Rust), or with --check only says what is missing. |
 | `scripts/backup.sh [FOLDER] [--keep N]` | Live backup: database, secret key and /etc/xbnc in a 0600 .tar.gz (in /var/backups/xbnc, keeps 14). |
 | `scripts/restore.sh ARCHIVE [--with-config] [--yes]` | Restores a backup.sh copy. Keeps the current files as \*.pre-restore-DATE. |

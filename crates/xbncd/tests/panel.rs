@@ -236,6 +236,21 @@ async fn panel_chat_mentions_and_channel_history() {
         .call("PUT", "/api/v1/me/notifications", json!({"enabled": true, "telegram_token": "…cret", "telegram_chat": "42", "push": false}))
         .await;
     assert_eq!(s, 200);
+    // A new token pasted after the hint is refused (it used to keep the old one).
+    let (s, v) = http
+        .call("PUT", "/api/v1/me/notifications", json!({"enabled": true, "telegram_token": "…cret456:newtoken", "telegram_chat": "42", "push": false}))
+        .await;
+    assert_eq!(s, 400, "{v}");
+    assert_eq!(
+        v["message"],
+        "Bot token: empty the field and paste the whole token"
+    );
+    // A whole new token replaces it.
+    let (s, v) = http
+        .call("PUT", "/api/v1/me/notifications", json!({"enabled": true, "telegram_token": "456:anothertoken", "telegram_chat": "42", "push": false}))
+        .await;
+    assert_eq!(s, 200, "{v}");
+    assert_eq!(v["settings"]["telegram_token"], "…oken");
     let (_, k) = http.call("GET", "/api/v1/push/key", Value::Null).await;
     assert_eq!(k["public_key"].as_str().unwrap().len(), 87, "{k}");
     let (s, _) = http
@@ -401,6 +416,16 @@ async fn plugin_catalog_one_click_install() {
         .call("POST", "/api/v1/plugins/catalog/nope", Value::Null)
         .await;
     assert_eq!(st, 404);
+    // The menu count: with the remote catalogue off there is nothing new.
+    let (st, n) = http
+        .call("GET", "/api/v1/plugins/catalog-news", Value::Null)
+        .await;
+    assert_eq!(st, 200, "{n}");
+    assert_eq!(n, json!({"new": [], "updates": []}));
+    let (st, _) = http
+        .call("POST", "/api/v1/plugins/catalog-news", Value::Null)
+        .await;
+    assert_eq!(st, 200);
 }
 
 /// A tiny SMTP server; returns the port and every message (whole sessions).

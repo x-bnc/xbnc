@@ -2,7 +2,7 @@
 
 # API REST
 
-*Parte de la documentación de xBNC 1.1.4. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.5. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Todo lo que hace el panel está en la API. Base: `/api/v1`, en la misma dirección que el panel. Formato JSON; los errores son `{"error": "código", "message": "texto"}` con el código HTTP adecuado. La especificación OpenAPI 3.1 está en `GET /api/v1/openapi.json` (y en `docs/openapi.json`); un test comprueba que documenta todas las rutas.
 
@@ -153,6 +153,8 @@ curl -s -b jar -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `POST` | `/plugins/inspect` | Comprobar un .wasm sin instalarlo. | superadmin, sesión |
 | `PATCH, DELETE` | `/plugins/{id}` | {enabled} en el servidor y dominios aprobados; desinstalar. | superadmin, sesión |
 | `GET` | `/plugins/catalog` | Catálogo: plugins oficiales y catálogo remoto firmado. | sesión o token |
+| `GET` | `/plugins/catalog-news` | Plugins del catálogo nuevos o con versión nueva: {"new": \[ids\], "updates": \[ids\]}. | editar ajustes, solo sesión |
+| `POST` | `/plugins/catalog-news` | Marca como vistos los plugins nuevos del catálogo. | editar ajustes, solo sesión |
 | `POST` | `/plugins/catalog/{id}` | Instalar del catálogo con un clic. | superadmin, sesión |
 | `GET, PUT` | `/plugins/dev` | Modo desarrollo: estado y carpeta; activar o desactivar. | superadmin, sesión |
 | `GET` | `/plugins/logs` | WebSocket con el registro de los plugins: últimas líneas y las nuevas. | superadmin, sesión |

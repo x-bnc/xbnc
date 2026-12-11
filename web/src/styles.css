@@ -1629,6 +1629,15 @@ mark {
 .credit a:hover {
   color: var(--ink-2, inherit);
 }
+.credit a.credit-support {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+}
+.credit a.credit-support:hover {
+  text-decoration: underline;
+}
 .auth-main .credit {
   width: min(400px, 100%);
   margin-top: 14px;
@@ -2115,4 +2124,11 @@ mark {
 }
 .raw-out span {
   color: var(--accent, #2b50ff);
+}
+
+/* Count next to a menu entry (new plugins in the catalogue). */
+.nav-count {
+  margin-left: auto;
+  min-width: 1.5em;
+  text-align: center;
 }

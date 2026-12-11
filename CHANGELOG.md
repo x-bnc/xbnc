@@ -2,6 +2,27 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [1.1.5] - 2026-12-09
+
+A patch release. Updating from 1.1.4 needs nothing special.
+
+### Added
+
+- **The official plugin catalogue is on for everyone.** xBNC comes with the catalogue's address and public key, so *Plugins → Catalog* lists the plugins of [xbnc-plugins](https://x-bnc.github.io/xbnc-plugins/) and keeps them updated without editing `xbnc.toml`. `[catalog] enabled = false` turns it off; a `[catalog]` with `url` and `public_key` still uses another catalogue, and the lines added for 1.1.4 keep working.
+- **Notice of new plugins.** A number next to *Plugins* in the menu says how many plugins in the catalogue are new or have a new version; the catalogue marks them and the number goes away once it is opened.
+- **Support the project:** donations with PayPal, on the website, in the wiki, in the README and with a small link in the panel footer.
+- `*status setbindhost` and `setuserbindhost` also take a host name of this server (for example `setbindhost bnc.example.org`), not only an IP address. The name is resolved on every connection, and with both an IPv4 and an IPv6 address each server uses the one of its family.
+- Wiki: a guide to IPv6 (xBNC listening on IPv6, the AAAA record, reverse DNS and ident over IPv6).
+
+### Changed
+
+- `update.sh` sets up idents like the installer: it installs oidentd if it is missing, or uses the one already there. `--no-ident` skips it.
+- Saved secrets in *Notifications* (Telegram bot token, WhatsApp token, mail password) show as an empty field with their last characters, so pasting a new one replaces it whole instead of being added to the old one.
+
+### Fixed
+
+- Wiki: the catalogue signature is published as `index.json.sig`, not `index.sig`.
+
 ## [1.1.4] - 2026-12-04
 
 A patch release. Updating from 1.1.3 needs nothing special.

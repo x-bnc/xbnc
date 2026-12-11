@@ -2,7 +2,7 @@
 
 # REST API
 
-*Part of the xBNC 1.1.4 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.5 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 Everything the panel does is in the API. Base: `/api/v1`, at the same address as the panel. JSON format; errors are `{"error": "code", "message": "text"}` with the right HTTP status. The OpenAPI 3.1 specification is at `GET /api/v1/openapi.json` (and in `docs/openapi.json`); a test checks that it documents every route.
 
@@ -158,6 +158,8 @@ curl -s -b jar -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `PATCH, DELETE` | `/plugins/{id}` | {enabled} on the server and approved domains; uninstall. | superadmin, session |
 | `GET` | `/plugins/catalog` | Catalogue: official plugins and signed remote catalogue. | session or token |
 | `POST` | `/plugins/catalog/{id}` | One-click install from the catalogue. | superadmin, session |
+| `GET` | `/plugins/catalog-news` | Catalogue plugins that are new or have a new version: {"new": \[ids\], "updates": \[ids\]}. | edit settings, session only |
+| `POST` | `/plugins/catalog-news` | Marks the catalogue's new plugins as seen. | edit settings, session only |
 | `GET, PUT` | `/plugins/dev` | Development mode: state and folder; turn it on or off. | superadmin, session |
 | `GET` | `/plugins/logs` | WebSocket with the plugins' log: last lines and new ones. | superadmin, session |
 | `GET` | `/updates` | Installed and latest published version, whether it can be updated from the panel and the result of the last update. | admin |

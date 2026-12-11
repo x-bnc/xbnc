@@ -46,17 +46,78 @@ pub const BUNDLED: &[(&str, &[u8])] = &[
 /// switch it off. The public key is the project's (`xbnc-admin catalog
 /// keygen`); its private half never leaves the publisher's machine.
 pub const OFFICIAL_CATALOG_URL: &str = "https://x-bnc.github.io/xbnc-plugins/index.json";
-pub const OFFICIAL_CATALOG_KEY: &str = "";
+pub const OFFICIAL_CATALOG_KEY: &str = "PqLqMXbfRHqwhlo+TEdXR5hY3Q1DHu3tkJrGSlXfiI4=";
 
-/// The catalogue in use: the configured one, or the official one.
+/// The catalogue in use: the one in `[catalog]` (url and public_key), the
+/// official one when there is no `[catalog]` or it sets neither, and none
+/// with `enabled = false`.
 pub fn effective(config: &crate::config::Config) -> Option<CatalogConfig> {
-    if let Some(c) = &config.catalog {
-        return Some(c.clone());
+    let official = || {
+        (!OFFICIAL_CATALOG_URL.is_empty() && !OFFICIAL_CATALOG_KEY.is_empty()).then(|| {
+            CatalogConfig {
+                enabled: true,
+                url: OFFICIAL_CATALOG_URL.to_string(),
+                public_key: OFFICIAL_CATALOG_KEY.to_string(),
+            }
+        })
+    };
+    match &config.catalog {
+        Some(c) if !c.enabled => None,
+        Some(c) if !c.url.is_empty() => Some(c.clone()),
+        _ => official(),
     }
-    (!OFFICIAL_CATALOG_URL.is_empty() && !OFFICIAL_CATALOG_KEY.is_empty()).then(|| CatalogConfig {
-        url: OFFICIAL_CATALOG_URL.to_string(),
-        public_key: OFFICIAL_CATALOG_KEY.to_string(),
-    })
+}
+
+/// The index of a catalogue, kept for a while: the panel asks for it on
+/// every visit to the Plugins page and for the "new plugins" count.
+pub async fn fetch_index_cached(
+    cfg: &CatalogConfig,
+    tls: Arc<rustls::ClientConfig>,
+    max_age: Duration,
+) -> Result<Vec<RemoteEntry>> {
+    type Cached = Option<(String, std::time::Instant, Vec<RemoteEntry>)>;
+    static CACHE: std::sync::Mutex<Cached> = std::sync::Mutex::new(None);
+    if let Some((url, at, entries)) = CACHE.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        if *url == cfg.url && at.elapsed() < max_age {
+            return Ok(entries.clone());
+        }
+    }
+    let entries = fetch_index(cfg, tls).await?;
+    *CACHE.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some((cfg.url.clone(), std::time::Instant::now(), entries.clone()));
+    Ok(entries)
+}
+
+/// Settings key: the ids of the catalogue's plugins a superadministrator
+/// has already seen in the panel (the others are shown as new).
+pub const CATALOG_SEEN: &str = "plugins.catalog_seen";
+
+pub fn seen_ids(c: &crate::sql::Conn) -> Vec<String> {
+    crate::db::get_setting(c, CATALOG_SEEN)
+        .ok()
+        .flatten()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+/// What is new for a superadministrator: catalogue plugins not installed
+/// and not seen yet, and installed plugins with a newer version.
+pub fn news(
+    installed: &[crate::db::PluginRow],
+    entries: &[RemoteEntry],
+    seen: &[String],
+) -> (Vec<String>, Vec<String>) {
+    let new = entries
+        .iter()
+        .filter(|e| bundled(&e.id).is_none())
+        .filter(|e| !installed.iter().any(|p| p.id == e.id) && !seen.contains(&e.id))
+        .map(|e| e.id.clone())
+        .collect();
+    let updates = pending_updates(installed, entries)
+        .into_iter()
+        .map(|e| e.id)
+        .collect();
+    (new, updates)
 }
 
 /// Whether a catalogue is the official one (its plugins are part of xBNC:
@@ -360,17 +421,33 @@ pub fn bundled(id: &str) -> Option<&'static [u8]> {
     BUNDLED.iter().find(|(i, _)| *i == id).map(|(_, w)| *w)
 }
 
+fn yes() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CatalogConfig {
-    /// https:// address of the index JSON.
+    /// false: no remote catalogue at all (only the official plugins that
+    /// come with xBNC).
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    /// https:// address of the index JSON. Empty: the official catalogue.
+    #[serde(default)]
     pub url: String,
     /// Base64 Ed25519 public key that signs the index.
+    #[serde(default)]
     pub public_key: String,
 }
 
 impl CatalogConfig {
     pub fn validate(&self) -> Result<()> {
+        if !self.enabled || (self.url.is_empty() && self.public_key.is_empty()) {
+            return Ok(());
+        }
+        if self.url.is_empty() || self.public_key.is_empty() {
+            bail!("catalog.url and catalog.public_key go together (or leave both out for the official catalogue)");
+        }
         if !self.url.starts_with("https://") {
             bail!("catalog.url must use https://");
         }
@@ -886,6 +963,70 @@ mod tests {
         assert_eq!(ids, vec!["dice".to_string()]);
         // Without a configured catalogue and without the official key, none.
         assert!(OFFICIAL_CATALOG_KEY.is_empty() || !OFFICIAL_CATALOG_URL.is_empty());
+
+        // News for the panel: "new" is a catalogue plugin that is neither
+        // installed, bundled with xBNC nor seen; "updates" the newer ones.
+        let list = vec![
+            e("dice", "9.0.0"),
+            e("agenda", "1.0.0"),
+            e("calc", "1.0.0"),
+            e("trivia", "1.0.0"),
+        ];
+        let (new, updates) = news(&installed, &list, &["calc".to_string()]);
+        assert_eq!(new, vec!["agenda".to_string()]);
+        assert_eq!(updates, vec!["dice".to_string()]);
+    }
+
+    fn config_with(catalog: &str) -> crate::config::Config {
+        let c: crate::config::Config = toml::from_str(&format!(
+            "secret_key_file = \"/tmp/k\"\n[database]\npath = \"/tmp/db\"\n{catalog}"
+        ))
+        .unwrap();
+        c.validate().unwrap();
+        c
+    }
+
+    /// The official catalogue is on unless `[catalog]` names another one or
+    /// turns it off; its key is a valid Ed25519 key.
+    #[test]
+    fn official_catalogue_is_on_by_default() {
+        let official = effective(&config_with("")).expect("on by default");
+        assert_eq!(official.url, OFFICIAL_CATALOG_URL);
+        assert!(is_official(&official));
+        official.validate().unwrap();
+        assert_eq!(B64.decode(OFFICIAL_CATALOG_KEY).unwrap().len(), 32);
+        // [catalog] with only "enabled = true" is the official one too.
+        assert!(is_official(
+            &effective(&config_with("[catalog]\nenabled = true")).unwrap()
+        ));
+        // Off.
+        assert!(effective(&config_with("[catalog]\nenabled = false")).is_none());
+        // Another catalogue (as xBNC 1.1.4 needed for the official one).
+        let key = B64.encode([7u8; 32]);
+        let other = effective(&config_with(&format!(
+            "[catalog]\nurl = \"https://plugins.example.org/index.json\"\npublic_key = \"{key}\""
+        )))
+        .unwrap();
+        assert_eq!(other.url, "https://plugins.example.org/index.json");
+        assert!(!is_official(&other));
+        // The 1.1.4 lines for the official catalogue keep working.
+        let same = effective(&config_with(&format!(
+            "[catalog]\nurl = \"{OFFICIAL_CATALOG_URL}\"\npublic_key = \"{OFFICIAL_CATALOG_KEY}\""
+        )))
+        .unwrap();
+        assert!(is_official(&same));
+        // Half a catalogue is refused.
+        for bad in [
+            "[catalog]\nurl = \"https://plugins.example.org/index.json\"",
+            "[catalog]\npublic_key = \"x\"",
+            "[catalog]\nurl = \"http://plugins.example.org/index.json\"\npublic_key = \"x\"",
+        ] {
+            let c: crate::config::Config = toml::from_str(&format!(
+                "secret_key_file = \"/tmp/k\"\n[database]\npath = \"/tmp/db\"\n{bad}"
+            ))
+            .unwrap();
+            assert!(c.validate().is_err(), "{bad}");
+        }
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # Instalación y primeros pasos
 
-*Parte de la documentación de xBNC 1.1.4. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.5. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Instalación](#install)
 - [Guía paso a paso para principiantes](#beginner-guide)
@@ -34,7 +34,7 @@ cd xbnc
 sudo ./scripts/install.sh
 ```
 
-Eso es todo. Cuando el clon es exactamente una versión publicada (por ejemplo `git clone --branch v1.1.4 …`, o `main` justo después de una versión) y no tiene cambios locales, el instalador descarga de GitHub Releases el programa ya compilado de esa versión, comprobado con su `SHA256SUMS`, y no se compila nada. Si no, lo compila en tu servidor: instala las herramientas de compilación y Rust, compila xBNC (varios minutos; más en un VPS pequeño) y lo instala. Si nunca has montado un servidor, sigue la [guía paso a paso](#beginner-guide).
+Eso es todo. Cuando el clon es exactamente una versión publicada (por ejemplo `git clone --branch v1.1.5 …`, o `main` justo después de una versión) y no tiene cambios locales, el instalador descarga de GitHub Releases el programa ya compilado de esa versión, comprobado con su `SHA256SUMS`, y no se compila nada. Si no, lo compila en tu servidor: instala las herramientas de compilación y Rust, compila xBNC (varios minutos; más en un VPS pequeño) y lo instala. Si nunca has montado un servidor, sigue la [guía paso a paso](#beginner-guide).
 
 <a id="install-zip"></a>
 
@@ -43,7 +43,7 @@ Eso es todo. Cuando el clon es exactamente una versión publicada (por ejemplo `
 Cada versión estable publicada en [GitHub Releases](https://github.com/x-bnc/xbnc/releases) tiene también un `.zip` con el programa ya compilado para PC y servidores de 64 bits (x86\_64, lo normal en un VPS) y para ARM de 64 bits (aarch64: Raspberry Pi 3, 4, 5 y Zero 2 con el sistema de 64 bits, VPS ARM), en `bin/` y comprobado con `bin/SHA256SUMS`. Funciona en cualquier distribución de 2019 en adelante (glibc 2.28 o posterior) y no hay que compilar nada:
 
 ```sh
-unzip xbnc-1.1.4.zip && cd xbnc
+unzip xbnc-1.1.5.zip && cd xbnc
 sudo ./scripts/install.sh
 ```
 
@@ -180,7 +180,7 @@ sudo ./scripts/install.sh --domain bnc.ejemplo.org --letsencrypt tu@correo.org -
 Los servidores IRC preguntan al servidor ident de tu máquina (puerto 113) de quién es cada conexión. Si no hay ninguno, muestran el nombre de usuario que envía xBNC con una `~` delante (`~luis@…`). Con oidentd solo, todas las conexiones salen como `xbnc`, el usuario de sistema con el que funciona xBNC. xBNC hace que cada red muestre el nombre de usuario que tiene puesto, sin la `~` (`luis@…`):
 
 - **Instalaciones nuevas:** el instalador lo configura solo (salvo que añadas `--no-ident`).
-- **Actualizaciones:** si oidentd está instalado, `update.sh` lo activa solo. Si no lo está, te indica el comando.
+- **Actualizaciones:** `update.sh` también lo configura solo: instala oidentd si falta, o usa el que ya hay (salvo que añadas `--no-ident`). Si no puede, la actualización termina igual y te indica el comando.
 - **A mano**, en cualquier momento:
 
 ```sh
@@ -330,7 +330,7 @@ unzip ~/xbnc-VERSION-NUEVA.zip && cd xbnc
 sudo ./scripts/update.sh
 ```
 
-`update.sh` toma el programa nuevo igual que el instalador (el que corresponde al código: el ya compilado, uno compilado aquí con este mismo código, o lo vuelve a compilar si el código es más nuevo; `--build` obliga a compilar), lo comprueba junto con la configuración, hace una copia de seguridad, para el servicio, cambia el binario y lo arranca. Si no arranca, vuelve al binario anterior **y** a la base de datos de antes de actualizar (un binario nuevo puede haber actualizado el esquema, y uno antiguo se niega a abrir un esquema más nuevo). Nunca se actualiza nada solo. Con `--binary RUTA` instala otro binario.
+`update.sh` toma el programa nuevo igual que el instalador (el que corresponde al código: el ya compilado, uno compilado aquí con este mismo código, o lo vuelve a compilar si el código es más nuevo; `--build` obliga a compilar), lo comprueba junto con la configuración, hace una copia de seguridad, para el servicio, cambia el binario y lo arranca. Si no arranca, vuelve al binario anterior **y** a la base de datos de antes de actualizar (un binario nuevo puede haber actualizado el esquema, y uno antiguo se niega a abrir un esquema más nuevo). Nunca se actualiza nada solo. Con `--binary RUTA` instala otro binario, y con `--no-ident` deja los ident (oidentd) como están.
 
 Si además quieres rehacer la configuración (por ejemplo, para pasar a dominio), ejecuta después `sudo ./scripts/install.sh --reconfigure`.
 

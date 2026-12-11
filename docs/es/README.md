@@ -1,4 +1,4 @@
-# Documentación de xBNC 1.1.4
+# Documentación de xBNC 1.1.5
 
 La misma documentación, con buscador y en varios idiomas, está publicada como la wiki de xBNC, una web aparte que cualquiera puede leer sin instalar xBNC. La documentación en inglés está en [../README.md](../README.md), la guía para traductores es [TRANSLATING.md](../../TRANSLATING.md) y la lista de cambios es [CHANGELOG.md](../../CHANGELOG.md).
 
@@ -25,6 +25,6 @@ La misma documentación, con buscador y en varios idiomas, está publicada como 
 | [PERFORMANCE.md](PERFORMANCE.md) | **Rendimiento.** Mediciones y límites. |
 | [TESTING.md](TESTING.md) | **Pruebas.** Entorno de pruebas, pruebas automáticas, el informe de pruebas y las pruebas en redes reales. |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | **Problemas frecuentes.** Síntomas, causas y soluciones. |
-| [PROJECT.md](PROJECT.md) | **Proyecto.** Novedades, hoja de ruta, cómo contribuir, política de seguridad y licencia. |
+| [PROJECT.md](PROJECT.md) | **Proyecto.** Novedades, hoja de ruta, cómo contribuir, cómo apoyar el proyecto, política de seguridad y licencia. |
 | [STATUS.md](../STATUS.md) | **Estado de esta versión** (en inglés). Qué incluye, cómo se ha comprobado y los límites conocidos. |
 | [openapi.json](../openapi.json) | **Especificación OpenAPI.** La API REST en OpenAPI 3.1. |

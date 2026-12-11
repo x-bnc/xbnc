@@ -980,20 +980,43 @@ impl NetActor {
             (true, false) => "clearuserbindhost",
         };
         let c = find(name).expect("command");
+        // An IP address of this server, or a host name that resolves to one
+        // (the name is kept and resolved again on every connection).
         let ip = match value {
             None => String::new(),
-            Some(v) => match v.parse::<std::net::IpAddr>() {
-                Ok(ip) if std::net::UdpSocket::bind((ip, 0)).is_ok() => ip.to_string(),
-                Ok(ip) => {
-                    let t = tr!(self, "st.is_not_an_address_of", ip);
-                    self.reply_status(id, &t);
-                    return;
-                }
-                Err(_) => {
+            Some(v) => {
+                let v = v.trim_end_matches('.').to_ascii_lowercase();
+                let is_ip = v.parse::<std::net::IpAddr>().is_ok();
+                if !is_ip && !super::bind_name_ok(&v) {
                     self.usage(id, c);
                     return;
                 }
-            },
+                match super::resolve_bind(&v).await {
+                    Ok(b) if !b.local.is_empty() => {
+                        if is_ip {
+                            b.local[0].to_string()
+                        } else {
+                            v
+                        }
+                    }
+                    Ok(b) => {
+                        let shown = if is_ip {
+                            v
+                        } else {
+                            let ips: Vec<String> = b.all.iter().map(|i| i.to_string()).collect();
+                            format!("{v} ({})", ips.join(", "))
+                        };
+                        let t = tr!(self, "st.is_not_an_address_of", shown);
+                        self.reply_status(id, &t);
+                        return;
+                    }
+                    Err(_) => {
+                        let t = tr!(self, "st.name_could_not_be_resolved", v);
+                        self.reply_status(id, &t);
+                        return;
+                    }
+                }
+            }
         };
         let ok = if user {
             let uid = self.net.user_id;

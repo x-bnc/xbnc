@@ -5,7 +5,7 @@ import { colorFor } from "../lib/format";
 import { Callout, Field } from "../components/ui";
 import { useTheme } from "../components/Layout";
 import { getLangs, pickLoginLang, t, tk, useLang } from "../lib/i18n";
-import { KeyRound, LogIn } from "lucide-react";
+import { Heart, KeyRound, LogIn } from "lucide-react";
 import { VERSION } from "../version";
 import { passkeysSupported, signInWithPasskey, wasCancelled } from "../lib/webauthn";
 
@@ -78,7 +78,11 @@ function AuthFrame({ children }: { children: React.ReactNode }) {
         <p className="credit">
           xBNC v{VERSION} -{" "}
           <a href="https://xbnc.org" target="_blank" rel="noopener noreferrer">
-            https://xbnc.org
+              https://xbnc.org
+          </a>
+          <br />
+          <a className="credit-support" href="https://xbnc.org/#sponsor" target="_blank" rel="noopener noreferrer">
+            <Heart size={12} aria-hidden="true" /> {t("Support xBNC")}
           </a>
         </p>
       </section>

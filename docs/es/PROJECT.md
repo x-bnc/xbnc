@@ -1,10 +1,11 @@
 # Proyecto
 
-*Parte de la documentación de xBNC 1.1.4. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.5. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Novedades](#changelog)
 - [Hoja de ruta](#roadmap)
 - [Cómo contribuir](#contributing)
+- [Apoya el proyecto](#support)
 - [Política de seguridad](#security-policy)
 - [Licencia](#license)
 
@@ -12,25 +13,26 @@
 
 ## Novedades
 
-xBNC 1.1.4, publicada el 3 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.5, publicada el 9 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
 
-Versión de mantenimiento. Actualizar desde la 1.1.3 no necesita nada especial.
+Versión de mantenimiento. Actualizar desde la 1.1.4 no necesita nada especial.
 
 ### Añadido
 
-- **Ausente desde cuándo.** El módulo de ausencia automática puede añadir al mensaje de ausencia cuándo te fuiste, en la zona horaria de tu cuenta: «Ausente (desde el 12/03/2026 6:25 PM CET)». Mes/día/año por defecto, o día/mes/año (03/12/2026 18:25). Desactivado por defecto.
-- **Programa ya compilado para ARM de 64 bits** (Raspberry Pi 3, 4, 5 y Zero 2 con el sistema de 64 bits, VPS ARM) en el .zip, junto al de x86\_64. Instalar y actualizar en esas máquinas ya no compila xBNC: tarda segundos, como en un PC o un VPS.
-- **Botón de descarga** en la web, que lleva siempre a la última versión publicada.
-- Wiki, guías para principiantes: certificado verificado (de la IP a un dominio), tu propio host con DNS inverso, y qué revisar cuando tu cliente IRC no conecta.
+- **El catálogo oficial de plugins, activo para todos.** xBNC trae la dirección y la clave pública del catálogo, así que *Plugins → Catálogo* muestra los plugins de [xbnc-plugins](https://x-bnc.github.io/xbnc-plugins/) y los mantiene al día sin tocar `xbnc.toml`. `[catalog] enabled = false` lo apaga; un `[catalog]` con `url` y `public_key` sigue usando otro catálogo, y las líneas que se añadían en la 1.1.4 siguen funcionando.
+- **Aviso de plugins nuevos.** Un número junto a *Plugins* en el menú dice cuántos plugins del catálogo son nuevos o tienen versión nueva; el catálogo los marca y el número se quita al abrirlo.
+- **Apoya el proyecto:** donaciones con PayPal, en la web, en la wiki, en el README y con un enlace pequeño en el pie del panel.
+- `*status setbindhost` y `setuserbindhost` aceptan también un nombre de este servidor (por ejemplo `setbindhost bnc.example.org`), no solo una dirección IP. El nombre se resuelve en cada conexión, y con dirección IPv4 e IPv6 cada servidor usa la de su familia.
+- Wiki: una guía de IPv6 (xBNC escuchando en IPv6, el registro AAAA, el DNS inverso y el ident por IPv6).
 
 ### Cambiado
 
-- **Los ident se configuran solos.** El instalador configura oidentd (lo instala si falta, o configura el que ya hay) para que cada red muestre el ident que tiene puesto, sin la `~`; `--no-ident` lo omite. `update.sh` lo activa cuando oidentd está instalado.
-- La sección de GitHub Sponsors queda oculta hasta que estén listas las otras formas de apoyar el proyecto.
+- `update.sh` configura los ident igual que el instalador: instala oidentd si falta, o usa el que ya hay. `--no-ident` lo omite.
+- Los secretos guardados en *Notificaciones* (token del bot de Telegram, token de WhatsApp, contraseña del correo) se muestran como un campo vacío con sus últimos caracteres, así que pegar uno nuevo lo sustituye entero en vez de añadirse al anterior.
 
 ### Corregido
 
-- `scripts/ident.sh` se paraba con «Otro programa responde en el puerto 113» cuando oidentd lo arranca su socket de systemd (systemd tiene el puerto para él).
+- Wiki: la firma del catálogo se publica como `index.json.sig`, no `index.sig`.
 
 <a id="roadmap"></a>
 
@@ -83,6 +85,14 @@ Los detalles están en [CONTRIBUTING.md](https://github.com/x-bnc/xbnc/blob/main
 ### Traducciones y plugins
 
 Una traducción es un fichero por idioma ([Traducir xBNC](TRANSLATIONS.md#translations)). Los plugins se escriben en C, Rust o cualquier lenguaje que compile a WebAssembly ([Escribir plugins](PLUGINS.md#plugin-development)).
+
+<a id="support"></a>
+
+## Apoya el proyecto
+
+xBNC es software libre y seguirá siéndolo. Si te resulta útil, una donación ayuda a pagar los servidores de prueba y el tiempo que llevan las versiones nuevas, las revisiones de seguridad y esta wiki. Una sola vez o cada mes, cualquier cantidad ayuda: [dona con PayPal](https://www.paypal.com/donate/?hosted_button_id=F5QRSQMDFXL28).
+
+Sin donar también se ayuda: avisando de errores, traduciendo, escribiendo plugins o contando a otros qué es xBNC ([Cómo contribuir](#contributing)).
 
 <a id="security-policy"></a>
 

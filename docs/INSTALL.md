@@ -1,6 +1,6 @@
 # Installation and first steps
 
-*Part of the xBNC 1.1.4 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.5 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Installation](#install)
 - [Step-by-step guide for beginners](#beginner-guide)
@@ -34,7 +34,7 @@ cd xbnc
 sudo ./scripts/install.sh
 ```
 
-That is all. When the clone is exactly a published version (for example `git clone --branch v1.1.4 …`, or `main` right after a release) and has no local changes, the installer downloads the ready-made program of that version from GitHub Releases, checked against its `SHA256SUMS`, and nothing is compiled. Otherwise it builds it on your server: it installs the build tools and Rust, compiles xBNC (several minutes; more on a small VPS) and installs it. If you have never set up a server, follow the [step-by-step guide](#beginner-guide).
+That is all. When the clone is exactly a published version (for example `git clone --branch v1.1.5 …`, or `main` right after a release) and has no local changes, the installer downloads the ready-made program of that version from GitHub Releases, checked against its `SHA256SUMS`, and nothing is compiled. Otherwise it builds it on your server: it installs the build tools and Rust, compiles xBNC (several minutes; more on a small VPS) and installs it. If you have never set up a server, follow the [step-by-step guide](#beginner-guide).
 
 <a id="install-zip"></a>
 
@@ -43,7 +43,7 @@ That is all. When the clone is exactly a published version (for example `git clo
 Each stable version published on [GitHub Releases](https://github.com/x-bnc/xbnc/releases) also has a `.zip` with the program already built for 64-bit PCs and servers (x86\_64, the usual on a VPS) and for 64-bit ARM (aarch64: Raspberry Pi 3, 4, 5 and Zero 2 with the 64-bit system, ARM VPS), in `bin/` and checked against `bin/SHA256SUMS`. It works on any distribution from 2019 on (glibc 2.28 or later), and nothing has to be compiled:
 
 ```sh
-unzip xbnc-1.1.4.zip && cd xbnc
+unzip xbnc-1.1.5.zip && cd xbnc
 sudo ./scripts/install.sh
 ```
 
@@ -180,7 +180,7 @@ sudo ./scripts/install.sh --domain bnc.example.org --letsencrypt you@example.org
 IRC servers ask the ident server of your machine (port 113) who owns each connection. Without one, they show the user name xBNC sends with a `~` in front (`~luis@…`). With oidentd on its own, every connection shows `xbnc`, the system user xBNC runs as. xBNC makes each network show the user name set for it, without the `~` (`luis@…`):
 
 - **New installations:** the installer sets it up on its own (unless you add `--no-ident`).
-- **Updates:** if oidentd is installed, `update.sh` turns it on on its own. If it is not, it tells you the command.
+- **Updates:** `update.sh` sets it up on its own too: it installs oidentd if it is missing, or uses the one already there (unless you add `--no-ident`). If it cannot, the update still finishes and it tells you the command.
 - **By hand**, at any time:
 
 ```sh
@@ -330,7 +330,7 @@ unzip ~/xbnc-NEW-VERSION.zip && cd xbnc
 sudo ./scripts/update.sh
 ```
 
-`update.sh` takes the new program the same way as the installer (the one that matches the code: the ready-made one, a build of this same code, or it builds it again when the code is newer; `--build` forces building), checks it and the configuration, makes a backup, stops the service, swaps the binary and starts it. If it does not start, it goes back to the previous binary **and** to the database from before the update (a new binary may have upgraded the schema, and an old one refuses to open a newer schema). Nothing is ever updated on its own. With `--binary PATH` it installs another binary.
+`update.sh` takes the new program the same way as the installer (the one that matches the code: the ready-made one, a build of this same code, or it builds it again when the code is newer; `--build` forces building), checks it and the configuration, makes a backup, stops the service, swaps the binary and starts it. If it does not start, it goes back to the previous binary **and** to the database from before the update (a new binary may have upgraded the schema, and an old one refuses to open a newer schema). Nothing is ever updated on its own. With `--binary PATH` it installs another binary, and with `--no-ident` it leaves the idents (oidentd) as they are.
 
 If you also want to redo the configuration (for example, to move to a domain), run `sudo ./scripts/install.sh --reconfigure` afterwards.
 

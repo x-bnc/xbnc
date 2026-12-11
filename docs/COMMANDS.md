@@ -2,7 +2,7 @@
 
 # IRC commands
 
-*Part of the xBNC 1.1.4 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.5 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 You type them in your client as `/msg *service command`. The answers come in your language.
 
@@ -57,9 +57,9 @@ Unless stated otherwise, any account may use a command. The others say who may: 
 | `delfingerprint <SHA-256>` | Stop trusting a certificate.<br>Example: `/msg *status delfingerprint 3F:9A:...:C2:1E`<br>Also accepted: `deltrustedserverfingerprint`<br>Only accounts allowed to make changes (not the limited role). |
 | `fingerprints` | Trusted certificates of this network.<br>Example: `/msg *status fingerprints`<br>Also accepted: `listtrustedserverfingerprints` |
 | `showbindhost` | Local address used to connect.<br>Example: `/msg *status showbindhost` |
-| `setbindhost <IP>` | Local address for this network (vhost). One of this server's IP addresses. Applies on the next connection (jump).<br>Example: `/msg *status setbindhost 203.0.113.25`<br>Administrators only. |
+| `setbindhost <IP\|name>` | Local address for this network (vhost). One of this server's IP addresses, or a host name that points to one (it is resolved on every connection). The host other people see comes from the reverse DNS (PTR) of that address. Applies on the next connection (jump).<br>Example: `/msg *status setbindhost bnc.example.org`<br>Administrators only. |
 | `clearbindhost` | Use the automatic address for this network.<br>Example: `/msg *status clearbindhost`<br>Administrators only. |
-| `setuserbindhost <IP>` | Default local address for all your networks. A network's own address (setbindhost) takes priority.<br>Example: `/msg *status setuserbindhost 2001:db8::25`<br>Administrators only. |
+| `setuserbindhost <IP\|name>` | Default local address for all your networks. An IP address of this server or a host name that points to one. A network's own address (setbindhost) takes priority.<br>Example: `/msg *status setuserbindhost 2001:db8::25`<br>Administrators only. |
 | `clearuserbindhost` | Remove your default local address.<br>Example: `/msg *status clearuserbindhost`<br>Administrators only. |
 
 #### Channels

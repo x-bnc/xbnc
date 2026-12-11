@@ -2,7 +2,7 @@
 
 # Architecture
 
-*Part of the xBNC 1.1.4 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.5 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 xBNC is a single program (`xbncd`) with the panel built in. The code is split into `crates/xbnc-proto` (IRC protocol without I/O: parser and serialiser with IRCv3 tags, prefixes, casemapping, ISUPPORT and CTCP) and `crates/xbncd` (service, CLI, API and panel), plus the plugin SDKs in `sdk/`, the panel (React and TypeScript) in `web/` and the translations in `locales/`.
 

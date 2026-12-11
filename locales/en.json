@@ -239,10 +239,10 @@
     "help.set.desc": "Change a setting",
     "help.set.detail": "For yes/no settings: on/off. See the names with get.",
     "help.set.example": "set away delay 60",
-    "help.setbindhost.args": "<IP>",
+    "help.setbindhost.args": "<IP|name>",
     "help.setbindhost.desc": "Local address for this network (vhost)",
-    "help.setbindhost.detail": "One of this server's IP addresses. Applies on the next connection (jump).",
-    "help.setbindhost.example": "setbindhost 203.0.113.25",
+    "help.setbindhost.detail": "One of this server's IP addresses, or a host name that points to one (it is resolved on every connection). The host other people see comes from the reverse DNS (PTR) of that address. Applies on the next connection (jump).",
+    "help.setbindhost.example": "setbindhost bnc.example.org",
     "help.setbuffer.args": "<#channel> <days|forever|none|default>",
     "help.setbuffer.desc": "How long a channel's history is kept",
     "help.setbuffer.detail": "forever: never deleted; none: not stored; default: the server setting; or a number of days.",
@@ -254,9 +254,9 @@
     "help.setnick.args": "<nick>",
     "help.setnick.desc": "Change the nick saved for this network",
     "help.setnick.example": "setnick y2k",
-    "help.setuserbindhost.args": "<IP>",
+    "help.setuserbindhost.args": "<IP|name>",
     "help.setuserbindhost.desc": "Default local address for all your networks",
-    "help.setuserbindhost.detail": "A network's own address (setbindhost) takes priority.",
+    "help.setuserbindhost.detail": "An IP address of this server or a host name that points to one. A network's own address (setbindhost) takes priority.",
     "help.setuserbindhost.example": "setuserbindhost 2001:db8::25",
     "help.showbindhost.args": "",
     "help.showbindhost.desc": "Local address used to connect",
@@ -598,7 +598,8 @@
     "welcome_001": "Welcome to xBNC, {0}",
     "welcome_002": "Your host is {0}, running {1}",
     "welcome_003": "This bouncer is connected to network {0}",
-    "yes": "yes"
+    "yes": "yes",
+    "st.name_could_not_be_resolved": "{0} could not be resolved: check the name and its DNS records (A or AAAA)."
   },
   "panel": {
     ", identified with SASL as {account}": ", identified with SASL as {account}",
@@ -1699,7 +1700,6 @@
     "{nick} quit": "{nick} quit",
     "{nick} set mode {mode}": "{nick} set mode {mode}",
     "{nick}|away": "{nick}",
-    "{n} available or with a new version.": "{n} available or with a new version.",
     "{n} blocked IPs": "{n} blocked IPs",
     "{n} days": "{n} days",
     "{n} days ago": "{n} days ago",
@@ -1953,7 +1953,14 @@
     "Others see it in /whois and in the automatic away replies, for example “Away (since 12/03/2026 6:25 PM CET)”. It uses the time zone of your account.": "Others see it in /whois and in the automatic away replies, for example “Away (since 12/03/2026 6:25 PM CET)”. It uses the time zone of your account.",
     "Date format": "Date format",
     "Month/day/year (12/03/2026 6:25 PM)": "Month/day/year (12/03/2026 6:25 PM)",
-    "Day/month/year (03/12/2026 18:25)": "Day/month/year (03/12/2026 18:25)"
+    "Day/month/year (03/12/2026 18:25)": "Day/month/year (03/12/2026 18:25)",
+    "{n} new.": "{n} new.",
+    "{n} with a new version.": "{n} with a new version.",
+    "New|plugin": "New",
+    "New plugins or new versions in the catalog": "New plugins or new versions in the catalog",
+    "Saved (ends in {tail}). Leave it empty to keep it, or paste a new one.": "Saved (ends in {tail}). Leave it empty to keep it, or paste a new one.",
+    "Bot token: empty the field and paste the whole token.": "Bot token: empty the field and paste the whole token.",
+    "Support xBNC": "Support xBNC"
   },
   "installer": {
     "unknown_option": "Unknown option: {0}",
@@ -2056,7 +2063,7 @@
     "bin_building_xbnc_as_it_takes": "Building xBNC as {0} (it takes a few minutes)",
     "bin_the_build_failed": "the build failed",
     "bin_using_the_built_binary_target": "Using the built binary: target/release/xbncd",
-    "upd_usage_sudo_binary_path_build": "Usage: sudo {0} [--binary PATH] [--build] [--language CODE]",
+    "upd_usage_sudo_binary_path_build": "Usage: sudo {0} [--binary PATH] [--build] [--no-ident] [--language CODE]",
     "upd_unknown_option": "unknown option: {0}",
     "upd_run_it_as_root_sudo": "run it as root: sudo {0}",
     "upd_binary_not_found": "binary not found: {0}",
@@ -2176,7 +2183,6 @@
     "upd_ident_hint": "Idents with oidentd could not be turned on. Try: sudo ./scripts/ident.sh",
     "opt_no_ident": "do not set up idents with oidentd (by default each network answers with its own user name, without the ~; this installs oidentd if it is missing and opens port 113)",
     "opt_no_ident_arg": "",
-    "ident_failed_install_goes_on": "Idents with oidentd could not be set up; xBNC works anyway (networks show the ident with a ~). Try later: sudo ./scripts/ident.sh",
-    "upd_ident_hint_install": "To make each network show its own ident without the ~, run: sudo ./scripts/ident.sh (it installs oidentd)."
+    "ident_failed_install_goes_on": "Idents with oidentd could not be set up; xBNC works anyway (networks show the ident with a ~). Try later: sudo ./scripts/ident.sh"
   }
 }

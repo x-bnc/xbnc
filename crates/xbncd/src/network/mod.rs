@@ -538,10 +538,10 @@ async fn open_stream(
     ctx: &Ctx,
     net: &Network,
     tls_cfg: Option<Arc<rustls::ClientConfig>>,
-    bind: Option<std::net::IpAddr>,
+    bind: &[std::net::IpAddr],
 ) -> anyhow::Result<(BoxStream, Option<std::net::IpAddr>)> {
     let (tcp, ident) = match bind {
-        None if !ctx.ident.enabled() => (
+        [] if !ctx.ident.enabled() => (
             TcpStream::connect((net.host.as_str(), net.port)).await?,
             None,
         ),
@@ -567,20 +567,82 @@ async fn open_stream(
     Ok((Box::new(tls), local))
 }
 
+/// The local addresses of this server that a bind host stands for: the
+/// address itself, or what a host name resolves to (only the addresses this
+/// machine has). `all` is everything the name resolves to.
+pub(crate) struct BindAddrs {
+    pub all: Vec<std::net::IpAddr>,
+    pub local: Vec<std::net::IpAddr>,
+}
+
+/// A host name typed as a bind host: 1-253 characters, labels of a-z 0-9 and
+/// '-' (not at their ends), at least one letter so it is not an address.
+pub(crate) fn bind_name_ok(name: &str) -> bool {
+    let name = name.strip_suffix('.').unwrap_or(name);
+    !name.is_empty()
+        && name.len() <= 253
+        && name.chars().any(|c| c.is_ascii_alphabetic())
+        && name.split('.').all(|l| {
+            !l.is_empty()
+                && l.len() <= 63
+                && !l.starts_with('-')
+                && !l.ends_with('-')
+                && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        })
+}
+
+/// Resolves a bind host (`*status setbindhost`): an IP address or a host
+/// name. A name is resolved each time, so a new address in its DNS is used
+/// without setting it again.
+pub(crate) async fn resolve_bind(host: &str) -> anyhow::Result<BindAddrs> {
+    let all: Vec<std::net::IpAddr> = match host.parse::<std::net::IpAddr>() {
+        Ok(ip) => vec![ip],
+        Err(_) => {
+            anyhow::ensure!(
+                bind_name_ok(host),
+                "{host} is not an address or a host name"
+            );
+            let found =
+                tokio::time::timeout(Duration::from_secs(10), tokio::net::lookup_host((host, 0)))
+                    .await
+                    .map_err(|_| anyhow::anyhow!("{host} could not be resolved (timeout)"))??;
+            let mut v: Vec<std::net::IpAddr> = Vec::new();
+            for a in found {
+                if !v.contains(&a.ip()) {
+                    v.push(a.ip());
+                }
+            }
+            v
+        }
+    };
+    let local = all
+        .iter()
+        .copied()
+        .filter(|ip| std::net::UdpSocket::bind((*ip, 0)).is_ok())
+        .collect();
+    Ok(BindAddrs { all, local })
+}
+
 /// Connects from a chosen local address (`*status setbindhost`), to the
-/// server addresses of the same family, or from any address when `ip` is
-/// None. The socket is bound before it connects, so its local port is known
-/// and the oidentd rule (`[ident]`) is in place before the server asks.
+/// server addresses of the same family, or from any address when `ips` is
+/// empty. With a host name there may be one IPv4 and one IPv6 address: each
+/// server address uses the one of its family. The socket is bound before it
+/// connects, so its local port is known and the oidentd rule (`[ident]`) is
+/// in place before the server asks.
 async fn connect_from(
     ident: &crate::ident::IdentFile,
     username: &str,
-    ip: Option<std::net::IpAddr>,
+    ips: &[std::net::IpAddr],
     host: &str,
     port: u16,
 ) -> anyhow::Result<(TcpStream, crate::ident::IdentGuard)> {
     let mut last = None;
     for addr in tokio::net::lookup_host((host, port)).await? {
-        if ip.is_some_and(|ip| addr.is_ipv4() != ip.is_ipv4()) {
+        let ip = ips
+            .iter()
+            .copied()
+            .find(|ip| ip.is_ipv4() == addr.is_ipv4());
+        if !ips.is_empty() && ip.is_none() {
             continue;
         }
         let sock = if addr.is_ipv4() {
@@ -606,13 +668,16 @@ async fn connect_from(
             Err(e) => last = Some(e),
         }
     }
-    match (last, ip) {
+    match (last, ips) {
         (Some(e), _) => Err(e.into()),
-        (None, Some(ip)) => anyhow::bail!(
+        (None, []) => anyhow::bail!("{host} has no address"),
+        (None, [ip]) => anyhow::bail!(
             "{host} has no {} address for the local address {ip}",
             if ip.is_ipv4() { "IPv4" } else { "IPv6" }
         ),
-        (None, None) => anyhow::bail!("{host} has no address"),
+        (None, _) => {
+            anyhow::bail!("{host} has no address of the families of the local addresses")
+        }
     }
 }
 
@@ -1084,14 +1149,31 @@ impl NetActor {
         } else {
             self.opts.bind_host.clone()
         };
-        let bind: Option<std::net::IpAddr> = bind.parse().ok();
+        // An address, or a host name of this server resolved now.
+        let bind: Vec<std::net::IpAddr> = if bind.is_empty() {
+            Vec::new()
+        } else {
+            match resolve_bind(&bind).await {
+                Ok(b) if !b.local.is_empty() => b.local,
+                Ok(_) => {
+                    self.connection_failed(&format!(
+                        "the local address {bind} is not an address of this server"
+                    ));
+                    return;
+                }
+                Err(e) => {
+                    self.connection_failed(&format!("local address: {e}"));
+                    return;
+                }
+            }
+        };
         let (tls_cfg, client_cert) = self.network_tls_config().await;
         info!(user = %self.owner, network = %self.net.name, host = %self.net.host,
               port = self.net.port, tls = self.net.tls, client_cert, server = idx + 1,
               servers = total, bind = ?bind, "connecting");
         let result = tokio::time::timeout(
             CONNECT_TIMEOUT,
-            open_stream(&self.ctx, &self.net, tls_cfg.clone(), bind),
+            open_stream(&self.ctx, &self.net, tls_cfg.clone(), &bind),
         )
         .await;
         let stream = match result {
@@ -3410,6 +3492,47 @@ fn sets_own_hidden_host(m: &Message, nick: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bind_host_names() {
+        for ok in [
+            "localhost",
+            "bnc.example.org",
+            "bnc.example.org.",
+            "a-1.example",
+            "x9",
+        ] {
+            assert!(bind_name_ok(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            "203.0.113.5",
+            "-a.example",
+            "a-.example",
+            "a..b",
+            "bad_name",
+            "a b",
+            "ñ.example",
+        ] {
+            assert!(!bind_name_ok(bad), "{bad}");
+        }
+        assert!(!bind_name_ok(&format!("{}.example", "a".repeat(64))));
+    }
+
+    #[tokio::test]
+    async fn bind_hosts_resolve_to_this_machine() {
+        let b = resolve_bind("127.0.0.1").await.unwrap();
+        assert_eq!(b.local, vec![std::net::IpAddr::from([127, 0, 0, 1])]);
+        let b = resolve_bind("203.0.113.250").await.unwrap();
+        assert!(b.local.is_empty() && b.all.len() == 1);
+        let b = resolve_bind("localhost").await.unwrap();
+        assert!(
+            b.local.contains(&std::net::IpAddr::from([127, 0, 0, 1])),
+            "{:?}",
+            b.local
+        );
+        assert!(resolve_bind("bad_name").await.is_err());
+    }
 
     #[test]
     fn version_texts_carry_the_site() {

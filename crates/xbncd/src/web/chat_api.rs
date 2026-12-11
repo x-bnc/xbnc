@@ -265,20 +265,24 @@ async fn set_retention(
 
 // ------------------------------------------------------- notifications
 
+/// "…abcd": how a stored Telegram bot token is shown (its last 4 characters).
+fn token_hint(token: &str) -> String {
+    let tail: String = token
+        .chars()
+        .rev()
+        .take(4)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    format!("…{tail}")
+}
+
 fn masked(s: &crate::notify::NotifySettings) -> Value {
     let mut v = serde_json::to_value(s).unwrap_or_default();
     // The bot token is never sent back whole.
     if !s.telegram_token.is_empty() {
-        let tail: String = s
-            .telegram_token
-            .chars()
-            .rev()
-            .take(4)
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .collect();
-        v["telegram_token"] = json!(format!("…{tail}"));
+        v["telegram_token"] = json!(token_hint(&s.telegram_token));
     }
     // Nor the WhatsApp access token.
     if !s.whatsapp_token.is_empty() {
@@ -316,9 +320,17 @@ async fn put_notify(
         .db
         .call(move |c| crate::notify::load(&ctx, c, uid))
         .await?;
-    // "…abcd" means "keep the token".
+    // "…abcd" (exactly what the panel was shown) means "keep the token". A
+    // new token pasted after it ("…abcd123:AA…") is refused rather than
+    // silently keeping the old one.
     if req.telegram_token.starts_with('…') {
-        req.telegram_token = old.telegram_token.clone();
+        if !old.telegram_token.is_empty() && req.telegram_token == token_hint(&old.telegram_token) {
+            req.telegram_token = old.telegram_token.clone();
+        } else {
+            return Err(ApiError::bad(
+                "Bot token: empty the field and paste the whole token",
+            ));
+        }
     }
     // "…" keeps the WhatsApp token, only for the same sender number id.
     if req.whatsapp_token.starts_with('…') {

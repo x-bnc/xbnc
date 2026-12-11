@@ -13,6 +13,7 @@ use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
+use std::time::Duration;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -28,6 +29,10 @@ pub fn routes() -> Router<AppState> {
         )
         .route("/plugins/dev", get(get_dev).put(put_dev))
         .route("/plugins/catalog", get(catalog))
+        .route(
+            "/plugins/catalog-news",
+            get(catalog_news).post(catalog_seen),
+        )
         .route("/plugins/catalog/{id}", post(catalog_install))
         .route("/plugins/logs", get(logs))
         .route("/plugins/{id}", axum::routing::patch(update).delete(remove))
@@ -450,19 +455,29 @@ async fn catalog(State(st): State<AppState>, a: Auth) -> ApiResult<Json<Value>> 
         }));
     }
     let mut remote_error = None;
+    let seen = st.ctx.db.call(|c| Ok(crate::catalog::seen_ids(c))).await?;
     if let Some(cfg) = crate::catalog::effective(&st.ctx.config) {
-        match crate::catalog::fetch_index(&cfg, st.ctx.tls_client.clone()).await {
+        let official = crate::catalog::is_official(&cfg);
+        match crate::catalog::fetch_index_cached(
+            &cfg,
+            st.ctx.tls_client.clone(),
+            Duration::from_secs(600),
+        )
+        .await
+        {
             Ok(entries) => {
                 for e in entries {
                     if crate::catalog::bundled(&e.id).is_some() {
                         continue;
                     }
+                    let installed_version = version_of(&e.id);
                     list.push(json!({
                         "id": e.id,
-                        "source": "remote",
+                        "source": if official { "official" } else { "remote" },
                         "manifest": e.manifest,
                         "size": e.size,
-                        "installed_version": version_of(&e.id),
+                        "new": installed_version.is_none() && !seen.contains(&e.id),
+                        "installed_version": installed_version,
                     }));
                 }
             }
@@ -474,6 +489,64 @@ async fn catalog(State(st): State<AppState>, a: Auth) -> ApiResult<Json<Value>> 
         "remote": crate::catalog::effective(&st.ctx.config).map(|c| c.url),
         "remote_error": remote_error,
     })))
+}
+
+/// How many plugins of the catalogue are new (not installed, not seen yet)
+/// and how many installed ones have a newer version: the count next to
+/// "Plugins" in the menu. Answers zeros when the catalogue cannot be read.
+async fn catalog_news(State(st): State<AppState>, a: Auth) -> ApiResult<Json<Value>> {
+    manage(&a)?;
+    let Some(cfg) = crate::catalog::effective(&st.ctx.config) else {
+        return Ok(Json(json!({"new": [], "updates": []})));
+    };
+    let entries = crate::catalog::fetch_index_cached(
+        &cfg,
+        st.ctx.tls_client.clone(),
+        Duration::from_secs(3600),
+    )
+    .await
+    .unwrap_or_default();
+    let (installed, seen) = st
+        .ctx
+        .db
+        .call(|c| Ok((db::list_plugins(c)?, crate::catalog::seen_ids(c))))
+        .await?;
+    let (new, updates) = crate::catalog::news(&installed, &entries, &seen);
+    Ok(Json(json!({"new": new, "updates": updates})))
+}
+
+/// The superadministrator has seen the catalogue: its plugins are no longer
+/// shown as new.
+async fn catalog_seen(State(st): State<AppState>, a: Auth) -> ApiResult<Json<Value>> {
+    manage(&a)?;
+    let Some(cfg) = crate::catalog::effective(&st.ctx.config) else {
+        return Ok(Json(json!({"ok": true})));
+    };
+    let entries = crate::catalog::fetch_index_cached(
+        &cfg,
+        st.ctx.tls_client.clone(),
+        Duration::from_secs(3600),
+    )
+    .await
+    .unwrap_or_default();
+    st.ctx
+        .db
+        .call(move |c| {
+            let mut seen = crate::catalog::seen_ids(c);
+            for e in entries {
+                if !seen.contains(&e.id) {
+                    seen.push(e.id);
+                }
+            }
+            seen.sort();
+            db::set_setting(
+                c,
+                crate::catalog::CATALOG_SEEN,
+                &serde_json::to_string(&seen)?,
+            )
+        })
+        .await?;
+    Ok(Json(json!({"ok": true})))
 }
 
 /// One-click install from the catalog.

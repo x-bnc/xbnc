@@ -173,8 +173,26 @@ async fn bind_hosts_must_belong_to_this_machine() {
     let (mut c, _) = Client::login(h.addr, "alice/fake@laptop").await;
     let r = ask(&mut c, "setbindhost 203.0.113.250", "not an address").await;
     assert!(!r.is_empty());
-    let r = ask(&mut c, "setbindhost banana", "Usage:").await;
+    let r = ask(&mut c, "setbindhost bad_name!", "Usage:").await;
     assert!(!r.is_empty());
+    let r = ask(
+        &mut c,
+        "setbindhost banana.invalid",
+        "could not be resolved",
+    )
+    .await;
+    assert!(!r.is_empty());
+    // A host name of this machine is kept as a name...
+    let r = ask(&mut c, "setbindhost LocalHost.", "saved").await;
+    assert!(contains(&r, "\x02localhost\x02"), "{r:#?}");
+    let r = ask(&mut c, "showbindhost", "Local address").await;
+    assert!(contains(&r, "this network \x02localhost\x02"), "{r:#?}");
+    // ...and the connection comes from its address of the server's family.
+    let r = ask(&mut c, "jump", "econnect").await;
+    assert!(!r.is_empty());
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    let r = ask(&mut c, "showbindhost", "In use now").await;
+    assert!(contains(&r, "In use now: 127.0.0.1"), "{r:#?}");
     let r = ask(&mut c, "setbindhost 127.0.0.1", "saved").await;
     assert!(contains(&r, "\x02127.0.0.1\x02"), "{r:#?}");
     let r = ask(&mut c, "setuserbindhost 127.0.0.1", "saved").await;

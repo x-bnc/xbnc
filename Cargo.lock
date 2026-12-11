@@ -2592,18 +2592,18 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 
 [[package]]
 name = "xbnc-plugin"
-version = "1.1.4"
+version = "1.1.5"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "xbnc-proto"
-version = "1.1.4"
+version = "1.1.5"
 
 [[package]]
 name = "xbncd"
-version = "1.1.4"
+version = "1.1.5"
 dependencies = [
  "anyhow",
  "argon2",

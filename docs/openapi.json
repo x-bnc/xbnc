@@ -4936,6 +4936,51 @@
         ]
       }
     },
+    "/plugins/catalog-news": {
+      "get": {
+        "summary": "What is new in the plugin catalog: plugins not installed and not seen yet, and installed plugins with a newer version (ids)",
+        "tags": [
+          "plugins"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Mark the plugins of the catalog as seen (they are no longer counted as new)",
+        "tags": [
+          "plugins"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
     "/plugins/catalog/{id}": {
       "post": {
         "summary": "Install a plugin from the catalog in one click",

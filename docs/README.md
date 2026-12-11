@@ -1,4 +1,4 @@
-# xBNC 1.1.4 documentation
+# xBNC 1.1.5 documentation
 
 The same documentation, with search and in several languages, is published as the xBNC wiki, a website of its own that anyone can read without installing xBNC. The Spanish documentation is in [es/README.md](es/README.md). The guide for translators is [TRANSLATING.md](../TRANSLATING.md) and the list of changes is [CHANGELOG.md](../CHANGELOG.md).
 
@@ -25,6 +25,6 @@ The same documentation, with search and in several languages, is published as th
 | [PERFORMANCE.md](PERFORMANCE.md) | **Performance.** Measurements and limits. |
 | [TESTING.md](TESTING.md) | **Testing.** Test environment, automatic tests, the test report and the tests on real networks. |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | **Common problems.** Symptoms, causes and solutions. |
-| [PROJECT.md](PROJECT.md) | **Project.** What's new, roadmap, contributing, security policy and licence. |
+| [PROJECT.md](PROJECT.md) | **Project.** What's new, roadmap, contributing, supporting the project, security policy and licence. |
 | [STATUS.md](STATUS.md) | **Status of this version.** What is included, how it was checked and the known limits. |
 | [openapi.json](openapi.json) | **OpenAPI specification.** The REST API as OpenAPI 3.1. |

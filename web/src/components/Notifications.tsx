@@ -81,6 +81,9 @@ export function Notifications() {
   const [ownMail, setOwnMail] = useState(false);
   // A mail server password is stored ("…" from the server): an empty field keeps it.
   const [pwSaved, setPwSaved] = useState(false);
+  // The stored Telegram bot token as the server shows it ("…abcd": its last
+  // characters). The field stays empty, so pasting a new token replaces it.
+  const [tgSaved, setTgSaved] = useState("");
   // Keywords as typed (comma separated), and the networks to name muted ones.
   const [kw, setKw] = useState("");
   const [nets, setNets] = useState<{ id: number; name: string }[]>([]);
@@ -95,6 +98,7 @@ export function Notifications() {
         setEmailAvailable(r.email_available);
         setOwnMail(Boolean(r.settings.smtp_host));
         setPwSaved(r.settings.smtp_password === "…");
+        setTgSaved(r.settings.telegram_token.startsWith("…") ? r.settings.telegram_token : "");
         setKw((r.settings.keywords ?? []).join(", "));
       })
       .catch((e) => setError(errorText(e)));
@@ -132,6 +136,7 @@ export function Notifications() {
       const r = await api.put<{ settings: NotifySettings }>("/me/notifications", { ...s, keywords });
       setS(r.settings);
       setPwSaved(r.settings.smtp_password === "…");
+      setTgSaved(r.settings.telegram_token.startsWith("…") ? r.settings.telegram_token : "");
       toast.ok(t("Notifications saved."));
     } catch (e) {
       setError(errorText(e));
@@ -299,7 +304,25 @@ export function Notifications() {
       <h3>{t("Telegram")}</h3>
       <p className="small muted">{t("Create a bot with @BotFather, write to it once and enter its token and your chat id here (@userinfobot tells you).")}</p>
       <div className="grid-2">
-        <Field label={t("Bot token")} value={s.telegram_token} onChange={(e) => set("telegram_token", e.target.value)} autoComplete="off" mono />
+        <Field
+          label={t("Bot token")}
+          type="password"
+          value={tgSaved && s.telegram_token === tgSaved ? "" : s.telegram_token}
+          onChange={(e) => set("telegram_token", e.target.value.trim() || tgSaved)}
+          placeholder={tgSaved}
+          autoComplete="off"
+          mono
+          hint={
+            tgSaved ? (
+              <>
+                {t("Saved (ends in {tail}). Leave it empty to keep it, or paste a new one.", { tail: tgSaved.slice(1) })}{" "}
+                <button type="button" className="btn-link" onClick={() => setS({ ...s, telegram_token: "", telegram_chat: "" })}>
+                  {t("Remove")}
+                </button>
+              </>
+            ) : undefined
+          }
+        />
         <Field label={t("Chat id")} value={s.telegram_chat} onChange={(e) => set("telegram_chat", e.target.value)} autoComplete="off" mono />
       </div>
       <h3>WhatsApp</h3>

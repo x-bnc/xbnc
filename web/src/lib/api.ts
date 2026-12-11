@@ -270,6 +270,7 @@ const TRANSLATIONS: [RegExp, string][] = [
   [/^User (.+) created, but the invitation was not sent/, tk("User {1} created, but the invitation was not sent. Check the mail server in Settings and send it again from Edit.")],
   [/^The invitation could not be sent/, tk("The invitation could not be sent. Check the mail server in Settings.")],
   [/^Type the password of the mail server$/, tk("Type the password of the mail server.")],
+  [/^Bot token: empty the field and paste the whole token$/, tk("Bot token: empty the field and paste the whole token.")],
   [/^invalid e-mail address$/, tk("The e-mail address is not valid.")],
   [/^This link is not valid any more/, tk("This link is not valid any more. Ask for a new one from the sign-in page.")],
   [/^Too many requests; wait a few minutes/, tk("Too many requests. Wait a few minutes and try again.")],

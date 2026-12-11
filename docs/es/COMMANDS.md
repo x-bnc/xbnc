@@ -2,7 +2,7 @@
 
 # Comandos IRC
 
-*Parte de la documentación de xBNC 1.1.4. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.5. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Se escriben desde tu cliente con `/msg *servicio comando`. Las respuestas salen en tu idioma.
 
@@ -57,9 +57,9 @@ Si no se indica otra cosa, el comando lo puede usar cualquier cuenta. Los demás
 | `delfingerprint <SHA-256>` | Dejar de confiar en un certificado.<br>Ejemplo: `/msg *status delfingerprint 3F:9A:...:C2:1E`<br>También vale: `deltrustedserverfingerprint`<br>Solo cuentas con permiso de cambios (no el rol limitado). |
 | `fingerprints` | Certificados de confianza de esta red.<br>Ejemplo: `/msg *status fingerprints`<br>También vale: `listtrustedserverfingerprints` |
 | `showbindhost` | Dirección local con la que se conecta.<br>Ejemplo: `/msg *status showbindhost` |
-| `setbindhost <IP>` | Dirección local para esta red (vhost). Una de las direcciones IP de este servidor. Se aplica en la próxima conexión (jump).<br>Ejemplo: `/msg *status setbindhost 203.0.113.25`<br>Solo administradores. |
+| `setbindhost <IP\|nombre>` | Dirección local para esta red (vhost). Una de las direcciones IP de este servidor, o un nombre que apunte a una (se resuelve en cada conexión). El host que ven los demás sale del DNS inverso (PTR) de esa dirección. Se aplica en la próxima conexión (jump).<br>Ejemplo: `/msg *status setbindhost bnc.example.org`<br>Solo administradores. |
 | `clearbindhost` | Usar la dirección automática en esta red.<br>Ejemplo: `/msg *status clearbindhost`<br>Solo administradores. |
-| `setuserbindhost <IP>` | Dirección local por defecto para todas tus redes. La dirección propia de una red (setbindhost) tiene prioridad.<br>Ejemplo: `/msg *status setuserbindhost 2001:db8::25`<br>Solo administradores. |
+| `setuserbindhost <IP\|nombre>` | Dirección local por defecto para todas tus redes. Una dirección IP de este servidor o un nombre que apunte a una. La dirección propia de una red (setbindhost) tiene prioridad.<br>Ejemplo: `/msg *status setuserbindhost 2001:db8::25`<br>Solo administradores. |
 | `clearuserbindhost` | Quitar tu dirección local por defecto.<br>Ejemplo: `/msg *status clearuserbindhost`<br>Solo administradores. |
 
 #### Canales

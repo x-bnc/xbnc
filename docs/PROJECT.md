@@ -1,10 +1,11 @@
 # Project
 
-*Part of the xBNC 1.1.4 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.5 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [What's new](#changelog)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
+- [Support the project](#support)
 - [Security policy](#security-policy)
 - [Licence](#license)
 
@@ -12,25 +13,26 @@
 
 ## What's new
 
-xBNC 1.1.4, published on 3 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.5, published on 9 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
 
-A patch release. Updating from 1.1.3 needs nothing special.
+A patch release. Updating from 1.1.4 needs nothing special.
 
 ### Added
 
-- **Away since when.** The automatic away module can add when you left to the away message, in the time zone of your account: “Away (since 12/03/2026 6:25 PM CET)”. Month/day/year by default, or day/month/year (03/12/2026 18:25). Off by default.
-- **Ready-made program for 64-bit ARM** (Raspberry Pi 3, 4, 5 and Zero 2 with the 64-bit system, ARM VPS) in the .zip, next to the x86\_64 one. Installing and updating on those machines no longer builds xBNC: it takes seconds, as on a PC or a VPS.
-- **Download button** on the website, always pointing at the latest published version.
-- Wiki, beginner guides: a verified certificate (from the IP to a domain), your own host with reverse DNS, and what to check when your IRC client cannot connect.
+- **The official plugin catalogue is on for everyone.** xBNC comes with the catalogue's address and public key, so *Plugins → Catalog* lists the plugins of [xbnc-plugins](https://x-bnc.github.io/xbnc-plugins/) and keeps them updated without editing `xbnc.toml`. `[catalog] enabled = false` turns it off; a `[catalog]` with `url` and `public_key` still uses another catalogue, and the lines added for 1.1.4 keep working.
+- **Notice of new plugins.** A number next to *Plugins* in the menu says how many plugins in the catalogue are new or have a new version; the catalogue marks them and the number goes away once it is opened.
+- **Support the project:** donations with PayPal, on the website, in the wiki, in the README and with a small link in the panel footer.
+- `*status setbindhost` and `setuserbindhost` also take a host name of this server (for example `setbindhost bnc.example.org`), not only an IP address. The name is resolved on every connection, and with both an IPv4 and an IPv6 address each server uses the one of its family.
+- Wiki: a guide to IPv6 (xBNC listening on IPv6, the AAAA record, reverse DNS and ident over IPv6).
 
 ### Changed
 
-- **Idents are set up on their own.** The installer sets up oidentd (it installs it if it is missing, or sets up the one already there) so each network shows the ident set for it, without the `~`; `--no-ident` skips it. `update.sh` turns it on when oidentd is installed.
-- The GitHub Sponsors section is hidden until the other ways to support the project are ready.
+- `update.sh` sets up idents like the installer: it installs oidentd if it is missing, or uses the one already there. `--no-ident` skips it.
+- Saved secrets in *Notifications* (Telegram bot token, WhatsApp token, mail password) show as an empty field with their last characters, so pasting a new one replaces it whole instead of being added to the old one.
 
 ### Fixed
 
-- `scripts/ident.sh` stopped with “Another program answers on port 113” when oidentd is started by its systemd socket (systemd holds the port for it).
+- Wiki: the catalogue signature is published as `index.json.sig`, not `index.sig`.
 
 <a id="roadmap"></a>
 
@@ -83,6 +85,14 @@ The details are in [CONTRIBUTING.md](https://github.com/x-bnc/xbnc/blob/main/CON
 ### Translations and plugins
 
 A translation is a file per language ([Translating xBNC](TRANSLATIONS.md#translations)). Plugins are written in C, Rust or any language that compiles to WebAssembly ([Writing plugins](PLUGINS.md#plugin-development)).
+
+<a id="support"></a>
+
+## Support the project
+
+xBNC is free software and will stay free. If it is useful to you, a donation helps pay for test servers and for the time that goes into new versions, security checks and this wiki. One-time or monthly, any amount helps: [donate with PayPal](https://www.paypal.com/donate/?hosted_button_id=F5QRSQMDFXL28).
+
+Not donating helps too: reporting bugs, translating, writing plugins or telling other people about xBNC ([Contributing](#contributing)).
 
 <a id="security-policy"></a>
 

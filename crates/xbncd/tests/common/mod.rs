@@ -325,8 +325,16 @@ impl Harness {
                 address = "127.0.0.1:0"
                 {web_extra}
                 {extra}
+                {catalog}
                 "#,
                 d = dir.path().display(),
+                // Tests never reach the internet: no official plugin
+                // catalogue unless the test sets its own.
+                catalog = if extra.contains("[catalog]") {
+                    ""
+                } else {
+                    "[catalog]\nenabled = false"
+                },
                 pg = pg_test_database()
                     .map(|u| format!("url = \"{u}\""))
                     .unwrap_or_default(),

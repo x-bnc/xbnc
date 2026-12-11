@@ -2,7 +2,7 @@
 
 # Redes
 
-*Parte de la documentación de xBNC 1.1.4. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.5. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 ### Ajustes de una red
 
@@ -23,7 +23,7 @@ En el panel, *Redes → (tu red) → Configuración*. También con la API (`PATC
 | Retención por canal | Cuánto se guarda el historial de un canal: lo del servidor, nada, para siempre o N días. |
 | Servidores de reserva | Otros servidores de la misma red que xBNC prueba si falla el actual. Con `/msg *status addserver` (ver [Comandos IRC](COMMANDS.md#commands)). |
 | Certificados de confianza | Huellas SHA-256 de certificados de servidor que se aceptan aunque no validen (certificado propio o caducado). Con `/msg *status addfingerprint`. |
-| Dirección local (vhost) | La IP de este servidor con la que se conecta a la red. Con `/msg *status setbindhost` (solo administradores). |
+| Dirección local (vhost) | La IP de este servidor con la que se conecta a la red, o un nombre que apunte a ella. Con `/msg *status setbindhost` (solo administradores). |
 | Canales desactivados y orden | Un canal desactivado sigue guardado pero no se entra en él; el orden es el de entrada al conectar. Con `/msg *status disablechan` y `movechan`. |
 | Tráfico en bruto | La pestaña *Tráfico en bruto* graba lo que se envían xBNC y el servidor, hasta 30 minutos o 2000 líneas, con las contraseñas ocultas. No se graba nada hasta pulsar Empezar a grabar; Parar y borrar lo olvida. |
 
@@ -46,7 +46,7 @@ Las redes con el servicio **X** a menudo no tienen SASL ni TLS. Activa [Login en
 ```text
 *** Tu host es ahora y2k.users.ejemplo.org
 * y2k ha entrado en #xbnc
-<*status> xBNC v1.1.4 - https://xbnc.org
+<*status> xBNC v1.1.5 - https://xbnc.org
 ```
 
 - Con [Invitación y desbaneo](MODULES.md#mod-invite), si no puedes entrar en un canal tuyo, xBNC pide a X `INVITE` o `UNBAN`.

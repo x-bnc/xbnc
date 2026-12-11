@@ -117,6 +117,12 @@ The same documentation is in this repository in [docs/](docs/README.md), and in 
 
 From the program itself, the panel explains every module and plugin, and from IRC `/msg *status help` answers, as does each plugin with its own name (for example `/msg *poll help`).
 
+## Support the project
+
+xBNC is free software and will stay free. If it is useful to you, a [donation with PayPal](https://www.paypal.com/donate/?hosted_button_id=F5QRSQMDFXL28) helps pay for test servers and for the time that goes into new versions.
+
+Reporting bugs, translating and writing plugins help just as much ([CONTRIBUTING.md](CONTRIBUTING.md)).
+
 ## License
 
 **xBNC** — [https://xbnc.org](https://xbnc.org). Apache License 2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). xBNC is written from scratch and contains no code from other bouncers.

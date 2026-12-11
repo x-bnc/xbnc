@@ -13,6 +13,8 @@ interface Entry {
   manifest: PluginManifest;
   size: number;
   installed_version: string | null;
+  /** Not installed and not seen yet by a superadministrator. */
+  new?: boolean;
 }
 
 interface Catalog {
@@ -52,7 +54,20 @@ export function PluginCatalog({ onInstalled }: { onInstalled: () => void }) {
     }
   };
 
-  const pending = cat.plugins.filter((e) => e.installed_version !== e.manifest.version).length;
+  const fresh = cat.plugins.filter((e) => e.new).length;
+  const updates = cat.plugins.filter((e) => e.installed_version && e.installed_version !== e.manifest.version).length;
+
+  // Opening the catalogue marks its plugins as seen (the menu count goes).
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    if (next && fresh > 0) {
+      api
+        .post("/plugins/catalog-news")
+        .then(() => window.dispatchEvent(new Event("xbnc-catalog-seen")))
+        .catch(() => {});
+    }
+  };
 
   return (
     <section className="panel stack-sm">
@@ -63,10 +78,11 @@ export function PluginCatalog({ onInstalled }: { onInstalled: () => void }) {
           </h2>
           <p className="small muted" style={{ margin: "4px 0 0" }}>
             {t("Official xBNC plugins, ready to install in one click.")}
-            {pending > 0 && ` ${t("{n} available or with a new version.", { n: pending })}`}
+            {fresh > 0 && ` ${t("{n} new.", { n: fresh })}`}
+            {updates > 0 && ` ${t("{n} with a new version.", { n: updates })}`}
           </p>
         </div>
-        <button className="btn btn-sm" onClick={() => setOpen(!open)}>
+        <button className="btn btn-sm" onClick={toggle}>
           {open ? t("Hide") : t("Show the catalog")}
         </button>
       </div>
@@ -80,7 +96,9 @@ export function PluginCatalog({ onInstalled }: { onInstalled: () => void }) {
             return (
               <article key={e.id} className="catalog-card stack-sm">
                 <div className="spread" style={{ alignItems: "flex-start" }}>
-                  <strong>{l.name}</strong>
+                  <strong>
+                    {l.name} {e.new && <span className="badge badge-accent">{t("New|plugin")}</span>}
+                  </strong>
                   <span className="small faint">
                     {e.source === "official" && <BadgeCheck size={14} aria-label={t("Official")} />} {e.manifest.version}
                   </span>
