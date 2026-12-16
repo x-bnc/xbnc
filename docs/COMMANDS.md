@@ -2,7 +2,7 @@
 
 # IRC commands
 
-*Part of the xBNC 1.1.5 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.6 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 You type them in your client as `/msg *service command`. The answers come in your language.
 
@@ -128,8 +128,8 @@ Unless stated otherwise, any account may use a command. The others say who may: 
 - **Disabled channels.** They stay saved with their key and settings, but xBNC does not join them when connecting. The panel marks them as “Disabled”. `enablechan` joins them straight away.
 - **Channel order.** It is the order in which xBNC joins when connecting and in which `channels` and the panel list them. New channels go at the end.
 - **Wildcards.** `enablechan`, `disablechan`, `attach`, `detach` and `clearbuffer` accept several names separated by spaces or commas, and the wildcards `*` and `?`: `disablechan #xbnc* #xbnc-dev`.
-- **Message of the day.** A superadministrator sets it and every user receives it, as a notice from `*status`, each time a client connects. Up to 20 lines of 400 characters. Shown with `showmotd`.
-- **Notices to everyone.** `broadcast` sends “\[Administrator notice\] text” to every running network; every connected client receives it. `restart` and `shutdown` with a message send it first.
+- **Message of the day.** A superadministrator sets it and every user receives it, as a notice from `*status`, each time a client connects. Up to 20 lines of 400 characters. Set in *Settings → Message of the day* or with `setmotd`; shown with `showmotd`.
+- **Notices to everyone.** `broadcast` sends “\[Administrator notice\] text” to every running network; every connected client receives it. From the panel: *Settings → Notice to every user*. `restart` and `shutdown` with a message send it first.
 - **Restarting and stopping.** `restart` restarts xBNC inside the same process (the networks reconnect). `shutdown` stops it completely and systemd does not start it again: it has to be started with `sudo systemctl start xbnc`.
 - **Ports and xbnc.toml.** Ports and the rest of [xbnc.toml](CONFIGURATION.md#configuration) are not changed from IRC: `listports` shows them and `rehash` re-reads users, networks, channels and languages (the same as `sudo systemctl reload xbnc`). `saveconfig` exists out of habit: xBNC saves every change at once.
 

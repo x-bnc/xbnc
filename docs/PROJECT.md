@@ -1,6 +1,6 @@
 # Project
 
-*Part of the xBNC 1.1.5 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.6 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [What's new](#changelog)
 - [Roadmap](#roadmap)
@@ -13,26 +13,20 @@
 
 ## What's new
 
-xBNC 1.1.5, published on 9 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.6, published on 15 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
 
-A patch release. Updating from 1.1.4 needs nothing special.
+The `*status` commands that configure a network and the bouncer, now also in the web panel. Updating from 1.1.5 needs nothing special.
 
 ### Added
 
-- **The official plugin catalogue is on for everyone.** xBNC comes with the catalogue's address and public key, so *Plugins → Catalog* lists the plugins of [xbnc-plugins](https://x-bnc.github.io/xbnc-plugins/) and keeps them updated without editing `xbnc.toml`. `[catalog] enabled = false` turns it off; a `[catalog]` with `url` and `public_key` still uses another catalogue, and the lines added for 1.1.4 keep working.
-- **Notice of new plugins.** A number next to *Plugins* in the menu says how many plugins in the catalogue are new or have a new version; the catalogue marks them and the number goes away once it is opened.
-- **Support the project:** donations with PayPal, on the website, in the wiki, in the README and with a small link in the panel footer.
-- `*status setbindhost` and `setuserbindhost` also take a host name of this server (for example `setbindhost bnc.example.org`), not only an IP address. The name is resolved on every connection, and with both an IPv4 and an IPv6 address each server uses the one of its family.
-- Wiki: a guide to IPv6 (xBNC listening on IPv6, the AAAA record, reverse DNS and ident over IPv6).
-
-### Changed
-
-- `update.sh` sets up idents like the installer: it installs oidentd if it is missing, or uses the one already there. `--no-ident` skips it.
-- Saved secrets in *Notifications* (Telegram bot token, WhatsApp token, mail password) show as an empty field with their last characters, so pasting a new one replaces it whole instead of being added to the old one.
-
-### Fixed
-
-- Wiki: the catalogue signature is published as `index.json.sig`, not `index.sig`.
+- **Local address (bind host) in the panel.** *Network → Configuration → Local address*: an IP address of this server or a host name that points to one; empty uses the usual address. xBNC checks it before saving, as `*status setbindhost` does, and shows the address in use. The default for all of a user's networks (`setuserbindhost`) is in *Users → Edit*. Administrators only.
+- **Backup servers.** *Network → Configuration → Servers*: add or remove servers that xBNC tries in turn when the main one does not answer, each with its port, TLS and password, and reconnect to any of them (`*status addserver`, `delserver`, `jump`).
+- **Trusted certificates.** For a server whose certificate does not validate (self-signed, expired): *Read the certificate* shows its SHA-256 fingerprint and *Trust this certificate* accepts exactly that one, or paste a fingerprint (`*status addfingerprint`, `delfingerprint`).
+- **Channels.** In *Network → Channels*: turn a saved channel off without forgetting it (`disablechan` / `enablechan`), hide it from the IRC clients while it keeps recording (`detach` / `attach`), and change the order with the arrows (`movechan`).
+- **Restart a module or plugin** on a network with its button in *Modules* (`*status reloadmod`).
+- **Delete history in bulk**: every channel, every private conversation or everything (`clearallchannelbuffers`, `clearallquerybuffers`, `clearallbuffers`).
+- **Administration**: a notice to every connected user and the message of the day in *Settings* (`*status broadcast`, `setmotd`, `clearmotd`), and *Move to another user* in a network's configuration (`movenetwork`).
+- The API has the same routes, documented in `docs/openapi.json`.
 
 <a id="roadmap"></a>
 

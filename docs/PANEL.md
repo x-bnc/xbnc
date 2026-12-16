@@ -1,6 +1,6 @@
 # Web panel, history and notifications
 
-*Part of the xBNC 1.1.5 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.6 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Web panel](#panel)
 - [History and search](#history)
@@ -15,12 +15,12 @@
 | Home | Live state of your networks (updated every 2 seconds) and, for administrators, memory, CPU, traffic, connections, blocked IPs, active alerts and new version notices. |
 | Chat | Web IRC client: channels and private conversations of all your networks, with history. The panel counts as one of your devices. Clicking a person opens their options (private message and, for operators, op, voice, kick and ban); joins and parts show the address (bob (bob@203.0.113.7) joined #xbnc); an X closes a private conversation; the bell mutes notifications of a conversation. Every IRC command works as in a client (/whois, /oper, /list, /motd, /kill, /quote…) and the server's replies appear in the conversation where you typed it; only the commands of the connection itself (/quit, /pass…) are not available. /clear empties the view. /list shows the first 500 channels and how many there are (narrow it with /list \>50 or /list \*word\*). |
 | Mentions | Everything said to you in private or where your nick was written, newest first. |
-| Networks | Add (four-step wizard) and edit networks; control (connect, disconnect, reconnect); channels; connected devices (with a button to disconnect one); history with search and export; commands on connect; client certificate; the card “Connect your IRC client”. |
+| Networks | Add (four-step wizard) and edit networks; control (connect, disconnect, reconnect); channels; connected devices (with a button to disconnect one); history with search and export (also deleting every channel or every private conversation at once); commands on connect; backup servers, trusted certificates and local address; client certificate; restarting a module; moving a network to another user (administrators); the card “Connect your IRC client”. |
 | Modules | Modules and plugins of each network. A network selector that works with any number of networks, and “Copy to other networks” (modules and plugins, except the certificate). |
 | Plugins | Official and remote catalogue, one-click installation or uploading a .wasm, permissions and approved sites, turning them on or off on the server, uninstalling, live log and development mode (superadministrators). |
 | Users | New accounts, roles, quotas of networks, devices and history, suspension, password reset, usage of each account and import from another bouncer. |
 | Security | Sign-in attempts (IRC, panel and tokens), blocked IPs with a button to unblock them, open sessions and an audit log of every action. |
-| Settings | History, limits, access protection, default language, alerts, backups, updates and restarting the service. |
+| Settings | History, limits, access protection, default language, alerts, mail server, message of the day, notice to every user, backups, updates and restarting the service. |
 | Your account | Profile photo (cropped to 256×256 in the browser; PNG, JPEG or WebP up to 256 KB; seen by you and the administrators), language, time zone, notifications, password, two-step verification, passkeys, linked external accounts, notes, API tokens, test report and open sessions. |
 
 ### Live settings
@@ -62,6 +62,10 @@ In *Networks → (network) → History*, or with the API. The search uses a full
 - Several words must all appear, in any order. In quotes, the exact phrase is searched: `"out of service"`.
 - If nothing matches by word, it also looks for pieces in the middle of a word: `ployment` finds “deployment”.
 - It combines with the conversation, sender and date filters.
+
+### Deleting
+
+In *Networks → (network) → History*: *Delete* removes every message of the conversation shown, and *Delete several…* removes the history of every channel, every private conversation or everything on that network. The same as `/msg *status clearbuffer`, `clearallchannelbuffers`, `clearallquerybuffers` and `clearallbuffers`. Deleted messages cannot be recovered.
 
 ### Export and delete
 

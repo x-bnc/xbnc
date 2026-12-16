@@ -129,6 +129,42 @@ export interface Channel {
   disabled?: boolean;
   /** Join order. */
   position?: number;
+  /** Hidden from the IRC clients while it keeps recording (`*status detach`). */
+  detached?: boolean;
+  /** Hidden by a pattern of the detach module (such as #help*), not by name. */
+  detached_pattern?: boolean;
+}
+
+/** A server of a network: the main one first, then the backups. */
+export interface NetServer {
+  host: string;
+  port: number;
+  tls: boolean;
+  has_password: boolean;
+  main: boolean;
+  in_use: boolean;
+}
+
+/** Servers, trusted certificates and local address (`/networks/{id}/connection`). */
+export interface NetConnection {
+  servers: NetServer[];
+  max_servers: number;
+  fingerprints: { sha256: string; pretty: string }[];
+  max_fingerprints: number;
+  bind_host: string;
+  user_bind_host: string;
+  local_address: string | null;
+  can_bind: boolean;
+}
+
+/** A server's certificate as read by `/networks/{id}/certificate`. */
+export interface CertProbe {
+  server: string;
+  sha256: string;
+  pretty: string;
+  valid: boolean;
+  error: string | null;
+  trusted: boolean;
 }
 
 export interface Preset {
@@ -288,6 +324,24 @@ const TRANSLATIONS: [RegExp, string][] = [
   [/^The setup code is not correct$/, tk("The setup code is not correct.")],
   [/^This bouncer is already set up$/, tk("This bouncer is already set up.")],
   [/^Channel names start with #/, tk("Channel names start with # and have no spaces or commas.")],
+  [/^Server: write a name or address and a port$/, tk("Server: write a name or address and a port.")],
+  [/^That server is already in the list$/, tk("That server is already in the list.")],
+  [/^This network already has 20 backup servers$/, tk("This network already has 20 backup servers.")],
+  [/^The network is not running$/, tk("The network is not running. Connect it first.")],
+  [/^Fingerprint: 64 hexadecimal characters/, tk("The fingerprint must have 64 hexadecimal characters (SHA-256), with or without colons.")],
+  [/^That certificate is already trusted$/, tk("That certificate is already trusted.")],
+  [/^This network already has 10 trusted certificates$/, tk("This network already has 10 trusted certificates.")],
+  [/^That server does not use TLS$/, tk("That server does not use TLS, so it has no certificate.")],
+  [/^Could not read the certificate of (\S+): (.+)$/, tk("Could not read the certificate of {1}: {2}")],
+  [/^Local address: write an IP address or a host name$/, tk("Local address: write an IP address or a host name.")],
+  [/^(.+) is not an address of this server$/, tk("{1} is not an address of this server.")],
+  [/^(\S+) could not be resolved/, tk("{1} could not be resolved: check the name and its DNS records (A or AAAA).")],
+  [/^(\S+) is not a saved channel$/, tk("{1} is not a saved channel.")],
+  [/^Write the message$/, tk("Write the message.")],
+  [/^The message of the day has at most (\d+) lines$/, tk("The message of the day has at most {1} lines.")],
+  [/^There is no user called (.+)$/, tk("There is no user called {1}.")],
+  [/^The network already belongs to that user$/, tk("The network already belongs to that user.")],
+  [/^that user already has a network called (.+)$/, tk("That user already has a network called {1}.")],
   [/^This network is disabled/, tk("The network is disabled. Enable it first.")],
   [/^Too many requests/, tk("Too many requests in a row. Wait a moment.")],
   [/^Cross-origin request refused$/, tk("Request refused because it came from another site.")],

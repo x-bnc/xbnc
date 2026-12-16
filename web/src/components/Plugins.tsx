@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, RotateCw } from "lucide-react";
 import { api, errorText } from "../lib/api";
 import { useToast } from "../lib/toast";
 import { t } from "../lib/i18n";
@@ -21,6 +21,28 @@ export function PermissionList({ permissions }: { permissions: string[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** `*status reloadmod`: restarts a module or plugin on one network. */
+export function RestartButton({ networkId, id, name }: { networkId: number; id: string; name: string }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const restart = async () => {
+    setBusy(true);
+    try {
+      await api.post(`/networks/${networkId}/restart/${encodeURIComponent(id)}`);
+      toast.ok(t("{module} restarted.", { module: name }));
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" className="btn btn-sm btn-ghost" onClick={restart} disabled={busy} title={t("Restart {module}", { module: name })} aria-label={t("Restart {module}", { module: name })}>
+      <RotateCw size={15} />
+    </button>
   );
 }
 
@@ -75,6 +97,7 @@ export function NetworkPlugins({ networkId, editable }: { networkId: number; edi
                     <span className="small muted">{txt.description}</span>
                   </span>
                 </button>
+                {editable && p.enabled && <RestartButton networkId={networkId} id={p.id} name={txt.name} />}
                 <Switch checked={p.enabled} onChange={(v) => toggle(p, v)} label={txt.name} disabled={!editable} hideLabel />
               </div>
               {expanded && (

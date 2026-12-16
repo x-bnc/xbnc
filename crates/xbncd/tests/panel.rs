@@ -39,7 +39,11 @@ async fn raw(
 
 impl Http {
     async fn login(addr: std::net::SocketAddr) -> Http {
-        let body = json!({"username": "alice", "password": PASSWORD}).to_string();
+        Http::login_as(addr, "alice", PASSWORD).await
+    }
+
+    async fn login_as(addr: std::net::SocketAddr, user: &str, password: &str) -> Http {
+        let body = json!({"username": user, "password": password}).to_string();
         let (status, head, body) = raw(addr, "POST", "/api/v1/auth/login", "", &body).await;
         assert_eq!(status, 200, "{head}{body}");
         let cookie = head
@@ -610,4 +614,407 @@ async fn raw_traffic_capture() {
     assert_eq!(s, 200);
     let (_, r) = http.call("GET", &path, Value::Null).await;
     assert_eq!(r["lines"].as_array().unwrap().len(), 0);
+}
+
+/// The `*status` commands the panel offers (1.1.6): backup servers, jumping
+/// to one, trusted certificates, the local address, channel state and
+/// order, restarting a module, deleting history by kind, the notice to every
+/// user, the message of the day and moving a network.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn status_commands_in_the_panel() {
+    let mut h = Harness::start().await;
+    let web = h.running.as_ref().unwrap().web_addr.unwrap();
+    let http = Http::login(web).await;
+    let (_, nets) = http.call("GET", "/api/v1/networks", Value::Null).await;
+    let nid = nets[0]["id"].as_i64().unwrap();
+    let net = format!("/api/v1/networks/{nid}");
+    let irc_port = h.ircd.addr.port();
+
+    // The connection: main server in use, nothing trusted, automatic address.
+    let (st, c) = http
+        .call("GET", &format!("{net}/connection"), Value::Null)
+        .await;
+    assert_eq!(st, 200, "{c}");
+    assert_eq!(c["servers"].as_array().unwrap().len(), 1);
+    assert_eq!(c["servers"][0]["main"], true);
+    assert_eq!(c["servers"][0]["in_use"], true);
+    assert_eq!(c["bind_host"], "");
+    assert_eq!(c["can_bind"], true);
+    assert_eq!(c["local_address"], "127.0.0.1");
+
+    // Backup servers.
+    let servers = format!("{net}/servers");
+    let (st, r) = http
+        .call(
+            "POST",
+            &servers,
+            json!({"host": "localhost", "port": irc_port, "tls": false, "password": "srvpass"}),
+        )
+        .await;
+    assert_eq!(st, 200, "{r}");
+    let (st, r) = http
+        .call(
+            "POST",
+            &servers,
+            json!({"host": "LOCALHOST", "port": irc_port}),
+        )
+        .await;
+    assert_eq!(st, 400, "duplicate: {r}");
+    let (st, _) = http
+        .call("POST", &servers, json!({"host": "bad host", "port": 6667}))
+        .await;
+    assert_eq!(st, 400);
+    let (st, _) = http
+        .call(
+            "POST",
+            &servers,
+            json!({"host": "irc2.example.org", "port": 6697, "tls": true}),
+        )
+        .await;
+    assert_eq!(st, 200);
+    let (_, c) = http
+        .call("GET", &format!("{net}/connection"), Value::Null)
+        .await;
+    assert_eq!(c["servers"].as_array().unwrap().len(), 3, "{c}");
+    assert_eq!(c["servers"][1]["has_password"], true);
+    assert!(!c.to_string().contains("srvpass"), "password never shown");
+    let (st, _) = http
+        .call("DELETE", &format!("{servers}/2"), Value::Null)
+        .await;
+    assert_eq!(st, 200);
+    let (st, _) = http
+        .call("DELETE", &format!("{servers}/0"), Value::Null)
+        .await;
+    assert_eq!(st, 404, "the main server is changed in Configuration");
+    let (st, _) = http
+        .call("DELETE", &format!("{servers}/9"), Value::Null)
+        .await;
+    assert_eq!(st, 404);
+
+    // Jump to the backup (the same test server under another name).
+    let (st, r) = http
+        .call("POST", &format!("{net}/jump"), json!({"server": 1}))
+        .await;
+    assert_eq!(st, 200, "{r}");
+    h.ircd.expect("PASS srvpass").await;
+    h.ircd.expect("NICK").await;
+    let mut in_use = Value::Null;
+    for _ in 0..50 {
+        let (_, c) = http
+            .call("GET", &format!("{net}/connection"), Value::Null)
+            .await;
+        in_use = c["servers"][1]["in_use"].clone();
+        if in_use == true {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert_eq!(in_use, true);
+    let (st, _) = http
+        .call("POST", &format!("{net}/jump"), json!({"server": 7}))
+        .await;
+    assert_eq!(st, 404);
+
+    // Trusted certificates.
+    let fps = format!("{net}/fingerprints");
+    let fp = "3f9a00112233445566778899aabbccddeeff0123456789abcdef1032547698c2";
+    let (st, _) = http
+        .call(
+            "POST",
+            &fps,
+            json!({"fingerprint": xbncd::certs::colon_hex(fp)}),
+        )
+        .await;
+    assert_eq!(st, 200);
+    let (st, _) = http.call("POST", &fps, json!({"fingerprint": fp})).await;
+    assert_eq!(st, 400, "already trusted");
+    let (st, _) = http.call("POST", &fps, json!({"fingerprint": "abc"})).await;
+    assert_eq!(st, 400);
+    let (_, c) = http
+        .call("GET", &format!("{net}/connection"), Value::Null)
+        .await;
+    assert_eq!(c["fingerprints"][0]["sha256"], fp);
+    let (st, _) = http
+        .call("DELETE", &format!("{fps}/{fp}"), Value::Null)
+        .await;
+    assert_eq!(st, 200);
+    let (st, _) = http
+        .call("DELETE", &format!("{fps}/{fp}"), Value::Null)
+        .await;
+    assert_eq!(st, 404);
+
+    // Reading a server's certificate: a plain-text server has none...
+    let cert = format!("{net}/certificate");
+    let (st, r) = http.call("POST", &cert, json!({"server": 0})).await;
+    assert_eq!(st, 400, "{r}");
+    // ...and a TLS one shows its fingerprint and that it does not validate.
+    let (pem, key) = xbncd::certs::generate("irc.self-signed.test").unwrap();
+    let (chain, key) = xbncd::certs::parse(&pem, &key).unwrap();
+    let tls = std::sync::Arc::new(
+        rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(
+            rustls::crypto::ring::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(chain, key)
+        .unwrap(),
+    );
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let tport = l.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        while let Ok((s, _)) = l.accept().await {
+            let _ = tokio_rustls::TlsAcceptor::from(tls.clone()).accept(s).await;
+        }
+    });
+    let (st, _) = http
+        .call(
+            "POST",
+            &servers,
+            json!({"host": "127.0.0.1", "port": tport, "tls": true}),
+        )
+        .await;
+    assert_eq!(st, 200);
+    let (st, r) = http.call("POST", &cert, json!({"server": 2})).await;
+    assert_eq!(st, 200, "{r}");
+    assert_eq!(
+        r["sha256"],
+        xbncd::certs::fingerprints(&pem).unwrap().sha256
+    );
+    assert_eq!(r["valid"], false);
+    assert_eq!(r["trusted"], false);
+    let (st, _) = http
+        .call("DELETE", &format!("{servers}/2"), Value::Null)
+        .await;
+    assert_eq!(st, 200);
+
+    // Local address: an address of this machine, a name of it, or automatic.
+    let bind = format!("{net}/bind-host");
+    let (st, r) = http
+        .call("PUT", &bind, json!({"bind_host": "127.0.0.1"}))
+        .await;
+    assert_eq!((st, r["bind_host"].as_str()), (200, Some("127.0.0.1")));
+    let (st, r) = http
+        .call("PUT", &bind, json!({"bind_host": "203.0.113.250"}))
+        .await;
+    assert_eq!(st, 400);
+    assert!(
+        r.to_string().contains("not an address of this server"),
+        "{r}"
+    );
+    let (st, _) = http
+        .call("PUT", &bind, json!({"bind_host": "bad_name!"}))
+        .await;
+    assert_eq!(st, 400);
+    let (st, r) = http
+        .call("PUT", &bind, json!({"bind_host": "LocalHost."}))
+        .await;
+    assert_eq!((st, r["bind_host"].as_str()), (200, Some("localhost")));
+    let (_, c) = http
+        .call("GET", &format!("{net}/connection"), Value::Null)
+        .await;
+    assert_eq!(c["bind_host"], "localhost");
+    let (st, r) = http.call("PUT", &bind, json!({"bind_host": ""})).await;
+    assert_eq!((st, r["bind_host"].as_str()), (200, Some("")));
+    let uid = nets[0]["user_id"].as_i64().unwrap();
+    let ubind = format!("/api/v1/users/{uid}/bind-host");
+    let (st, r) = http
+        .call("PUT", &ubind, json!({"bind_host": "127.0.0.1"}))
+        .await;
+    assert_eq!(st, 200, "{r}");
+    let (_, r) = http.call("GET", &ubind, Value::Null).await;
+    assert_eq!(r["bind_host"], "127.0.0.1");
+    let (_, c) = http
+        .call("GET", &format!("{net}/connection"), Value::Null)
+        .await;
+    assert_eq!(c["user_bind_host"], "127.0.0.1");
+    let (st, _) = http.call("PUT", &ubind, json!({"bind_host": ""})).await;
+    assert_eq!(st, 200);
+
+    // Channels: hidden from the clients, disabled, and their order.
+    let chan = format!("{net}/channels/%23test/state");
+    let chans = format!("{net}/channels");
+    let (st, r) = http.call("PUT", &chan, json!({"detached": true})).await;
+    assert_eq!(st, 200, "{r}");
+    let (_, list) = http.call("GET", &chans, Value::Null).await;
+    let test = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "#test")
+        .unwrap()
+        .clone();
+    assert_eq!(test["detached"], true, "{list}");
+    let (st, _) = http.call("PUT", &chan, json!({"detached": false})).await;
+    assert_eq!(st, 200);
+    let (_, list) = http.call("GET", &chans, Value::Null).await;
+    assert_eq!(list[0]["detached"], false);
+    let (st, _) = http.call("PUT", &chan, json!({"disabled": true})).await;
+    assert_eq!(st, 200);
+    h.ircd.expect("PART #test").await;
+    // The test server does not answer PART; a real one does.
+    h.ircd.send(":alice!u@fake PART #test");
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    let (_, list) = http.call("GET", &chans, Value::Null).await;
+    assert_eq!(list[0]["disabled"], true);
+    let (st, _) = http.call("PUT", &chan, json!({"disabled": false})).await;
+    assert_eq!(st, 200);
+    h.ircd.expect("JOIN #test").await;
+    let (st, _) = http
+        .call(
+            "PUT",
+            &format!("{net}/channels/%23nope/state"),
+            json!({"disabled": true}),
+        )
+        .await;
+    assert_eq!(st, 404);
+    let (st, _) = http.call("POST", &chans, json!({"name": "#second"})).await;
+    assert_eq!(st, 200);
+    h.ircd.expect("JOIN #second").await;
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    let order = format!("{net}/channel-order");
+    let (st, r) = http
+        .call("PUT", &order, json!({"channels": ["#second", "#test"]}))
+        .await;
+    assert_eq!(st, 200, "{r}");
+    let (_, list) = http.call("GET", &chans, Value::Null).await;
+    let names: Vec<&str> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["saved"] == true)
+        .map(|c| c["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["#second", "#test"]);
+    let (st, _) = http
+        .call("PUT", &order, json!({"channels": ["#nope"]}))
+        .await;
+    assert_eq!(st, 400);
+
+    // Restarting a module; deleting history by kind.
+    let (st, r) = http
+        .call("POST", &format!("{net}/restart/away"), Value::Null)
+        .await;
+    assert_eq!(st, 200, "{r}");
+    let (st, _) = http
+        .call("POST", &format!("{net}/restart/nope"), Value::Null)
+        .await;
+    assert_eq!(st, 404);
+    h.ircd.send(":bob!b@fake PRIVMSG alice :a private one");
+    h.ircd.send(":bob!b@fake PRIVMSG #test :a channel one");
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    let (st, r) = http
+        .call(
+            "DELETE",
+            &format!("{net}/history/kind?kind=queries"),
+            Value::Null,
+        )
+        .await;
+    assert_eq!(st, 200, "{r}");
+    assert!(r["deleted"].as_u64().unwrap() >= 1, "{r}");
+    let (_, hist) = http
+        .call("GET", &format!("{net}/history?target=%23test"), Value::Null)
+        .await;
+    assert!(
+        hist.to_string().contains("a channel one"),
+        "channels kept: {hist}"
+    );
+    let (st, _) = http
+        .call(
+            "DELETE",
+            &format!("{net}/history/kind?kind=other"),
+            Value::Null,
+        )
+        .await;
+    assert_eq!(st, 400);
+
+    // A notice to every connected user.
+    let mut c = Client::connect(h.addr).await;
+    c.send(&format!("PASS alice:{PASSWORD}")).await;
+    c.send("NICK alice").await;
+    c.send("USER alice 0 * :A").await;
+    c.read_until(" 001 ").await;
+    let (st, r) = http
+        .call(
+            "POST",
+            "/api/v1/admin/broadcast",
+            json!({"message": "maintenance at noon"}),
+        )
+        .await;
+    assert_eq!(st, 200, "{r}");
+    assert!(r["networks"].as_u64().unwrap() >= 1);
+    c.read_until("maintenance at noon").await;
+    let (st, _) = http
+        .call("POST", "/api/v1/admin/broadcast", json!({"message": "  "}))
+        .await;
+    assert_eq!(st, 400);
+
+    // The message of the day.
+    let (st, r) = http.call("GET", "/api/v1/admin/motd", Value::Null).await;
+    assert_eq!(st, 200);
+    assert_eq!(r["lines"], json!([]));
+    let (st, r) = http
+        .call(
+            "PUT",
+            "/api/v1/admin/motd",
+            json!({"lines": ["", "Welcome", "", "Be nice", ""]}),
+        )
+        .await;
+    assert_eq!(st, 200, "{r}");
+    assert_eq!(r["lines"], json!(["Welcome", "", "Be nice"]));
+    let (_, r) = http.call("GET", "/api/v1/admin/motd", Value::Null).await;
+    assert_eq!(r["lines"], json!(["Welcome", "", "Be nice"]));
+    let many: Vec<String> = (0..30).map(|i| format!("line {i}")).collect();
+    let (st, _) = http
+        .call("PUT", "/api/v1/admin/motd", json!({"lines": many}))
+        .await;
+    assert_eq!(st, 400);
+    let (st, r) = http
+        .call("PUT", "/api/v1/admin/motd", json!({"lines": []}))
+        .await;
+    assert_eq!((st, r["lines"].clone()), (200, json!([])));
+
+    // A user without administration cannot choose addresses or send notices.
+    let (st, r) = http
+        .call(
+            "POST",
+            "/api/v1/users",
+            json!({"username": "carol", "password": "carol-password-1", "role": "user"}),
+        )
+        .await;
+    assert_eq!(st, 201, "{r}");
+    let carol = Http::login_as(web, "carol", "carol-password-1").await;
+    let (st, _) = carol
+        .call("PUT", &bind, json!({"bind_host": "127.0.0.1"}))
+        .await;
+    assert!(st == 403 || st == 404, "{st}");
+    let (st, _) = carol
+        .call("POST", "/api/v1/admin/broadcast", json!({"message": "x"}))
+        .await;
+    assert_eq!(st, 403);
+    let (st, _) = carol.call("GET", "/api/v1/admin/motd", Value::Null).await;
+    assert_eq!(st, 403);
+    let (st, _) = carol.call("PUT", &ubind, json!({"bind_host": ""})).await;
+    assert_eq!(st, 403);
+    let (st, _) = carol
+        .call("GET", &format!("{net}/connection"), Value::Null)
+        .await;
+    assert_eq!(st, 404, "other users' networks are not visible");
+
+    // Moving the network to carol.
+    let (st, r) = http
+        .call("POST", &format!("{net}/move"), json!({"user": "nobody"}))
+        .await;
+    assert_eq!(st, 400, "{r}");
+    let (st, r) = http
+        .call(
+            "POST",
+            &format!("{net}/move"),
+            json!({"user": "carol", "name": "moved"}),
+        )
+        .await;
+    assert_eq!(st, 200, "{r}");
+    let (_, n) = carol.call("GET", &net, Value::Null).await;
+    assert_eq!(n["name"], "moved", "{n}");
+    assert_eq!(n["owner"], "carol");
 }

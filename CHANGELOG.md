@@ -2,6 +2,21 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [1.1.6] - 2026-12-15
+
+The `*status` commands that configure a network and the bouncer, now also in the web panel. Updating from 1.1.5 needs nothing special.
+
+### Added
+
+- **Local address (bind host) in the panel.** *Network → Configuration → Local address*: an IP address of this server or a host name that points to one; empty uses the usual address. xBNC checks it before saving, as `*status setbindhost` does, and shows the address in use. The default for all of a user's networks (`setuserbindhost`) is in *Users → Edit*. Administrators only.
+- **Backup servers.** *Network → Configuration → Servers*: add or remove servers that xBNC tries in turn when the main one does not answer, each with its port, TLS and password, and reconnect to any of them (`*status addserver`, `delserver`, `jump`).
+- **Trusted certificates.** For a server whose certificate does not validate (self-signed, expired): *Read the certificate* shows its SHA-256 fingerprint and *Trust this certificate* accepts exactly that one, or paste a fingerprint (`*status addfingerprint`, `delfingerprint`).
+- **Channels.** In *Network → Channels*: turn a saved channel off without forgetting it (`disablechan` / `enablechan`), hide it from the IRC clients while it keeps recording (`detach` / `attach`), and change the order with the arrows (`movechan`).
+- **Restart a module or plugin** on a network with its button in *Modules* (`*status reloadmod`).
+- **Delete history in bulk**: every channel, every private conversation or everything (`clearallchannelbuffers`, `clearallquerybuffers`, `clearallbuffers`).
+- **Administration**: a notice to every connected user and the message of the day in *Settings* (`*status broadcast`, `setmotd`, `clearmotd`), and *Move to another user* in a network's configuration (`movenetwork`).
+- The API has the same routes, documented in `docs/openapi.json`.
+
 ## [1.1.5] - 2026-12-09
 
 A patch release. Updating from 1.1.4 needs nothing special.

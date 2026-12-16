@@ -2,7 +2,7 @@
 
 # REST API
 
-*Part of the xBNC 1.1.5 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.6 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 Everything the panel does is in the API. Base: `/api/v1`, at the same address as the panel. JSON format; errors are `{"error": "code", "message": "text"}` with the right HTTP status. The OpenAPI 3.1 specification is at `GET /api/v1/openapi.json` (and in `docs/openapi.json`); a test checks that it documents every route.
 
@@ -91,6 +91,20 @@ curl -s -b jar -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `GET, DELETE` | `/networks/{id}/history` | Search: target, q, sender, before\_id, from, to, limit (up to 500), newest first. DELETE deletes (?target= one conversation). | owner or admin |
 | `GET` | `/networks/{id}/history/export` | Download: ?format=txt\|json and ?target=. | owner or admin |
 | `GET, POST, DELETE` | `/networks/{id}/raw` | Raw traffic: what was captured (?since=), start a capture {minutes: 1–30, default 10} and stop it. Passwords are hidden. | owner or admin |
+| `GET` | `/networks/{id}/connection` | Servers (main first, then backups), trusted certificates and local address of the network, with the one in use. | owner or admin |
+| `POST, DELETE` | `/networks/{id}/servers[/{n}]` | Add a backup server {host, port, tls, password} or remove backup n (1 = the first). | owner or admin |
+| `POST` | `/networks/{id}/jump` | Reconnect to server {server: 0 = main, 1.. = backups}. | owner or admin |
+| `POST, DELETE` | `/networks/{id}/fingerprints[/{sha256}]` | Trust a certificate {fingerprint} or stop trusting it. | owner or admin |
+| `POST` | `/networks/{id}/certificate` | Read a server's certificate {server}: its SHA-256 and whether it validates. | owner or admin |
+| `PUT` | `/networks/{id}/bind-host` | Local address {bind\_host}: IP or name of this server, empty = automatic. | admin |
+| `GET, PUT` | `/users/{id}/bind-host` | Local address of all of a user's networks. | admin |
+| `PUT` | `/networks/{id}/channels/{name}/state` | {disabled, detached}: like disablechan/enablechan and detach/attach. | owner or admin |
+| `PUT` | `/networks/{id}/channel-order` | Order of the saved channels {channels: \[...\]}. | owner or admin |
+| `POST` | `/networks/{id}/restart/{module}` | Restart a module or plugin on the network. | owner or admin |
+| `DELETE` | `/networks/{id}/history/kind?kind=` | Delete the history of every channel (channels) or every private conversation (queries). | owner or admin |
+| `POST` | `/networks/{id}/move` | Move the network to another user {user, name}. | admin |
+| `POST` | `/admin/broadcast` | Notice to every connected user {message}. | admin |
+| `GET, PUT` | `/admin/motd` | Message of the day {lines: \[...\]}; no lines removes it. | superadmin |
 | `GET` | `/networks/{id}/chat` | WebSocket of the panel chat: the panel as one more IRC client. Messages {line: "PRIVMSG #xbnc :hello"} in both directions. | owner only, session |
 | `GET, PUT` | `/networks/{id}/on-connect` | Commands on connect: {commands: "/msg X login …"}; empty deletes them. | owner or admin |
 | `GET, PUT, DELETE` | `/networks/{id}/cert` | Client certificate: SHA-1/256/512 fingerprints; upload {certificate, private\_key} in PEM; delete. The key is never returned. | owner or admin |

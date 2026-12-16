@@ -96,6 +96,7 @@ export function HistoryView({ nid }: { nid: number }) {
   const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [bulk, setBulk] = useState<null | "all" | "channels" | "queries">(null);
 
   const loadConvs = useCallback(
     () =>
@@ -187,6 +188,21 @@ export function HistoryView({ nid }: { nid: number }) {
     }
   };
 
+  /** `*status clearallbuffers`, `clearallchannelbuffers`, `clearallquerybuffers`. */
+  const clearBulk = async () => {
+    if (!bulk) return;
+    try {
+      const r = bulk === "all" ? await api.del<{ deleted: number }>(`/networks/${nid}/history`) : await api.del<{ deleted: number }>(`/networks/${nid}/history/kind?kind=${bulk}`);
+      toast.ok(t("{deleted} messages deleted.", { deleted: r.deleted }));
+      setBulk(null);
+      setTarget(null);
+      setMsgs([]);
+      loadConvs();
+    } catch (e) {
+      toast.error(errorText(e));
+    }
+  };
+
   if (convs && convs.length === 0) {
     return <Empty title={t("No history yet")}>{t("Messages from your channels and private chats will show up here as soon as they arrive.")}</Empty>;
   }
@@ -236,6 +252,9 @@ export function HistoryView({ nid }: { nid: number }) {
           </a>
           <button className="btn btn-danger" onClick={() => setClearing(true)} disabled={!target}>
             <Trash2 size={16} />{" "}{t("Delete")}{" "}</button>
+          <button className="btn btn-ghost btn-danger" onClick={() => setBulk("channels")}>
+            {t("Delete several…")}
+          </button>
         </div>
         <div className="log-lines" aria-live="polite">
           {loading ? (
@@ -265,6 +284,26 @@ export function HistoryView({ nid }: { nid: number }) {
           )}
         </div>
       </div>
+      {bulk && (
+        <Confirm title={t("Delete history of this network")} confirmLabel={t("Delete messages")} onClose={() => setBulk(null)} onConfirm={clearBulk}>
+          <fieldset className="stack-sm" style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend className="sr-only">{t("What to delete")}</legend>
+            {(
+              [
+                ["channels", t("Every channel")],
+                ["queries", t("Every private conversation")],
+                ["all", t("Everything (channels and private conversations)")],
+              ] as const
+            ).map(([v, label]) => (
+              <label key={v} className="row" style={{ gap: 8 }}>
+                <input type="radio" name="bulk" checked={bulk === v} onChange={() => setBulk(v)} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </fieldset>
+          <p className="small muted">{t("The stored messages are deleted for good. Your devices will no longer be able to get them back.")}</p>
+        </Confirm>
+      )}
       {clearing && target && (
         <Confirm title={t("Delete the history of {target}", { target })} confirmLabel={t("Delete messages")} onClose={() => setClearing(false)} onConfirm={clear}>
           <p>{t("All stored messages of {target} on this network will be deleted. Your devices will no longer be able to get them back.", { target: target ?? "" })}</p>

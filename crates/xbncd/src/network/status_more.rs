@@ -9,8 +9,8 @@ use crate::rbac::{Perm, Role};
 /// IRC bold.
 const B: &str = "\x02";
 /// Most backup servers, trusted fingerprints and lines replayed at once.
-const MAX_SERVERS: usize = 20;
-const MAX_FPS: usize = 10;
+pub(crate) const MAX_SERVERS: usize = 20;
+pub(crate) const MAX_FPS: usize = 10;
 const PLAY_DEFAULT: usize = 50;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -633,7 +633,7 @@ impl NetActor {
         }
     }
 
-    async fn load_opts(&mut self) -> db::NetOptions {
+    pub(super) async fn load_opts(&mut self) -> db::NetOptions {
         let nid = self.net.id;
         let o = self
             .ctx
@@ -984,39 +984,23 @@ impl NetActor {
         // (the name is kept and resolved again on every connection).
         let ip = match value {
             None => String::new(),
-            Some(v) => {
-                let v = v.trim_end_matches('.').to_ascii_lowercase();
-                let is_ip = v.parse::<std::net::IpAddr>().is_ok();
-                if !is_ip && !super::bind_name_ok(&v) {
+            Some(v) => match super::check_bind_host(v).await {
+                super::BindCheck::Ok(v) => v,
+                super::BindCheck::Invalid => {
                     self.usage(id, c);
                     return;
                 }
-                match super::resolve_bind(&v).await {
-                    Ok(b) if !b.local.is_empty() => {
-                        if is_ip {
-                            b.local[0].to_string()
-                        } else {
-                            v
-                        }
-                    }
-                    Ok(b) => {
-                        let shown = if is_ip {
-                            v
-                        } else {
-                            let ips: Vec<String> = b.all.iter().map(|i| i.to_string()).collect();
-                            format!("{v} ({})", ips.join(", "))
-                        };
-                        let t = tr!(self, "st.is_not_an_address_of", shown);
-                        self.reply_status(id, &t);
-                        return;
-                    }
-                    Err(_) => {
-                        let t = tr!(self, "st.name_could_not_be_resolved", v);
-                        self.reply_status(id, &t);
-                        return;
-                    }
+                super::BindCheck::NotLocal(shown) => {
+                    let t = tr!(self, "st.is_not_an_address_of", shown);
+                    self.reply_status(id, &t);
+                    return;
                 }
-            }
+                super::BindCheck::Unresolvable(v) => {
+                    let t = tr!(self, "st.name_could_not_be_resolved", v);
+                    self.reply_status(id, &t);
+                    return;
+                }
+            },
         };
         let ok = if user {
             let uid = self.net.user_id;

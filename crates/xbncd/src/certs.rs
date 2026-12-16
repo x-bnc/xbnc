@@ -188,6 +188,39 @@ mod tests {
             ok
         }
 
+        // The probe sees the certificate, says it does not validate, and its
+        // fingerprint is the one to trust.
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = l.local_addr().unwrap().port();
+        let sc = server_cfg.clone();
+        let srv = tokio::spawn(async move {
+            let (s, _) = l.accept().await.unwrap();
+            let _ = tokio_rustls::TlsAcceptor::from(sc).accept(s).await;
+        });
+        let p = probe_server(
+            roots.clone(),
+            "127.0.0.1",
+            port,
+            std::time::Duration::from_secs(5),
+        )
+        .await
+        .unwrap();
+        let _ = srv.await;
+        assert_eq!(p.sha256, fp);
+        assert!(!p.valid && p.error.is_some(), "{p:?}");
+        // Nothing listening: an error, not a hang.
+        let closed = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let cport = closed.local_addr().unwrap().port();
+        drop(closed);
+        assert!(probe_server(
+            roots.clone(),
+            "127.0.0.1",
+            cport,
+            std::time::Duration::from_secs(5)
+        )
+        .await
+        .is_err());
+
         let none = network_client_config(roots.clone(), None, &[]).unwrap();
         assert!(
             !handshake(server_cfg.clone(), none).await,
@@ -261,6 +294,115 @@ impl rustls::client::danger::ServerCertVerifier for PinnedVerifier {
 
     fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
         self.inner.supported_verify_schemes()
+    }
+}
+
+/// A server's certificate as seen by [`probe_server`].
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct Probe {
+    /// SHA-256 of the server's certificate, lowercase hex.
+    pub sha256: String,
+    /// It validates with the system's certificate authorities.
+    pub valid: bool,
+    /// Why it does not validate.
+    pub error: Option<String>,
+}
+
+/// Records the server certificate and whether it validates, and lets the
+/// handshake go on (its signatures are still checked): only for
+/// [`probe_server`], which sends nothing after the handshake.
+#[derive(Debug)]
+struct RecordingVerifier {
+    inner: Arc<rustls::client::WebPkiServerVerifier>,
+    seen: std::sync::Mutex<Option<Probe>>,
+}
+
+impl rustls::client::danger::ServerCertVerifier for RecordingVerifier {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        intermediates: &[CertificateDer<'_>],
+        server_name: &rustls_pki_types::ServerName<'_>,
+        ocsp: &[u8],
+        now: rustls_pki_types::UnixTime,
+    ) -> Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
+        let result =
+            self.inner
+                .verify_server_cert(end_entity, intermediates, server_name, ocsp, now);
+        if let Ok(mut s) = self.seen.lock() {
+            *s = Some(Probe {
+                sha256: hex(&Sha256::digest(end_entity.as_ref())),
+                valid: result.is_ok(),
+                error: result.err().map(|e| e.to_string()),
+            });
+        }
+        Ok(rustls::client::danger::ServerCertVerified::assertion())
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        self.inner.verify_tls12_signature(message, cert, dss)
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        self.inner.verify_tls13_signature(message, cert, dss)
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+        self.inner.supported_verify_schemes()
+    }
+}
+
+/// Connects to a server's TLS port, completes the handshake and returns
+/// its certificate's SHA-256 and whether it validates. Used by the panel to
+/// show the fingerprint before the user trusts it (`*status addfingerprint`).
+/// Nothing is sent after the handshake and the connection is closed.
+pub async fn probe_server(
+    roots: Arc<rustls::RootCertStore>,
+    host: &str,
+    port: u16,
+    timeout: std::time::Duration,
+) -> Result<Probe> {
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let inner =
+        rustls::client::WebPkiServerVerifier::builder_with_provider(roots, provider.clone())
+            .build()
+            .context("cannot build the certificate verifier")?;
+    let verifier = Arc::new(RecordingVerifier {
+        inner,
+        seen: std::sync::Mutex::new(None),
+    });
+    let cfg = rustls::ClientConfig::builder_with_provider(provider)
+        .with_protocol_versions(&[&rustls::version::TLS13, &rustls::version::TLS12])?
+        .dangerous()
+        .with_custom_certificate_verifier(verifier.clone())
+        .with_no_client_auth();
+    let name = rustls_pki_types::ServerName::try_from(host.to_string())
+        .context("not a valid server name")?;
+    let work = async {
+        let tcp = tokio::net::TcpStream::connect((host, port)).await?;
+        tokio_rustls::TlsConnector::from(Arc::new(cfg))
+            .connect(name, tcp)
+            .await?;
+        anyhow::Ok(())
+    };
+    let res = tokio::time::timeout(timeout, work)
+        .await
+        .map_err(|_| anyhow::anyhow!("no answer from {host}:{port}"))?;
+    let seen = verifier.seen.lock().ok().and_then(|s| s.clone());
+    match (seen, res) {
+        (Some(p), Ok(())) => Ok(p),
+        (_, Err(e)) => Err(e.context(format!("TLS handshake with {host}:{port} failed"))),
+        (None, Ok(())) => bail!("the server sent no certificate"),
     }
 }
 

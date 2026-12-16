@@ -27,6 +27,7 @@ Website and documentation: **[xbnc.org](https://xbnc.org)** · [Wiki](https://xb
 **Web panel**
 - Live dashboard, a wizard to add networks with the well-known ones ready, modules and plugins per network with copying the configuration to other networks.
 - History with full-text search and export, users with five roles and quotas, security, audit log, backups and alerts.
+- What `/msg *status` configures is also in the panel: backup servers, trusted server certificates, the local address (bind host, an IP or a name), channels on or off, hidden in the clients and their order, the message of the day and a notice to every user.
 - Two-step verification, passkeys, OpenID Connect and LDAP; password reset and invitations by e-mail, with the mail server set from the panel.
 - In English and Spanish, and in any other language with a translation file ([TRANSLATING.md](TRANSLATING.md)); light and dark theme, and comfortable on a phone.
 

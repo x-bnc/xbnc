@@ -5,7 +5,7 @@ import { useToast } from "../lib/toast";
 import { t, tx } from "../lib/i18n";
 import { moduleHelp, moduleName, moduleSummary, optionText, settingText, type ModuleDef, type ModuleState } from "../lib/modules";
 import { Callout, Confirm, CopyText, Loading, Modal, Switch } from "./ui";
-import { NetworkPlugins } from "./Plugins";
+import { NetworkPlugins, RestartButton } from "./Plugins";
 
 type Config = ModuleState["config"];
 
@@ -81,6 +81,7 @@ export function ModulesTab({ networkId, editable, onReconnect }: { networkId: nu
                     <span className="small muted">{moduleSummary(def.id)}</span>
                   </span>
                 </button>
+                {editable && st.enabled && <RestartButton networkId={networkId} id={def.id} name={moduleName(def.id)} />}
                 <Switch checked={st.enabled} onChange={(v) => toggle(def.id, v)} label={moduleName(def.id)} disabled={!editable} hideLabel />
               </div>
               {expanded && (

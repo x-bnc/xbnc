@@ -2,6 +2,21 @@
 
 Traducción al español de [CHANGELOG.md](CHANGELOG.md). Las versiones anteriores a la 1.0.0 fueron de desarrollo y no se publicaron; su historial está en `CHANGELOG.md` (en inglés).
 
+## [1.1.6] - 2026-12-15
+
+Los comandos de `*status` que configuran una red y el bouncer, ahora también en el panel web. Actualizar desde la 1.1.5 no necesita nada especial.
+
+### Añadido
+
+- **Dirección local (bindhost) en el panel.** *Red → Configuración → Dirección local*: una dirección IP de este servidor o un nombre que apunte a una; vacío usa la dirección habitual. xBNC la comprueba antes de guardar, igual que `*status setbindhost`, y muestra la dirección en uso. La de todas las redes de un usuario (`setuserbindhost`) está en *Usuarios → Editar*. Solo administradores.
+- **Servidores de reserva.** *Red → Configuración → Servidores*: añadir o quitar servidores que xBNC prueba por turnos cuando el principal no responde, cada uno con su puerto, TLS y contraseña, y reconectar a cualquiera de ellos (`*status addserver`, `delserver`, `jump`).
+- **Certificados de confianza.** Para un servidor cuyo certificado no es válido (autofirmado, caducado): *Leer certificado* muestra su huella SHA-256 y *Confiar en este certificado* acepta exactamente ese, o se pega una huella (`*status addfingerprint`, `delfingerprint`).
+- **Canales.** En *Red → Canales*: desactivar un canal guardado sin olvidarlo (`disablechan` / `enablechan`), ocultarlo en los clientes IRC mientras sigue grabando (`detach` / `attach`) y cambiar el orden con las flechas (`movechan`).
+- **Reiniciar un módulo o plugin** en una red con su botón en *Módulos* (`*status reloadmod`).
+- **Borrar historial de golpe**: todos los canales, todas las conversaciones privadas o todo (`clearallchannelbuffers`, `clearallquerybuffers`, `clearallbuffers`).
+- **Administración**: aviso a todos los usuarios conectados y mensaje del día en *Ajustes* (`*status broadcast`, `setmotd`, `clearmotd`), y *Mover a otro usuario* en la configuración de una red (`movenetwork`).
+- La API tiene las mismas rutas, documentadas en `docs/openapi.json`.
+
 ## [1.1.5] - 2026-12-09
 
 Versión de mantenimiento. Actualizar desde la 1.1.4 no necesita nada especial.

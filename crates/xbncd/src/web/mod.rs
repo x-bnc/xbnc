@@ -15,6 +15,7 @@ mod auth_api;
 mod chat_api;
 mod clientcert_api;
 mod mail_api;
+mod netcfg_api;
 mod plugins_api;
 mod sso;
 mod ws;
@@ -944,6 +945,7 @@ pub fn router(ctx: Arc<Ctx>, cfg: WebConfig) -> Router {
                 .merge(mail_api::routes())
                 .merge(clientcert_api::routes())
                 .merge(admin_api::routes())
+                .merge(netcfg_api::routes())
                 .merge(auth_api::routes()),
         )
         .route("/api/v1/ws", axum::routing::get(ws::handler))
@@ -1202,7 +1204,8 @@ mod tests {
             include_str!("auth_api.rs"),
             include_str!("sso.rs"),
             include_str!("mail_api.rs"),
-            include_str!("clientcert_api.rs")
+            include_str!("clientcert_api.rs"),
+            include_str!("netcfg_api.rs")
         );
         let spec: serde_json::Value =
             serde_json::from_str(include_str!("../../../../docs/openapi.json")).unwrap();

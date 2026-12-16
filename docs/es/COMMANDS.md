@@ -2,7 +2,7 @@
 
 # Comandos IRC
 
-*Parte de la documentación de xBNC 1.1.5. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.6. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Se escriben desde tu cliente con `/msg *servicio comando`. Las respuestas salen en tu idioma.
 
@@ -128,8 +128,8 @@ Si no se indica otra cosa, el comando lo puede usar cualquier cuenta. Los demás
 - **Canales desactivados.** Siguen guardados con su clave y su configuración, pero xBNC no entra en ellos al conectar. El panel los marca como «Desactivado». `enablechan` entra en ellos al momento.
 - **Orden de los canales.** Es el orden en el que xBNC entra al conectar y en el que los lista `channels` y el panel. Los canales nuevos van al final.
 - **Comodines.** `enablechan`, `disablechan`, `attach`, `detach` y `clearbuffer` aceptan varios nombres separados por espacios o comas, y los comodines `*` y `?`: `disablechan #xbnc* #xbnc-dev`.
-- **Mensaje del día.** Lo pone un superadministrador y lo recibe cada usuario, como aviso de `*status`, cada vez que conecta un cliente. Hasta 20 líneas de 400 caracteres. Se ve con `showmotd`.
-- **Avisos a todos.** `broadcast` envía «\[Aviso del administrador\] texto» a cada red en marcha; lo reciben todos los clientes conectados. `restart` y `shutdown` con mensaje lo envían antes.
+- **Mensaje del día.** Lo pone un superadministrador y lo recibe cada usuario, como aviso de `*status`, cada vez que conecta un cliente. Hasta 20 líneas de 400 caracteres. Se pone en *Ajustes → Mensaje del día* o con `setmotd`; se ve con `showmotd`.
+- **Avisos a todos.** `broadcast` envía «\[Aviso del administrador\] texto» a cada red en marcha; lo reciben todos los clientes conectados. Desde el panel: *Ajustes → Aviso a todos los usuarios*. `restart` y `shutdown` con mensaje lo envían antes.
 - **Reiniciar y parar.** `restart` reinicia xBNC dentro del mismo proceso (las redes se reconectan). `shutdown` lo para del todo y systemd no lo vuelve a arrancar: hay que hacerlo con `sudo systemctl start xbnc`.
 - **Puertos y xbnc.toml.** Los puertos y el resto de [xbnc.toml](CONFIGURATION.md#configuration) no se cambian desde IRC: `listports` los muestra y `rehash` relee usuarios, redes, canales e idiomas (lo mismo que `sudo systemctl reload xbnc`). `saveconfig` existe por costumbre: xBNC guarda cada cambio al momento.
 

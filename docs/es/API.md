@@ -2,7 +2,7 @@
 
 # API REST
 
-*Parte de la documentación de xBNC 1.1.5. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.6. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Todo lo que hace el panel está en la API. Base: `/api/v1`, en la misma dirección que el panel. Formato JSON; los errores son `{"error": "código", "message": "texto"}` con el código HTTP adecuado. La especificación OpenAPI 3.1 está en `GET /api/v1/openapi.json` (y en `docs/openapi.json`); un test comprueba que documenta todas las rutas.
 
@@ -87,6 +87,20 @@ curl -s -b jar -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `GET, DELETE` | `/networks/{id}/history` | Buscar: target, q, sender, before\_id, from, to, limit (hasta 500), más nuevos primero. DELETE borra (?target= una conversación). | dueño o admin |
 | `GET` | `/networks/{id}/history/export` | Descargar: ?format=txt\|json y ?target=. | dueño o admin |
 | `GET, POST, DELETE` | `/networks/{id}/raw` | Tráfico en bruto: lo grabado (?since=), empezar a grabar {minutes: 1–30, por defecto 10} y parar. Las contraseñas se ocultan. | dueño o admin |
+| `GET` | `/networks/{id}/connection` | Servidores (primero el principal, después los de reserva), certificados de confianza y dirección local de la red, con el que está en uso. | dueño o admin |
+| `POST, DELETE` | `/networks/{id}/servers[/{n}]` | Añadir un servidor de reserva {host, port, tls, password} o quitar el n (1 = el primero). | dueño o admin |
+| `POST` | `/networks/{id}/jump` | Reconectar al servidor {server: 0 = principal, 1.. = de reserva}. | dueño o admin |
+| `POST, DELETE` | `/networks/{id}/fingerprints[/{sha256}]` | Confiar en un certificado {fingerprint} o dejar de confiar. | dueño o admin |
+| `POST` | `/networks/{id}/certificate` | Leer el certificado de un servidor {server}: su SHA-256 y si es válido. | dueño o admin |
+| `PUT` | `/networks/{id}/bind-host` | Dirección local {bind\_host}: IP o nombre de este servidor, vacío = automática. | admin |
+| `GET, PUT` | `/users/{id}/bind-host` | Dirección local de todas las redes de un usuario. | admin |
+| `PUT` | `/networks/{id}/channels/{name}/state` | {disabled, detached}: como disablechan/enablechan y detach/attach. | dueño o admin |
+| `PUT` | `/networks/{id}/channel-order` | Orden de los canales guardados {channels: \[...\]}. | dueño o admin |
+| `POST` | `/networks/{id}/restart/{module}` | Reiniciar un módulo o plugin en la red. | dueño o admin |
+| `DELETE` | `/networks/{id}/history/kind?kind=` | Borrar el historial de todos los canales (channels) o de todas las conversaciones privadas (queries). | dueño o admin |
+| `POST` | `/networks/{id}/move` | Mover la red a otro usuario {user, name}. | admin |
+| `POST` | `/admin/broadcast` | Aviso a todos los usuarios conectados {message}. | admin |
+| `GET, PUT` | `/admin/motd` | Mensaje del día {lines: \[...\]}; sin líneas lo quita. | superadmin |
 | `GET` | `/networks/{id}/chat` | WebSocket del chat del panel: el panel como un cliente IRC más. Mensajes {line: "PRIVMSG #xbnc :hola"} en los dos sentidos. | solo el dueño, sesión |
 | `GET, PUT` | `/networks/{id}/on-connect` | Comandos al conectar: {commands: "/msg X login …"}; vacío los borra. | dueño o admin |
 | `GET, PUT, DELETE` | `/networks/{id}/cert` | Certificado de cliente: huellas SHA-1/256/512; subir {certificate, private\_key} en PEM; borrar. La clave nunca se devuelve. | dueño o admin |

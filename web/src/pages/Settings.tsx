@@ -6,6 +6,7 @@ import { useSession } from "../lib/session";
 import { UpdatePanel } from "../components/Updates";
 import { Backups } from "../components/Backups";
 import { MailServer } from "../components/MailServer";
+import { Broadcast, Motd } from "../components/Announcements";
 import { bytes, duration, formatDate } from "../lib/format";
 import { Callout, Field, Loading, Switch } from "../components/ui";
 import { getLangs, locale, setLang, t, tk, tx } from "../lib/i18n";
@@ -305,6 +306,9 @@ export function SettingsPage() {
       </form>
 
       {data.editable && <MailServer />}
+
+      {data.editable && <Motd />}
+      <Broadcast />
 
       {data.editable && (
         <Backups

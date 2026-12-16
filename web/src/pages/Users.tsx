@@ -267,8 +267,21 @@ function EditUser({ user, roles, self, onClose, onDone }: { user: User; roles: R
   const [maxH, setMaxH] = useState(user.max_history_mb?.toString() ?? "");
   const [usage, setUsage] = useState<Usage | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const me = useMe();
+  // Default local address of all the user's networks (`*status setuserbindhost`).
+  const [bind, setBind] = useState<string | null>(null);
+  const [bindSaved, setBindSaved] = useState("");
   useEffect(() => {
     api.get<Usage>(`/users/${user.id}/usage`).then(setUsage).catch(() => {});
+    if (me.permissions.manage_users) {
+      api
+        .get<{ bind_host: string }>(`/users/${user.id}/bind-host`)
+        .then((r) => {
+          setBind(r.bind_host);
+          setBindSaved(r.bind_host);
+        })
+        .catch(() => {});
+    }
   }, [user.id]);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -277,6 +290,9 @@ function EditUser({ user, roles, self, onClose, onDone }: { user: User; roles: R
     if (!self && role !== user.role) body.role = role;
     if (!self && enabled !== user.enabled) body.enabled = enabled;
     try {
+      if (bind != null && bind.trim() !== bindSaved) {
+        await api.put(`/users/${user.id}/bind-host`, { bind_host: bind.trim() });
+      }
       await api.patch(`/users/${user.id}`, body);
       toast.ok(t("User updated."));
       onDone();
@@ -311,6 +327,16 @@ function EditUser({ user, roles, self, onClose, onDone }: { user: User; roles: R
           placeholder={t("No limit")}
           hint={t("When it is exceeded, the oldest messages are deleted first. Checked every hour.")}
         />
+        {bind != null && (
+          <Field
+            label={t("Local address of their networks (bindhost)")}
+            value={bind}
+            onChange={(e) => setBind(e.target.value)}
+            placeholder={t("Automatic")}
+            hint={t("An IP address of this server or a name that points to one, for all of this user's networks. A network's own address (in its Configuration) takes priority. Empty: automatic.")}
+            mono
+          />
+        )}
         {!self && <UserEmail user={user} />}
         {usage && (
           <div className="facts">

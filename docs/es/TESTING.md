@@ -1,6 +1,6 @@
 # Pruebas
 
-*Parte de la documentación de xBNC 1.1.5. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.6. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Entorno de pruebas](#test-environment)
 - [Informe para pruebas](#test-report)
@@ -53,7 +53,7 @@ El plan de pruebas por red, módulo y plugin está en `testenv/real/PLAN.md`. Ve
 | Comandos `*status` (12) | `tests/status_commands.rs` | Ayuda agrupada, nombres de comandos de otros bouncers, servidores de reserva (añadir, saltar, promover y cambio automático), huellas de confianza, direcciones de salida, canales desactivados y ordenados, búferes, MOTD y avisos a todos, permisos, redes desde IRC y un idioma añadido como fichero. |
 | Plugins (2 + 5 + 7) | `tests/plugins.rs`, `tests/plugins_v1.rs`, `tests/official_plugins.rs` | Plugins respondiendo en la red y al usuario, y cada plugin oficial: seen, trivia, greet, factoids, karma, quotes, games, badwords, acceso web solo a sitios aprobados, recordatorios, tell, encuestas, estadísticas, antiflood, dados y respuestas automáticas. |
 | Puerto único (2) | `tests/shared_port.rs` | El panel e IRC en un solo puerto TLS: un navegador recibe el panel, un cliente IRC el bouncer, http:// se envía a https:// y a un cliente IRC sin SSL se le pide activarlo. |
-| Panel (5) | `tests/panel.rs` | Chat en el panel, menciones e historial de canal, modo desarrollo de plugins y el catálogo de un clic. |
+| Panel (6) | `tests/panel.rs` | Chat en el panel, menciones e historial de canal, modo desarrollo de plugins y el catálogo de un clic. |
 | SSO (3) | `tests/sso.rs` | Passkeys, OpenID Connect y LDAP. |
 | Línea de comandos (2) | `tests/cli.rs` | `xbncd info` ejecutado como un proceso real: el panel en la dirección dada al instalar, y ningún error cuando su salida va a `head`. |
 | PostgreSQL (3) | `tests/postgres.rs` | Paso de una base de datos SQLite a PostgreSQL (con `XBNC_TEST_POSTGRES`). |
@@ -154,7 +154,7 @@ En *Tu cuenta → Informe para pruebas → Descargar informe* (o `GET /api/v1/di
 | Campo | Contenido |
 | --- | --- |
 | `report`, `format` | xbnc-diagnostics, versión 1 del formato. |
-| `version`, `brand` | Versión de xBNC y «xBNC v1.1.5 - https://xbnc.org». |
+| `version`, `brand` | Versión de xBNC y «xBNC v1.1.6 - https://xbnc.org». |
 | `os`, `arch`, `database` | Sistema, arquitectura y base de datos (sqlite o postgresql). |
 | `started_at`, `generated_at` | Cuándo arrancó xBNC y cuándo se generó el informe. |
 | `timezone`, `language` | Tu zona horaria e idioma. |
@@ -166,7 +166,7 @@ En *Tu cuenta → Informe para pruebas → Descargar informe* (o `GET /api/v1/di
 
 ## Probado en redes reales
 
-Antes de declararla estable, la versión 1.1.5 pasó todo el plan de pruebas en redes reales (`testenv/real/PLAN.md`) en redes reales con NickServ, X, Q y sin servicios: el instalador en x86\_64 y en ARM (Raspberry Pi) con systemd real; TLS y SASL (PLAIN y EXTERNAL con certificado de cliente); el login con los servicios; invitación y desbaneo; los módulos y los plugins oficiales, también los que usan la web; FiSH con clientes reales; DCC; el importador. Lo que salió se corrigió antes de publicarla.
+Antes de declararla estable, la versión 1.1.6 pasó todo el plan de pruebas en redes reales (`testenv/real/PLAN.md`) en redes reales con NickServ, X, Q y sin servicios: el instalador en x86\_64 y en ARM (Raspberry Pi) con systemd real; TLS y SASL (PLAIN y EXTERNAL con certificado de cliente); el login con los servicios; invitación y desbaneo; los módulos y los plugins oficiales, también los que usan la web; FiSH con clientes reales; DCC; el importador. Lo que salió se corrigió antes de publicarla.
 
 ### Avisar de un problema
 

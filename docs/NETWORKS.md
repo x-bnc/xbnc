@@ -2,7 +2,7 @@
 
 # Networks
 
-*Part of the xBNC 1.1.5 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.6 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 ### Settings of a network
 
@@ -21,10 +21,11 @@ In the panel, *Networks → (your network) → Configuration*. Also with the API
 | Commands on connect | Lines sent after connecting and before joining the channels (see below). |
 | Channels | Saved channels, with their key (encrypted). A /join or /part from the client is saved on its own. |
 | Retention per channel | How long a channel's history is kept: the server setting, nothing, forever or N days. |
-| Backup servers | Other servers of the same network that xBNC tries if the current one fails. With `/msg *status addserver` (see [IRC commands](COMMANDS.md#commands)). |
-| Trusted certificates | SHA-256 fingerprints of server certificates accepted even if they do not validate (self-signed or expired). With `/msg *status addfingerprint`. |
-| Local address (vhost) | The IP of this server used to connect to the network, or a name that points to it. With `/msg *status setbindhost` (administrators only). |
-| Disabled channels and order | A disabled channel stays saved but is not joined; the order is the joining order when connecting. With `/msg *status disablechan` and `movechan`. |
+| Backup servers | Other servers of the same network that xBNC tries in turn if the current one fails, each with its port, TLS and password. In *Configuration → Servers*, where you can also reconnect to any of them, or with `/msg *status addserver` (see [IRC commands](COMMANDS.md#commands)). |
+| Trusted certificates | SHA-256 fingerprints of server certificates accepted even if they do not validate (self-signed or expired). In *Configuration → Trusted certificates*: *Read certificate* shows the server's fingerprint and *Trust this certificate* accepts exactly that one. Or with `/msg *status addfingerprint`. |
+| Local address (vhost) | The IP of this server used to connect to the network, or a name that points to it; empty uses the usual address. In *Configuration → Local address* (it is checked before saving and the address in use is shown), the default for all of a user's networks in *Users → Edit*, or with `/msg *status setbindhost`. Administrators only. |
+| Disabled channels and order | A disabled channel stays saved but is not joined; the order is the joining order when connecting. In the *Channels* tab: the *Active* switch, *Hidden in clients* (it keeps recording, as with `detach`) and the arrows of *Order*. Or with `/msg *status disablechan`, `detach` and `movechan`. |
+| Move to another user | Administrators: the network, its channels and its history go to another user, who logs in with the new name. In *Configuration*, or with `/msg *status movenetwork`. |
 | Raw traffic | The *Raw traffic* tab records what xBNC and the server send each other, for up to 30 minutes or 2000 lines, with passwords hidden. Nothing is recorded until you tap Start capture; Stop and clear forgets it. |
 
 ### Commands on connect
@@ -46,7 +47,7 @@ Networks with the **X** service often have neither SASL nor TLS. Turn on [Servic
 ```text
 *** Your host is now y2k.users.example.org
 * y2k has joined #xbnc
-<*status> xBNC v1.1.5 - https://xbnc.org
+<*status> xBNC v1.1.6 - https://xbnc.org
 ```
 
 - With [Invite and unban](MODULES.md#mod-invite), if you cannot join one of your channels, xBNC asks X for `INVITE` or `UNBAN`.

@@ -2,7 +2,7 @@
 
 # Guías para principiantes
 
-*Parte de la documentación de xBNC 1.1.5. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.6. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Guías cortas de lo que más se pregunta, en el orden que funciona. Cada una lleva pocos minutos.
 
@@ -134,7 +134,8 @@ Lo que IRC muestra después de la `@` (`luis@bnc.example.org`) no lo pone xBNC n
 4. Reconecta: `/msg *status jump`.
 
 - **Una IP, un nombre.** Todo lo que conecte desde esa IP sale con el mismo nombre. Si el servidor envía correo propio, los servidores de correo también comprueban ese nombre.
-- **Varias IPs** (IPv4 adicionales o IPv6, cada una con su PTR): un administrador elige cuál usa cada red con `/msg *status setbindhost IP`, o para todas las redes del usuario con `setuserbindhost`. También vale el nombre: `/msg *status setbindhost bnc.example.org` usa la dirección de este servidor a la que apunta el nombre (se resuelve en cada conexión). El nombre solo no cambia el host: los demás ven el PTR de esa dirección.
+- **Varias IPs** (IPv4 adicionales o IPv6, cada una con su PTR): un administrador elige cuál usa cada red con `/msg *status setbindhost IP`, o para todas las redes del usuario con `setuserbindhost`. También vale el nombre: `/msg *status setbindhost bnc.example.org` usa la dirección de este servidor a la que apunta el nombre (se resuelve en cada conexión). En el panel: *Redes → (red) → Configuración → Dirección local*. El nombre solo no cambia el host: los demás ven el PTR de esa dirección.
+- **Con varias IPs, cada pareja tiene que coincidir en los dos sentidos.** El PTR de cada IP da un nombre, y ese nombre apunta (A o AAAA) a esa misma IP. Un error habitual es cruzarlos: el PTR de `2001:db8::2` dice `bnc.example.org` pero `bnc.example.org` apunta a `2001:db8::1`. Entonces la red muestra la IP. Comprueba cada IP con `dig +short -x IP` y cada nombre con `dig +short AAAA nombre` (o `A`).
 - **El vhost de la red** (`HostServ`, el `+x` de X o Q…) lo da cada red y tapa el host real. Se pueden usar los dos a la vez.
 
 <a id="guide-ipv6"></a>
@@ -147,7 +148,7 @@ Si tu servidor tiene una dirección IPv6, xBNC puede usarla en los dos sentidos:
 2. **El nombre que usan los clientes tiene un registro AAAA.** En el DNS de tu dominio, añade un registro **AAAA** a `bnc.example.org` con la dirección IPv6, junto a su registro A. Compruébalo: `dig +short AAAA bnc.example.org` responde `2001:db8::1`. Si Nginx sirve el panel (instalación con dominio), ya escucha en IPv6 (`listen [::]:443`); con otro servidor web, haz que escuche también en IPv6, o los clientes que prefieren IPv6 no podrán abrir el panel.
 3. **Los cortafuegos dejan pasar IPv6.** ufw abre IPv6 junto con IPv4 cuando `/etc/default/ufw` tiene `IPV6=yes` (lo normal). El cortafuegos de tu proveedor suele tener reglas IPv6 aparte: abre ahí los mismos puertos (IRC, panel y 113).
 4. **Prueba desde tu ordenador**, si tiene IPv6: `nc -6 -vz bnc.example.org 6697` dice *succeeded*. *Connection refused* significa que xBNC no escucha en IPv6 (paso 1); sin respuesta, un cortafuegos (paso 3).
-5. **Tu propio host por IPv6 (PTR).** Para que salga un nombre en vez de la dirección cuando xBNC conecta a una red por IPv6, pon el DNS inverso de la dirección IPv6 en el panel de tu proveedor, como en [la guía del vhost](#guide-vhost): `dig +short -x 2001:db8::1` responde `bnc.example.org.` y ese nombre tiene el registro AAAA del paso 2. Después elige esa dirección para la red: `/msg *status setbindhost 2001:db8::1` (o `setuserbindhost` para todas las redes de un usuario), y `/msg *status jump`.
+5. **Tu propio host por IPv6 (PTR).** Para que salga un nombre en vez de la dirección cuando xBNC conecta a una red por IPv6, pon el DNS inverso de la dirección IPv6 en el panel de tu proveedor, como en [la guía del vhost](#guide-vhost): `dig +short -x 2001:db8::1` responde `bnc.example.org.` y ese nombre tiene el registro AAAA del paso 2. Después elige esa dirección para la red: `/msg *status setbindhost 2001:db8::1` (o `setuserbindhost` para todas las redes de un usuario), y `/msg *status jump`. En el panel: *Configuración → Dirección local*.
 6. **Ident por IPv6.** La red pregunta el ident en la dirección de la que llega la conexión, así que con IPv6 pregunta en `2001:db8::1` puerto 113. oidentd responde por IPv4 e IPv6; abre el puerto TCP 113 también para IPv6 (paso 3). Un `/whois` de tu nick muestra `luis@bnc.example.org`.
 
 La red también tiene que aceptar IPv6: si su nombre no tiene registro AAAA, xBNC conecta por IPv4, sea cual sea el bindhost.

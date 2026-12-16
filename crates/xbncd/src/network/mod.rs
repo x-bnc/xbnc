@@ -44,6 +44,7 @@ mod plugins;
 mod readmark;
 mod status;
 mod status_more;
+pub(crate) use status_more::{MAX_FPS, MAX_SERVERS};
 
 pub type ClientId = u64;
 
@@ -215,6 +216,29 @@ pub enum NetCmd {
     },
     /// A message from an administrator to every connected user.
     Broadcast(String),
+    /// From the web panel, the same as these `*status` commands; `done` is
+    /// answered once the change is saved. `jump <server>` (0 = the main one):
+    JumpTo {
+        server: usize,
+        done: tokio::sync::oneshot::Sender<()>,
+    },
+    /// `enablechan` / `disablechan` for one saved channel.
+    SetChannelDisabled {
+        channel: String,
+        disabled: bool,
+        done: tokio::sync::oneshot::Sender<()>,
+    },
+    /// `detach` / `attach` for one channel.
+    SetChannelDetached {
+        channel: String,
+        detached: bool,
+        done: tokio::sync::oneshot::Sender<()>,
+    },
+    /// `reloadmod`: restarts a module or plugin on this network.
+    ReloadModule {
+        name: String,
+        done: tokio::sync::oneshot::Sender<()>,
+    },
     /// An alert started or ended (sent to administrators' networks).
     Alert {
         kind: &'static str,
@@ -253,6 +277,13 @@ pub struct NetStatus {
     pub isupport: Vec<String>,
     pub logged_in: bool,
     pub host_hidden: bool,
+    /// This server's address the connection comes from (`showbindhost`).
+    pub local_address: Option<String>,
+    /// Which servers of the list is in use: 0 = the main one.
+    pub server_index: usize,
+    /// The network's channel prefixes (ISUPPORT CHANTYPES).
+    #[serde(skip)]
+    pub chantypes: String,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -621,6 +652,41 @@ pub(crate) async fn resolve_bind(host: &str) -> anyhow::Result<BindAddrs> {
         .filter(|ip| std::net::UdpSocket::bind((*ip, 0)).is_ok())
         .collect();
     Ok(BindAddrs { all, local })
+}
+
+/// What a bind host typed by a user (`*status setbindhost`, the panel)
+/// turns out to be.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum BindCheck {
+    /// One of this server's addresses, or a name that resolves to one: the
+    /// value to save (an address in its usual form, a name in lowercase).
+    Ok(String),
+    /// Neither an IP address nor a valid host name.
+    Invalid,
+    /// It is not an address of this server: the value, with what the name
+    /// resolves to.
+    NotLocal(String),
+    /// A host name that does not resolve.
+    Unresolvable(String),
+}
+
+pub(crate) async fn check_bind_host(value: &str) -> BindCheck {
+    let v = value.trim().trim_end_matches('.').to_ascii_lowercase();
+    let is_ip = v.parse::<std::net::IpAddr>().is_ok();
+    if v.is_empty() || (!is_ip && !bind_name_ok(&v)) {
+        return BindCheck::Invalid;
+    }
+    match resolve_bind(&v).await {
+        Ok(b) if !b.local.is_empty() => {
+            BindCheck::Ok(if is_ip { b.local[0].to_string() } else { v })
+        }
+        Ok(_) if is_ip => BindCheck::NotLocal(v),
+        Ok(b) => {
+            let ips: Vec<String> = b.all.iter().map(|i| i.to_string()).collect();
+            BindCheck::NotLocal(format!("{v} ({})", ips.join(", ")))
+        }
+        Err(_) => BindCheck::Unresolvable(v),
+    }
 }
 
 /// Connects from a chosen local address (`*status setbindhost`), to the
@@ -2471,6 +2537,35 @@ impl NetActor {
                 self.mark_read(&target, ts).await;
             }
             NetCmd::Part { channel } => self.admin_part(channel).await,
+            NetCmd::JumpTo { server, done } => {
+                let total = 1 + self.load_opts().await.servers.len();
+                self.server_idx = server.min(total - 1);
+                self.close_upstream(Some(BRAND));
+                self.backoff = BACKOFF_MIN;
+                self.next_connect = Some(Instant::now());
+                let _ = done.send(());
+            }
+            NetCmd::SetChannelDisabled {
+                channel,
+                disabled,
+                done,
+            } => {
+                // Client id 0 is no client: the panel shows the result itself.
+                self.cmd_enablechan(0, !disabled, &[channel]).await;
+                let _ = done.send(());
+            }
+            NetCmd::SetChannelDetached {
+                channel,
+                detached,
+                done,
+            } => {
+                self.detach_command(0, !detached, &channel).await;
+                let _ = done.send(());
+            }
+            NetCmd::ReloadModule { name, done } => {
+                self.cmd_reloadmod(0, &[name]).await;
+                let _ = done.send(());
+            }
             NetCmd::Broadcast(text) => {
                 if !self.clients.is_empty() {
                     let text = self.t("broadcast_notice", &[&text]);
@@ -2555,6 +2650,9 @@ impl NetActor {
             isupport: self.isupport.tokens.clone(),
             logged_in: self.rt.x.logged_in,
             host_hidden: self.rt.x.host_hidden,
+            local_address: self.upstream_local.map(|i| i.to_string()),
+            server_index: self.server_idx % (1 + self.opts.servers.len()),
+            chantypes: self.isupport.chantypes.clone(),
         }
     }
 

@@ -1,6 +1,6 @@
 # Proyecto
 
-*Parte de la documentación de xBNC 1.1.5. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.6. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Novedades](#changelog)
 - [Hoja de ruta](#roadmap)
@@ -13,26 +13,20 @@
 
 ## Novedades
 
-xBNC 1.1.5, publicada el 9 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.6, publicada el 15 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
 
-Versión de mantenimiento. Actualizar desde la 1.1.4 no necesita nada especial.
+Los comandos de `*status` que configuran una red y el bouncer, ahora también en el panel web. Actualizar desde la 1.1.5 no necesita nada especial.
 
 ### Añadido
 
-- **El catálogo oficial de plugins, activo para todos.** xBNC trae la dirección y la clave pública del catálogo, así que *Plugins → Catálogo* muestra los plugins de [xbnc-plugins](https://x-bnc.github.io/xbnc-plugins/) y los mantiene al día sin tocar `xbnc.toml`. `[catalog] enabled = false` lo apaga; un `[catalog]` con `url` y `public_key` sigue usando otro catálogo, y las líneas que se añadían en la 1.1.4 siguen funcionando.
-- **Aviso de plugins nuevos.** Un número junto a *Plugins* en el menú dice cuántos plugins del catálogo son nuevos o tienen versión nueva; el catálogo los marca y el número se quita al abrirlo.
-- **Apoya el proyecto:** donaciones con PayPal, en la web, en la wiki, en el README y con un enlace pequeño en el pie del panel.
-- `*status setbindhost` y `setuserbindhost` aceptan también un nombre de este servidor (por ejemplo `setbindhost bnc.example.org`), no solo una dirección IP. El nombre se resuelve en cada conexión, y con dirección IPv4 e IPv6 cada servidor usa la de su familia.
-- Wiki: una guía de IPv6 (xBNC escuchando en IPv6, el registro AAAA, el DNS inverso y el ident por IPv6).
-
-### Cambiado
-
-- `update.sh` configura los ident igual que el instalador: instala oidentd si falta, o usa el que ya hay. `--no-ident` lo omite.
-- Los secretos guardados en *Notificaciones* (token del bot de Telegram, token de WhatsApp, contraseña del correo) se muestran como un campo vacío con sus últimos caracteres, así que pegar uno nuevo lo sustituye entero en vez de añadirse al anterior.
-
-### Corregido
-
-- Wiki: la firma del catálogo se publica como `index.json.sig`, no `index.sig`.
+- **Dirección local (bindhost) en el panel.** *Red → Configuración → Dirección local*: una dirección IP de este servidor o un nombre que apunte a una; vacío usa la dirección habitual. xBNC la comprueba antes de guardar, igual que `*status setbindhost`, y muestra la dirección en uso. La de todas las redes de un usuario (`setuserbindhost`) está en *Usuarios → Editar*. Solo administradores.
+- **Servidores de reserva.** *Red → Configuración → Servidores*: añadir o quitar servidores que xBNC prueba por turnos cuando el principal no responde, cada uno con su puerto, TLS y contraseña, y reconectar a cualquiera de ellos (`*status addserver`, `delserver`, `jump`).
+- **Certificados de confianza.** Para un servidor cuyo certificado no es válido (autofirmado, caducado): *Leer certificado* muestra su huella SHA-256 y *Confiar en este certificado* acepta exactamente ese, o se pega una huella (`*status addfingerprint`, `delfingerprint`).
+- **Canales.** En *Red → Canales*: desactivar un canal guardado sin olvidarlo (`disablechan` / `enablechan`), ocultarlo en los clientes IRC mientras sigue grabando (`detach` / `attach`) y cambiar el orden con las flechas (`movechan`).
+- **Reiniciar un módulo o plugin** en una red con su botón en *Módulos* (`*status reloadmod`).
+- **Borrar historial de golpe**: todos los canales, todas las conversaciones privadas o todo (`clearallchannelbuffers`, `clearallquerybuffers`, `clearallbuffers`).
+- **Administración**: aviso a todos los usuarios conectados y mensaje del día en *Ajustes* (`*status broadcast`, `setmotd`, `clearmotd`), y *Mover a otro usuario* en la configuración de una red (`movenetwork`).
+- La API tiene las mismas rutas, documentadas en `docs/openapi.json`.
 
 <a id="roadmap"></a>
 

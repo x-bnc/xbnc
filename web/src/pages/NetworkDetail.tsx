@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
-import { Hash, KeyRound, Lock, LockOpen, Plug, PlugZap, RefreshCw, Trash2, Users as UsersIcon, MonitorSmartphone, Crown } from "lucide-react";
+import { ArrowDown, ArrowUp, EyeOff, Hash, KeyRound, Lock, LockOpen, Plug, PlugZap, RefreshCw, Trash2, Users as UsersIcon, MonitorSmartphone, Crown } from "lucide-react";
 import { api, errorText, type Channel, type IrcListener, type Network } from "../lib/api";
 import { useMe } from "../lib/session";
 import { useToast } from "../lib/toast";
@@ -9,6 +9,7 @@ import { Callout, Confirm, CopyText, Empty, Field, Loading, Nick, StatePill, Swi
 import { HistoryView } from "../components/HistoryView";
 import { t, tk, tx } from "../lib/i18n";
 import { ModulesTab } from "../components/Modules";
+import { MoveNetwork, NetworkConnection } from "../components/NetworkConnection";
 
 type Tab = "overview" | "channels" | "devices" | "history" | "modules" | "raw" | "settings";
 
@@ -380,12 +381,12 @@ export function NetworkDetail() {
       />
 
       {tab === "overview" && <Overview net={net} />}
-      {tab === "channels" && <Channels nid={nid} reload={load} />}
+      {tab === "channels" && <Channels nid={nid} reload={load} canEdit={canEdit} />}
       {tab === "devices" && <Devices net={net} reload={load} />}
       {tab === "history" && <HistoryView nid={nid} />}
       {tab === "raw" && canEdit && <RawTraffic nid={nid} />}
       {tab === "modules" && <ModulesTab networkId={nid} editable={canEdit} onReconnect={() => control("jump")} />}
-      {tab === "settings" && (canEdit ? <NetworkSettings net={net} onSaved={setNet} onDeleted={() => nav("/networks")} /> : (
+      {tab === "settings" && (canEdit ? <NetworkSettings net={net} onSaved={setNet} onDeleted={() => nav("/networks")} onReconnect={() => control("jump")} onMoved={load} /> : (
         <Callout>{t("An administrator manages this network's configuration. You can connect, disconnect, manage channels and browse the history.")}</Callout>
       ))}
     </div>
@@ -419,7 +420,7 @@ function Overview({ net }: { net: Network }) {
   );
 }
 
-function Channels({ nid, reload }: { nid: number; reload: () => void }) {
+function Channels({ nid, reload, canEdit }: { nid: number; reload: () => void; canEdit: boolean }) {
   const toast = useToast();
   const [rows, setRows] = useState<Channel[] | null>(null);
   const [name, setName] = useState("");
@@ -459,6 +460,40 @@ function Channels({ nid, reload }: { nid: number; reload: () => void }) {
       load();
     } catch (err) {
       toast.error(errorText(err));
+    }
+  };
+
+  /** `*status enablechan` / `disablechan` and `detach` / `attach`. */
+  const setState = async (ch: string, state: { disabled?: boolean; detached?: boolean }) => {
+    try {
+      await api.put(`/networks/${nid}/channels/${encodeURIComponent(ch)}/state`, state);
+      if (state.disabled === true) toast.ok(t("{ch} disabled: xBNC leaves it but keeps it saved.", { ch }));
+      else if (state.disabled === false) toast.ok(t("{ch} enabled: xBNC joins it.", { ch }));
+      else if (state.detached) toast.ok(t("{ch} hidden from your IRC clients. It keeps recording.", { ch }));
+      else toast.ok(t("{ch} shown again in your IRC clients.", { ch }));
+      setTimeout(() => {
+        load();
+        reload();
+      }, 600);
+    } catch (err) {
+      toast.error(errorText(err));
+    }
+  };
+
+  /** `*status movechan`: moves a saved channel one place up or down. */
+  const move = async (ch: string, by: -1 | 1) => {
+    if (!rows) return;
+    const saved = rows.filter((r) => r.saved).map((r) => r.name);
+    const i = saved.indexOf(ch);
+    const j = i + by;
+    if (i < 0 || j < 0 || j >= saved.length) return;
+    [saved[i], saved[j]] = [saved[j], saved[i]];
+    setRows([...saved.map((n) => rows.find((r) => r.name === n)!), ...rows.filter((r) => !r.saved)]);
+    try {
+      await api.put(`/networks/${nid}/channel-order`, { channels: saved });
+    } catch (err) {
+      toast.error(errorText(err));
+      load();
     }
   };
 
@@ -503,6 +538,9 @@ function Channels({ nid, reload }: { nid: number; reload: () => void }) {
                 <th>{t("Users")}</th>
                 <th>{t("Topic")}</th>
                 <th>{t("History")}</th>
+                {canEdit && <th>{t("Active")}</th>}
+                {canEdit && <th>{t("Hidden in clients")}</th>}
+                {canEdit && <th>{t("Order")}</th>}
                 <th />
               </tr>
             </thead>
@@ -517,6 +555,11 @@ function Channels({ nid, reload }: { nid: number; reload: () => void }) {
                   <td>
                     {c.joined ? <span className="badge badge-ok">{t("Joined")}</span> : c.disabled ? <span className="badge" title={t("Not joined until /msg *status enablechan")}>{t("Disabled|channel state")}</span> : <span className="badge">{t("Pending")}</span>}{" "}
                     {!c.saved && <span className="badge">{t("Not saved")}</span>}
+                    {(c.detached || c.detached_pattern) && (
+                      <span className="badge" title={c.detached_pattern ? t("Hidden by a pattern of the Detach module") : t("Hidden from your IRC clients; it keeps recording")}>
+                        <EyeOff size={12} /> {t("Hidden|channel state")}
+                      </span>
+                    )}
                   </td>
                   <td>
                     {c.members != null ? (
@@ -561,6 +604,42 @@ function Channels({ nid, reload }: { nid: number; reload: () => void }) {
                       "—"
                     )}
                   </td>
+                  {canEdit && (
+                    <td>
+                      {c.saved ? <Switch checked={!c.disabled} onChange={(v) => setState(c.name, { disabled: !v })} label={t("{ch} active", { ch: c.name })} hideLabel /> : "—"}
+                    </td>
+                  )}
+                  {canEdit && (
+                    <td>
+                      {c.saved ? (
+                        <Switch
+                          checked={!!c.detached || !!c.detached_pattern}
+                          disabled={!!c.detached_pattern}
+                          onChange={(v) => setState(c.name, { detached: v })}
+                          label={t("{ch} hidden in your IRC clients", { ch: c.name })}
+                          hideLabel
+                        />
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  )}
+                  {canEdit && (
+                    <td>
+                      {c.saved ? (
+                        <span className="row" style={{ gap: 2, flexWrap: "nowrap" }}>
+                          <button type="button" className="btn btn-sm btn-ghost" onClick={() => move(c.name, -1)} disabled={rows.filter((r) => r.saved)[0]?.name === c.name} aria-label={t("Move {ch} up", { ch: c.name })}>
+                            <ArrowUp size={15} />
+                          </button>
+                          <button type="button" className="btn btn-sm btn-ghost" onClick={() => move(c.name, 1)} disabled={rows.filter((r) => r.saved).at(-1)?.name === c.name} aria-label={t("Move {ch} down", { ch: c.name })}>
+                            <ArrowDown size={15} />
+                          </button>
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  )}
                   <td className="actions">
                     <button className="btn btn-sm btn-ghost btn-danger" onClick={() => setRemoving(c.name)}>{t("Leave")}{" "}</button>
                   </td>
@@ -630,7 +709,19 @@ function Devices({ net, reload }: { net: Network; reload: () => void }) {
   );
 }
 
-function NetworkSettings({ net, onSaved, onDeleted }: { net: Network; onSaved: (n: Network) => void; onDeleted: () => void }) {
+function NetworkSettings({
+  net,
+  onSaved,
+  onDeleted,
+  onReconnect,
+  onMoved,
+}: {
+  net: Network;
+  onSaved: (n: Network) => void;
+  onDeleted: () => void;
+  onReconnect: () => void;
+  onMoved: () => void;
+}) {
   const toast = useToast();
   const [f, setF] = useState({
     name: net.name,
@@ -769,7 +860,9 @@ function NetworkSettings({ net, onSaved, onDeleted }: { net: Network; onSaved: (
         </button>
       </div>
     </form>
+    <NetworkConnection net={net} onReconnect={onReconnect} />
     <OnConnectEditor nid={net.id} />
+    <MoveNetwork net={net} onMoved={onMoved} />
 
       <section className="panel stack" style={{ borderColor: "var(--bad)" }}>
         <div className="spread">

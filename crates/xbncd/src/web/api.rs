@@ -1922,6 +1922,20 @@ async fn list_channels(
         .as_ref()
         .map(|s| s.channels.clone())
         .unwrap_or_default();
+    // Channels hidden from the IRC clients by the detach module: by name
+    // (can be shown again from the panel) or by a pattern such as #help*.
+    let rows = st.ctx.db.call(move |c| db::module_rows(c, id)).await?;
+    let hidden = crate::modules::NetModules::from_rows(&rows, &|_| None)
+        .detach
+        .map(|d| d.channels)
+        .unwrap_or_default();
+    let by_name = |n: &str| hidden.iter().any(|p| p.eq_ignore_ascii_case(n));
+    let by_pattern = |n: &str| {
+        !by_name(n)
+            && hidden.iter().any(|p| {
+                p == "*" || crate::modules::glob_match(&p.to_lowercase(), &n.to_lowercase())
+            })
+    };
     let cm = xbnc_proto::CaseMapping::Rfc1459;
     let mut rows: Vec<Value> = saved
         .iter()
@@ -1934,6 +1948,8 @@ async fn list_channels(
                 "retention_days": ch.retention_days,
                 "disabled": ch.disabled,
                 "position": ch.position,
+                "detached": by_name(&ch.name),
+                "detached_pattern": by_pattern(&ch.name),
                 "joined": l.is_some(),
                 "topic": l.and_then(|c| c.topic.clone()),
                 "members": l.map(|c| c.members),

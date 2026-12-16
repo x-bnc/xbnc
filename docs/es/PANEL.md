@@ -1,6 +1,6 @@
 # Panel web, historial y avisos
 
-*Parte de la documentación de xBNC 1.1.5. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.6. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Panel web](#panel)
 - [Historial y búsqueda](#history)
@@ -15,12 +15,12 @@
 | Inicio | Estado en vivo de tus redes (se actualiza cada 2 segundos) y, para administradores, memoria, CPU, tráfico, conexiones, IPs bloqueadas, alertas activas y aviso de versiones nuevas. |
 | Chat | Cliente IRC web: canales y privados de todas tus redes, con historial. El panel cuenta como uno de tus dispositivos. Al pulsar en una persona se abren sus opciones (privado y, para operadores, op, voz, expulsar y banear); las entradas y salidas muestran la dirección (bob (bob@203.0.113.7) ha entrado en #xbnc); una X cierra un privado; la campana silencia los avisos de una conversación. Funcionan todos los comandos de IRC como en un cliente (/whois, /oper, /list, /motd, /kill, /quote…) y las respuestas del servidor salen en la conversación donde lo escribiste; solo no están los de la propia conexión (/quit, /pass…). /clear vacía la vista. /list muestra los 500 primeros canales y cuántos hay (acótala con /list \>50 o /list \*palabra\*). |
 | Menciones | Todo lo que te han dicho en privado o donde han escrito tu nick, de más nuevo a más antiguo. |
-| Redes | Añadir (asistente de cuatro pasos) y editar redes; control (conectar, desconectar, reconectar); canales; dispositivos conectados (con botón para desconectar uno); historial con búsqueda y exportación; comandos al conectar; certificado de cliente; tarjeta «Conecta tu cliente IRC». |
+| Redes | Añadir (asistente de cuatro pasos) y editar redes; control (conectar, desconectar, reconectar); canales; dispositivos conectados (con botón para desconectar uno); historial con búsqueda y exportación (también borrar de golpe todos los canales o todas las conversaciones privadas); comandos al conectar; servidores de reserva, certificados de confianza y dirección local; certificado de cliente; reiniciar un módulo; mover una red a otro usuario (administradores); tarjeta «Conecta tu cliente IRC». |
 | Módulos | Módulos y plugins de cada red. Selector de red que sirve con cualquier número de redes y «Copiar a otras redes» (módulos y plugins, salvo el certificado). |
 | Plugins | Catálogo oficial y remoto, instalación con un clic o subiendo un .wasm, permisos y sitios aprobados, activar o desactivar en el servidor, desinstalar, registro en directo y modo desarrollo (superadministradores). |
 | Usuarios | Altas, roles, cuotas de redes, dispositivos e historial, suspensión, restablecer contraseña, uso de cada cuenta e importación desde otro bouncer. |
 | Seguridad | Intentos de acceso (IRC, panel y tokens), IPs bloqueadas con botón para desbloquear, sesiones abiertas y auditoría de todas las acciones. |
-| Ajustes | Historial, límites, protección del acceso, idioma por defecto, alertas, copias de seguridad, actualizaciones y reinicio del servicio. |
+| Ajustes | Historial, límites, protección del acceso, idioma por defecto, alertas, servidor de correo, mensaje del día, aviso a todos los usuarios, copias de seguridad, actualizaciones y reinicio del servicio. |
 | Tu cuenta | Foto de perfil (se recorta a 256×256 en el navegador; PNG, JPEG o WebP de hasta 256 KB; la ves tú y los administradores), idioma, zona horaria, avisos, contraseña, verificación en dos pasos, passkeys, cuentas externas vinculadas, notas, tokens de API, informe para pruebas y sesiones abiertas. |
 
 ### Ajustes en caliente
@@ -62,6 +62,10 @@ En *Redes → (red) → Historial*, o con la API. La búsqueda usa un índice de
 - Varias palabras tienen que aparecer todas, en cualquier orden. Entre comillas se busca la frase exacta: `"fuera de servicio"`.
 - Si no hay coincidencias por palabra, busca también trozos del medio de una palabra: `spliegue` encuentra «despliegue».
 - Se combina con los filtros de conversación, emisor y fechas.
+
+### Borrar
+
+En *Redes → (red) → Historial*: *Borrar* quita todos los mensajes de la conversación que se ve, y *Borrar varias…* quita el historial de todos los canales, de todas las conversaciones privadas o todo el de esa red. Lo mismo que `/msg *status clearbuffer`, `clearallchannelbuffers`, `clearallquerybuffers` y `clearallbuffers`. Los mensajes borrados no se pueden recuperar.
 
 ### Exportar y borrar
 
