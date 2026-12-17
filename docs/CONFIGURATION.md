@@ -2,7 +2,7 @@
 
 # Configuration (xbnc.toml)
 
-*Part of the xBNC 1.1.6 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.7 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 `/etc/xbnc/xbnc.toml` only holds process settings: users, networks and channels are in the database. The installer creates it for you. After editing it: `sudo xbncd check-config` and `sudo systemctl restart xbnc`. An unknown key is an error, so that a typo does not go unnoticed. What you set in *Settings* in the panel takes priority over `[history]` and `[limits]`.
 
@@ -67,6 +67,7 @@
 | `login_block_seconds` | 900 | Length of the block. |
 | `registration_timeout_seconds` | 30 | Time for a client to complete its login. |
 | `client_queue` | 4096 | Lines queued per client before disconnecting it as slow (when it comes back it gets what was pending). |
+| `private_networks` | false | true: every user may connect networks to this machine or its local network (by default only administrators). |
 
 ### \[log\]
 
@@ -101,7 +102,7 @@
 | `scopes` | openid profile email | Scopes requested. |
 | `username_claim` | preferred\_username | Claim used as the name of automatically created accounts. |
 | `auto_create` | false | Create the xBNC account the first time someone signs in. |
-| `link_existing` | false | Link with a local account of the same name (only with providers you control). |
+| `link_existing` | false | Link with a local account of exactly the same name (only with providers you control). Only normal and limited users are linked this way; moderators and administrators link their account from Your account. |
 | `default_role` | user | Role of the accounts created. |
 | `allowed_groups` | \[\] (everyone) | If given, only members of one of these groups may sign in. |
 | `groups_claim` | groups | Claim with the groups. |
@@ -185,6 +186,7 @@ login_window_seconds = 600
 login_block_seconds = 900
 registration_timeout_seconds = 30
 client_queue = 4096
+private_networks = false
 
 [log]
 level = "info"

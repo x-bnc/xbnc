@@ -2,6 +2,26 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [1.1.7] - 2026-12-16
+
+A security release: it fixes the points of an outside review of 1.1.6. Updating from 1.1.6 needs nothing special; read *Changed* if a user who is not an administrator connects a network to this machine or its local network.
+
+### Security
+
+- **Wrong two-step codes have their own limit per account** (10 by default) that no address skips, known or not, and a password login over IRC on an account with two-step verification no longer clears the address's failures: alternating IRC logins and panel attempts can no longer guess the code. If the account cannot be read, the administration commands over IRC are refused instead of allowed.
+- **Connections to internal addresses only for administrators.** A network, a backup server or a certificate check pointing to this machine or its local network (127.0.0.1, 10.x, 192.168.x, fe80::, fc00::…) is refused for users who are not administrators, so xBNC cannot be used to reach internal services. It is checked when saving (panel, API and `*status addnetwork` / `addserver`) and again when connecting, after resolving the name. IPv6 addresses that carry an IPv4 address (NAT64, 6to4, Teredo, `::a.b.c.d`) are checked by that address, and 198.18.0.0/15 and 240.0.0.0/4 count as internal too. `[limits] private_networks = true` in `xbnc.toml` allows it for everyone.
+- **Sign-in limits.** IPv6 addresses are counted by their /64 block, and each account has its own limit (10 times the per-IP one), so attempts spread over many addresses also stop. The account limit only stops addresses that have not signed in to the account in the last 30 days: failing on purpose cannot lock its owner out, client certificates are never affected, and the attempts it refuses do not count against the address. Wrong two-step codes count for the IP and for the account. *Security → Blocked IPs* shows IPv6 blocks as `/64` and unblocks them.
+- **Two-step codes work only once** and are compared in constant time.
+- **Administration commands over IRC with two-step verification.** IRC has no second step, so on an account with two-step verification the administration commands of `*status`, and adding servers at internal addresses, need a sign-in with a client certificate (CertFP or SASL EXTERNAL); with a password alone they answer that the panel must be used. The panel chat counts as a full sign-in. Signing in with OpenID Connect does not ask for xBNC's own code: require the second step in the provider.
+- **OpenID Connect.** The provider's e-mail is only used when it is marked as verified; `link_existing` only links an account of exactly the same user name (never one taken from the e-mail) and never a moderator or an administrator; the provider's keys are read again at most once a minute.
+- **Logs and raw capture.** `IDENTIFY`, `LOGIN`, `AUTH`, `REGISTER` and `VERIFY`, and messages to the short names of services (`NS`, `CS`, `MS`, `HS`, `OS`, `BS`…), are masked at every level and in a network's raw capture.
+- **Dependencies.** `serde_json` and related crates updated to versions without security advisories; the automatic checks run `cargo audit` on every change. The panel's build tool (vite 8.4.4) is updated too: its advisory only affected the development server (`npm run dev`) open to the network, never the panel users get.
+
+### Changed
+
+- The C SDK's `Makefile` builds the official plugins byte for byte as they ship in the catalogue, so anyone can check that they come from their source.
+- A user who is not an administrator and has a network pointing to this machine or its local network can no longer connect it. An administrator can connect it, or turn on `[limits] private_networks = true`.
+
 ## [1.1.6] - 2026-12-15
 
 The `*status` commands that configure a network and the bouncer, now also in the web panel. Updating from 1.1.5 needs nothing special.

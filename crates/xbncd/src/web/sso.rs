@@ -197,17 +197,25 @@ async fn callback(
         };
     }
 
-    let username = claims[cfg.username_claim.as_str()]
-        .as_str()
-        .or(claims["email"].as_str())
-        .and_then(sso::username_from);
+    // The local name: the configured claim, or the e-mail only when the
+    // provider says it is verified. An existing account is linked only when
+    // the claim is exactly its name (not cleaned up, not from an e-mail:
+    // admin@another-domain must never become "admin").
+    let (raw, from_email) = match claims[cfg.username_claim.as_str()].as_str() {
+        Some(v) => (Some(v), cfg.username_claim == "email"),
+        None => (claims["email"].as_str(), true),
+    };
+    let verified = claims["email_verified"].as_bool() == Some(true);
+    let raw = raw.filter(|_| !from_email || verified);
+    let username = raw.and_then(sso::username_from);
+    let exact = !from_email && raw.is_some_and(|r| username.as_deref() == Some(r));
     let prov = sso::provision(
         &st.ctx.db,
         "oidc",
         &subject,
         username,
         cfg.auto_create,
-        cfg.link_existing,
+        cfg.link_existing && exact,
         &cfg.default_role,
     )
     .await;

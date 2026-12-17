@@ -599,7 +599,10 @@
     "welcome_002": "Your host is {0}, running {1}",
     "welcome_003": "This bouncer is connected to network {0}",
     "yes": "yes",
-    "st.name_could_not_be_resolved": "{0} could not be resolved: check the name and its DNS records (A or AAAA)."
+    "st.name_could_not_be_resolved": "{0} could not be resolved: check the name and its DNS records (A or AAAA).",
+    "st.internal_address_refused": "{0} is an internal address (this machine or its local network): only an administrator can connect a network to it.",
+    "st.admin_needs_certificate": "This account uses two-step verification: administration commands over IRC need a login with a client certificate (CertFP). Use the web panel, or add a certificate in Your account → IRC client certificates.",
+    "login.account_locked": "Too many failed sign-ins for the account \"{0}\": from this address, try again in {1} minutes. Devices that have signed in to it before can still connect, and so can a client certificate."
   },
   "panel": {
     ", identified with SASL as {account}": ", identified with SASL as {account}",
@@ -2063,7 +2066,10 @@
     "{ch} shown again in your IRC clients.": "{ch} shown again in your IRC clients.",
     "{module} restarted.": "{module} restarted.",
     "{n} of {max} lines, up to {len} characters each.": "{n} of {max} lines, up to {len} characters each.",
-    "{owner} will no longer have this network. It reconnects as {user}/{name}.": "{owner} will no longer have this network. It reconnects as {user}/{name}."
+    "{owner} will no longer have this network. It reconnects as {user}/{name}.": "{owner} will no longer have this network. It reconnects as {user}/{name}.",
+    "That is an internal address (this machine or its local network): only an administrator can connect a network to it.": "That is an internal address (this machine or its local network): only an administrator can connect a network to it.",
+    "Too many failed sign-ins for this account: from this device, try again in {1} minutes. Devices that have signed in to it before can still enter.": "Too many failed sign-ins for this account: from this device, try again in {1} minutes. Devices that have signed in to it before can still enter.",
+    "Too many wrong verification codes for this account: try again in {1} minutes. If you did not try these codes, someone knows your password: change it.": "Too many wrong verification codes for this account: try again in {1} minutes. If you did not try these codes, someone knows your password: change it."
   },
   "installer": {
     "unknown_option": "Unknown option: {0}",

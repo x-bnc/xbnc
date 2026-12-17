@@ -213,3 +213,14 @@ jobs:
           curl -fsS http://127.0.0.1:8080/ | grep -qi "<!doctype html"
           docker exec -e XBNC_PASSWORD=ci-password-123 xbnc xbncd user add ci --admin
           docker exec xbnc xbncd user list | grep -q '^ci '
+
+  advisories:
+    name: Dependency advisories (cargo audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      # Known vulnerabilities and yanked versions in Cargo.lock fail the build.
+      - run: cargo audit --deny warnings

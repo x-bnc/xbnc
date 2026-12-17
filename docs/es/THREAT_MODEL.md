@@ -2,7 +2,7 @@
 
 # Modelo de amenazas
 
-*Parte de la documentación de xBNC 1.1.6. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.7. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Qué protege xBNC, de quién y con qué medida en cada punto. Es la guía para la auditoría externa y para revisar cada cambio.
 
@@ -38,7 +38,9 @@ Fuera de alcance: quien ya es root en la máquina, el proveedor del servidor y l
 
 | Amenaza | Medida |
 | --- | --- |
-| Fuerza bruta de contraseñas | Bloqueo por IP compartido con el panel y los tokens; Argon2id; mismo coste para usuarios inexistentes. |
+| Fuerza bruta de contraseñas | Bloqueo por IP (IPv6 por /64) compartido con el panel y los tokens, más un límite por cuenta; Argon2id; mismo coste para usuarios inexistentes. |
+| Dejar fuera a alguien fallando a propósito | El límite por cuenta no se aplica a las direcciones que entraron en la cuenta en los últimos 30 días ni a los certificados de cliente; los intentos que rechaza no cuentan contra la dirección. A quien comparte la IP del dueño solo le frena el límite por IP. Quien ya tiene la contraseña puede cerrar el paso del código 15 minutos: el panel avisa entonces al dueño de que la cambie. |
+| Contraseña robada en una cuenta con verificación en dos pasos | Los comandos de administración de \*status, y las conexiones a direcciones internas, necesitan un certificado de cliente por IRC. Entrar con OpenID Connect depende del segundo paso del proveedor. |
 | Agotar conexiones o memoria | Límite global de conexiones, 16 sin autenticar por IP, clientes por usuario, tiempo de registro y colas acotadas. |
 | Líneas enormes o binarias | Límite de 8703 bytes por línea y UTF-8 con pérdida. |
 | Inyección de comandos con CR/LF | Cualquier CR o LF corta la línea; los textos de módulos, plugins y ficheros de idioma se validan sin caracteres de control. |
@@ -50,6 +52,7 @@ Fuera de alcance: quien ya es root en la máquina, el proveedor del servidor y l
 | Amenaza | Medida |
 | --- | --- |
 | Suplantación del servidor | TLS verificado con el almacén del sistema, sin opción para desactivarlo; un certificado de confianza solo acepta su huella SHA-256 exacta. |
+| Usar el bouncer para llegar a servicios internos (SSRF) | Redes, servidores de reserva y comprobaciones de certificado hacia esta máquina o su red local solo para administradores (o con private\_networks = true); se comprueba al guardar y al conectar, tras resolver el nombre. |
 | Respuestas malformadas | Parser propio sin unsafe, con tests y fuzzing. |
 | Inundación del historial | Retención configurable, eventos opcionales, colas acotadas; el módulo log descarta líneas si el disco no da abasto; ocultar canales inundados. |
 | Desconexiones en bucle | Espera progresiva con variación aleatoria y espera mínima tras avisos de throttling. |
@@ -78,6 +81,9 @@ Fuera de alcance: quien ya es root en la máquina, el proveedor del servidor y l
 | Abuso de la API y slowloris | 20 peticiones/s por IP, cuerpos acotados, 64 conexiones por IP y 4 096 en total, cierre tras 2 minutos sin tráfico, 10 s para el saludo TLS. |
 | Tokens filtrados | Alcance, caducidad, último uso e IP visibles, revocación inmediata, solo su SHA-256 guardado. |
 | Primer acceso robado | Código de un solo uso, solo en el registro del servicio. |
+| Adivinar el código de dos pasos con la contraseña robada | Como mucho 10 códigos incorrectos por cuenta cada 10 minutos y luego 15 minutos cerrado, desde cualquier dirección; los logins por IRC con la contraseña no ponen a cero ningún contador. |
+| Reutilizar un código de dos pasos | Cada código sirve una vez; los códigos se comparan en tiempo constante. El registro de códigos usados está en memoria: justo después de reiniciar, un código de los últimos 90 segundos podría usarse una vez más. |
+| Quedarse con una cuenta mediante OpenID Connect | Solo correos verificados; vinculación automática solo por nombre de usuario exacto y nunca para moderadores o superiores; las claves del proveedor se vuelven a leer como mucho una vez por minuto. |
 | Webhook hacia sitios internos | Solo lo configura un superadministrador; sin redirecciones, sin credenciales en la URL, 10 s como máximo. |
 
 ### Plugins

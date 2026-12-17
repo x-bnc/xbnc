@@ -529,3 +529,66 @@ async fn a_language_dropped_in_as_a_file_is_used() {
         Some("Dentro")
     );
 }
+
+/// SSRF from IRC: `addserver` and `addnetwork` refuse internal addresses to
+/// an account without administration; an administrator can use them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn internal_servers_only_for_administrators() {
+    let h = Harness::start_with_limits("private_networks = false").await;
+    let hash = xbncd::crypto::hash_password(PASSWORD).unwrap();
+    h.db.with(|c| {
+        let uid = db::create_user(c, "bob", &hash, false)?;
+        db::create_network(
+            c,
+            uid,
+            &db::NewNetwork {
+                name: "pub".into(),
+                host: "203.0.113.7".into(),
+                port: 6667,
+                tls: false,
+                nick: "bob".into(),
+                username: "bob".into(),
+                realname: "bob".into(),
+                server_password_enc: None,
+                sasl_username: None,
+                sasl_password_enc: None,
+            },
+            10,
+        )?;
+        Ok(())
+    })
+    .unwrap();
+    xbncd::server::sync_networks(&h.running.as_ref().unwrap().ctx)
+        .await
+        .unwrap();
+    // bob's network cannot connect here, so no channel list comes: log in
+    // by hand up to the welcome.
+    let mut bob = Client::connect(h.addr).await;
+    bob.send(&format!("PASS bob/pub@laptop:{PASSWORD}")).await;
+    bob.send("NICK bob").await;
+    bob.send("USER bob 0 * :Bob").await;
+    bob.read_until(" 422 ").await;
+    let r = ask(&mut bob, "addserver 10.0.0.1 6667", "internal address").await;
+    assert!(contains(&r, "only an administrator"), "{r:#?}");
+    let r = ask(&mut bob, "addserver localhost 6667", "internal address").await;
+    assert!(!r.is_empty());
+    let r = ask(
+        &mut bob,
+        "addnetwork casa 192.168.1.2 6667",
+        "internal address",
+    )
+    .await;
+    assert!(!r.is_empty());
+    let bob_id =
+        h.db.with(|c| Ok(db::get_user(c, "bob")?.unwrap().id))
+            .unwrap();
+    assert!(h
+        .db
+        .with(|c| db::get_network(c, bob_id, "casa"))
+        .unwrap()
+        .is_none());
+
+    let (mut alice, _) = Client::login(h.addr, "alice/fake@laptop").await;
+    let r = ask(&mut alice, "addserver 10.0.0.1 6667", "10.0.0.1").await;
+    assert!(contains(&r, "added"), "{r:#?}");
+}

@@ -159,6 +159,7 @@ async fn add_server(
     if !valid_host(&host) || req.port == 0 {
         return Err(ApiError::bad("Server: write a name or address and a port"));
     }
+    super::api::refuse_internal(&st.ctx, n.user_id, &host, req.port).await?;
     let password_enc = req
         .password
         .map(|p| p.trim().to_string())
@@ -359,11 +360,13 @@ async fn probe_certificate(
     if !tls {
         return Err(ApiError::bad("That server does not use TLS"));
     }
+    let internal_ok = crate::network::internal_allowed(&st.ctx, n.user_id).await;
     match crate::certs::probe_server(
         st.ctx.tls_roots.clone(),
         &host,
         port,
         Duration::from_secs(10),
+        internal_ok,
     )
     .await
     {

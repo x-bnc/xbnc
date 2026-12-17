@@ -110,7 +110,7 @@ async fn run(scram_ok: bool) -> Vec<String> {
     std::fs::write(
         &cfg_path,
         format!(
-            "secret_key_file = \"{d}/secret.key\"\n[database]\npath = \"{d}/xbnc.db\"\n[[listen]]\naddress = \"127.0.0.1:0\"\n",
+            "secret_key_file = \"{d}/secret.key\"\n[database]\npath = \"{d}/xbnc.db\"\n[[listen]]\naddress = \"127.0.0.1:0\"\n[limits]\nprivate_networks = true\n",
             d = dir.path().display()
         ),
     )

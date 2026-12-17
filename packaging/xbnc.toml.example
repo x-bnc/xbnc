@@ -72,6 +72,9 @@ login_block_seconds = 900
 registration_timeout_seconds = 30
 # Lines buffered per client before it is disconnected as too slow.
 client_queue = 4096
+# true: every user may connect networks to this machine or its local network
+# (127.0.0.1, 192.168.x.x…). By default only administrators can.
+private_networks = false
 
 [log]
 # tracing filter: error, warn, info, debug, trace (RUST_LOG overrides it).

@@ -599,7 +599,10 @@
     "welcome_002": "Tu servidor es {0}, con {1}",
     "welcome_003": "Este bouncer está conectado a la red {0}",
     "yes": "sí",
-    "st.name_could_not_be_resolved": "No se pudo resolver {0}: revisa el nombre y sus registros DNS (A o AAAA)."
+    "st.name_could_not_be_resolved": "No se pudo resolver {0}: revisa el nombre y sus registros DNS (A o AAAA).",
+    "st.internal_address_refused": "{0} es una dirección interna (esta máquina o su red local): solo un administrador puede conectar una red a ella.",
+    "st.admin_needs_certificate": "Esta cuenta usa verificación en dos pasos: los comandos de administración por IRC necesitan entrar con un certificado de cliente (CertFP). Usa el panel web, o añade un certificado en Tu cuenta → Certificados del cliente IRC.",
+    "login.account_locked": "Demasiados intentos fallidos en la cuenta «{0}»: desde esta dirección, vuelve a intentarlo dentro de {1} minutos. Los dispositivos que ya entraron antes en ella pueden seguir conectando, y también un certificado de cliente."
   },
   "panel": {
     ", identified with SASL as {account}": ", identificado con SASL como {account}",
@@ -2063,7 +2066,10 @@
     "{ch} shown again in your IRC clients.": "{ch} visible otra vez en tus clientes IRC.",
     "{module} restarted.": "{module} reiniciado.",
     "{n} of {max} lines, up to {len} characters each.": "{n} de {max} líneas, hasta {len} caracteres cada una.",
-    "{owner} will no longer have this network. It reconnects as {user}/{name}.": "{owner} dejará de tener esta red. Se reconecta como {user}/{name}."
+    "{owner} will no longer have this network. It reconnects as {user}/{name}.": "{owner} dejará de tener esta red. Se reconecta como {user}/{name}.",
+    "That is an internal address (this machine or its local network): only an administrator can connect a network to it.": "Es una dirección interna (esta máquina o su red local): solo un administrador puede conectar una red a ella.",
+    "Too many failed sign-ins for this account: from this device, try again in {1} minutes. Devices that have signed in to it before can still enter.": "Demasiados intentos fallidos en esta cuenta: desde este dispositivo, vuelve a intentarlo dentro de {1} minutos. Los dispositivos que ya entraron antes en ella pueden seguir entrando.",
+    "Too many wrong verification codes for this account: try again in {1} minutes. If you did not try these codes, someone knows your password: change it.": "Demasiados códigos de verificación incorrectos en esta cuenta: vuelve a intentarlo dentro de {1} minutos. Si no has sido tú, alguien conoce tu contraseña: cámbiala."
   },
   "installer": {
     "unknown_option": "Opción desconocida: {0}",

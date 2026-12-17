@@ -152,10 +152,51 @@ impl Dcc {
 /// True for addresses xBNC will not connect to on behalf of someone on IRC
 /// (loopback, private networks, link-local, multicast...).
 pub fn is_internal(ip: IpAddr) -> bool {
+    if let Some(v4) = embedded_ipv4(ip) {
+        if is_internal(IpAddr::V4(v4)) {
+            return true;
+        }
+    }
     crate::netinfo::is_local_network(ip)
         || ip.is_unspecified()
         || ip.is_multicast()
-        || matches!(ip, IpAddr::V4(v4) if v4.is_broadcast() || v4.octets()[0] == 0)
+        // Local-use NAT64 (64:ff9b:1::/48) only leads inside the network.
+        || matches!(ip, IpAddr::V6(v6) if v6.segments()[..3] == [0x64, 0xff9b, 1])
+        || matches!(ip, IpAddr::V4(v4) if v4.is_broadcast()
+            || v4.octets()[0] == 0
+            // Benchmarking (198.18.0.0/15) and reserved (240.0.0.0/4).
+            || (v4.octets()[0] == 198 && v4.octets()[1] & 0xfe == 18)
+            || v4.octets()[0] >= 240)
+}
+
+/// The IPv4 address an IPv6 address carries, when it is one of the forms
+/// that reach an IPv4 host: IPv4-mapped and IPv4-compatible (`::a.b.c.d`),
+/// NAT64 (`64:ff9b::/96`), 6to4 (`2002::/16`) and
+/// Teredo (`2001::/32`, the client's address inverted at the end).
+fn embedded_ipv4(ip: IpAddr) -> Option<std::net::Ipv4Addr> {
+    let IpAddr::V6(v6) = ip else {
+        return None;
+    };
+    let s = v6.segments();
+    let o = v6.octets();
+    let tail = std::net::Ipv4Addr::new(o[12], o[13], o[14], o[15]);
+    if let Some(v4) = v6.to_ipv4_mapped() {
+        return Some(v4);
+    }
+    // IPv4-compatible (deprecated) addresses; :: and ::1 are not.
+    if s[..6] == [0; 6] && (s[6] != 0 || s[7] > 1) {
+        return Some(tail);
+    }
+    if s[0] == 0x64 && s[1] == 0xff9b && s[2..6] == [0; 4] {
+        return Some(tail);
+    }
+    if s[0] == 0x2002 {
+        return Some(std::net::Ipv4Addr::new(o[2], o[3], o[4], o[5]));
+    }
+    if s[0] == 0x2001 && s[1] == 0 {
+        return Some(std::net::Ipv4Addr::new(!o[12], !o[13], !o[14], !o[15]));
+    }
+    None
 }
 
 /// Totals for the metrics page.
@@ -333,10 +374,30 @@ mod tests {
             "fe80::1",
             "224.0.0.1",
             "0.1.2.3",
+            "198.18.0.1",
+            "198.19.255.1",
+            "240.0.0.1",
+            // IPv6 forms that carry an internal IPv4 address.
+            "::ffff:127.0.0.1",
+            "::127.0.0.1",
+            "::10.0.0.1",
+            "64:ff9b::192.168.1.1",
+            "64:ff9b::7f00:1",
+            "64:ff9b:1::1",
+            "2002:c0a8:0101::1",
+            "2002:7f00:1::",
+            "2001:0:4136:e378:8000:63bf:f5ff:fffe",
         ] {
             assert!(is_internal(ip.parse().unwrap()), "{ip}");
         }
-        for ip in ["8.8.8.8", "2001:4860::8888"] {
+        for ip in [
+            "8.8.8.8",
+            "2001:4860::8888",
+            "198.20.0.1",
+            "64:ff9b::808:808",
+            "2002:808:808::1",
+            "::ffff:8.8.8.8",
+        ] {
             assert!(!is_internal(ip.parse().unwrap()), "{ip}");
         }
     }

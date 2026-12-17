@@ -117,6 +117,11 @@ const PREFIX_SYMBOLS: &str = "~&@%+";
 /// Capabilities negotiated by a client that change what we send it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ClientCaps {
+    /// Logged in with more than a password: a TLS client certificate (SASL
+    /// EXTERNAL or CertFP), or the web panel (whose login asks for the
+    /// second step). Accounts with two-step verification need it for the
+    /// administration commands of `*status`.
+    pub strong_auth: bool,
     pub server_time: bool,
     pub message_tags: bool,
     pub echo_message: bool,
@@ -570,14 +575,23 @@ async fn open_stream(
     net: &Network,
     tls_cfg: Option<Arc<rustls::ClientConfig>>,
     bind: &[std::net::IpAddr],
+    internal_ok: bool,
 ) -> anyhow::Result<(BoxStream, Option<std::net::IpAddr>)> {
     let (tcp, ident) = match bind {
-        [] if !ctx.ident.enabled() => (
+        [] if !ctx.ident.enabled() && internal_ok => (
             TcpStream::connect((net.host.as_str(), net.port)).await?,
             None,
         ),
         _ => {
-            let (s, g) = connect_from(&ctx.ident, &net.username, bind, &net.host, net.port).await?;
+            let (s, g) = connect_from(
+                &ctx.ident,
+                &net.username,
+                bind,
+                &net.host,
+                net.port,
+                internal_ok,
+            )
+            .await?;
             (s, Some(g))
         }
     };
@@ -654,6 +668,47 @@ pub(crate) async fn resolve_bind(host: &str) -> anyhow::Result<BindAddrs> {
     Ok(BindAddrs { all, local })
 }
 
+/// Whether a user's networks may connect to internal addresses: always for
+/// administrators (manage_users), for everyone with `[limits]
+/// private_networks = true`. Otherwise any account could use xBNC to reach
+/// services of this machine or of its local network (SSRF).
+pub(crate) async fn internal_allowed(ctx: &Ctx, user_id: i64) -> bool {
+    if ctx.config.limits.private_networks {
+        return true;
+    }
+    ctx.db
+        .call(move |c| db::get_user_by_id(c, user_id))
+        .await
+        .ok()
+        .flatten()
+        .is_some_and(|u| crate::rbac::Role::from_db(&u.role).can(crate::rbac::Perm::ManageUsers))
+}
+
+/// A server host that only leads to internal addresses: an internal IP, or
+/// a name whose addresses are all internal (such as `localhost`). A name
+/// that does not resolve now is not refused here; connecting checks again.
+pub(crate) async fn host_is_internal(host: &str, port: u16) -> bool {
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        return crate::dcc::is_internal(ip);
+    }
+    match tokio::time::timeout(
+        Duration::from_secs(5),
+        tokio::net::lookup_host((host, port)),
+    )
+    .await
+    {
+        Ok(Ok(addrs)) => {
+            let ips: Vec<std::net::IpAddr> = addrs.map(|a| a.ip()).collect();
+            !ips.is_empty() && ips.iter().all(|ip| crate::dcc::is_internal(*ip))
+        }
+        _ => false,
+    }
+}
+
+/// The message for a host refused by [`host_is_internal`].
+pub(crate) const INTERNAL_REFUSED: &str =
+    "internal address: only an administrator can connect a network to this machine or its local network";
+
 /// What a bind host typed by a user (`*status setbindhost`, the panel)
 /// turns out to be.
 #[derive(Debug, PartialEq, Eq)]
@@ -701,9 +756,17 @@ async fn connect_from(
     ips: &[std::net::IpAddr],
     host: &str,
     port: u16,
+    internal_ok: bool,
 ) -> anyhow::Result<(TcpStream, crate::ident::IdentGuard)> {
     let mut last = None;
+    let mut refused = false;
     for addr in tokio::net::lookup_host((host, port)).await? {
+        // Each address is checked as resolved now and connected to as is,
+        // so a name cannot point elsewhere between the check and the use.
+        if !internal_ok && crate::dcc::is_internal(addr.ip()) {
+            refused = true;
+            continue;
+        }
         let ip = ips
             .iter()
             .copied()
@@ -736,6 +799,7 @@ async fn connect_from(
     }
     match (last, ips) {
         (Some(e), _) => Err(e.into()),
+        (None, _) if refused => anyhow::bail!("{host}: {INTERNAL_REFUSED}"),
         (None, []) => anyhow::bail!("{host} has no address"),
         (None, [ip]) => anyhow::bail!(
             "{host} has no {} address for the local address {ip}",
@@ -1233,13 +1297,14 @@ impl NetActor {
                 }
             }
         };
+        let internal_ok = internal_allowed(&self.ctx, self.net.user_id).await;
         let (tls_cfg, client_cert) = self.network_tls_config().await;
         info!(user = %self.owner, network = %self.net.name, host = %self.net.host,
               port = self.net.port, tls = self.net.tls, client_cert, server = idx + 1,
               servers = total, bind = ?bind, "connecting");
         let result = tokio::time::timeout(
             CONNECT_TIMEOUT,
-            open_stream(&self.ctx, &self.net, tls_cfg.clone(), &bind),
+            open_stream(&self.ctx, &self.net, tls_cfg.clone(), &bind, internal_ok),
         )
         .await;
         let stream = match result {

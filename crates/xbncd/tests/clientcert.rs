@@ -111,7 +111,7 @@ async fn clients_log_in_with_their_certificate() {
     std::fs::write(
         &cfg_path,
         format!(
-            "secret_key_file = \"{d}/secret.key\"\n[database]\npath = \"{d}/xbnc.db\"\n[[listen]]\naddress = \"127.0.0.1:0\"\ntls_cert = \"{d}/cert.pem\"\ntls_key = \"{d}/key.pem\"\n",
+            "secret_key_file = \"{d}/secret.key\"\n[database]\npath = \"{d}/xbnc.db\"\n[[listen]]\naddress = \"127.0.0.1:0\"\ntls_cert = \"{d}/cert.pem\"\ntls_key = \"{d}/key.pem\"\n[limits]\nprivate_networks = true\n",
             d = dir.path().display()
         ),
     )
@@ -192,4 +192,129 @@ async fn clients_log_in_with_their_certificate() {
     c.until(" 001 ").await;
     let used = db.with(|c| Ok(db::client_certs(c, 1)?[0].3)).unwrap();
     assert!(used.is_some(), "last use is recorded");
+}
+
+/// With two-step verification, a password alone (IRC has no second step)
+/// does not reach the administration commands of `*status`; a client
+/// certificate does.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn admin_commands_need_a_certificate_with_two_step_verification() {
+    let ircd = FakeIrcd::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let server = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+    std::fs::write(dir.path().join("cert.pem"), server.cert.pem()).unwrap();
+    std::fs::write(dir.path().join("key.pem"), server.key_pair.serialize_pem()).unwrap();
+    let cfg_path = dir.path().join("xbnc.toml");
+    std::fs::write(
+        &cfg_path,
+        format!(
+            "secret_key_file = \"{d}/secret.key\"\n[database]\npath = \"{d}/xbnc.db\"\n[[listen]]\naddress = \"127.0.0.1:0\"\ntls_cert = \"{d}/cert.pem\"\ntls_key = \"{d}/key.pem\"\n",
+            d = dir.path().display()
+        ),
+    )
+    .unwrap();
+    let cfg = xbncd::Config::load(&cfg_path).unwrap();
+    let db = Db::open_config(&cfg).unwrap();
+    let mine = rcgen::generate_simple_self_signed(vec!["alice".into()]).unwrap();
+    let fp = xbncd::server::cert_fingerprint(mine.cert.der());
+    let hash = xbncd::crypto::hash_password(PASSWORD).unwrap();
+    let uid = db
+        .with(|c| {
+            let uid = db::create_user(c, "alice", &hash, true)?;
+            db::create_network(
+                c,
+                uid,
+                &NewNetwork {
+                    name: "fake".into(),
+                    host: "127.0.0.1".into(),
+                    port: ircd.addr.port(),
+                    tls: false,
+                    nick: "alice".into(),
+                    username: "alice".into(),
+                    realname: "Alice".into(),
+                    server_password_enc: None,
+                    sasl_username: None,
+                    sasl_password_enc: None,
+                },
+                10,
+            )?;
+            assert!(db::add_client_cert(c, uid, &fp, "laptop")?);
+            Ok(uid)
+        })
+        .unwrap();
+    let running = xbncd::start(cfg, true).await.unwrap();
+    let addr = running.local_addrs[0];
+    const REFUSED: &str = "two-step verification";
+
+    // Without 2FA a password is enough.
+    let mut c = Tls::connect(addr, None).await;
+    c.send(&format!("PASS alice/fake:{PASSWORD}")).await;
+    c.send("NICK alice").await;
+    c.send("USER alice 0 * :Alice").await;
+    c.until(" 001 ").await;
+    c.send("PRIVMSG *status :users").await;
+    let seen = c.until("1 account").await;
+    assert!(!seen.join("\n").contains(REFUSED), "{seen:#?}");
+    drop(c);
+
+    db.with(|c| db::set_totp(c, uid, Some("unused"), true))
+        .unwrap();
+
+    // Earlier failures of this address (wrong 2FA codes in the panel, say):
+    // one short of a block.
+    let local: std::net::IpAddr = "127.0.0.1".parse().unwrap();
+    for _ in 0..4 {
+        assert!(!running.ctx.limiter.record_failure(local));
+    }
+
+    // With 2FA: a password login is refused, plain commands still work.
+    let mut c = Tls::connect(addr, None).await;
+    c.send(&format!("PASS alice/fake:{PASSWORD}")).await;
+    c.send("NICK alice").await;
+    c.send("USER alice 0 * :Alice").await;
+    c.until(" 001 ").await;
+    c.send("PRIVMSG *status :users").await;
+    c.until(REFUSED).await;
+    // Nor does it reach this machine's addresses.
+    c.send("PRIVMSG *status :addserver 127.0.0.1 7000").await;
+    c.until(REFUSED).await;
+    // A password alone is not a complete sign-in: it did not clear those
+    // failures (or one IRC login between panel tries would reset them).
+    assert!(
+        running.ctx.limiter.record_failure(local),
+        "a 2FA account's password over IRC must not reset the address's failures"
+    );
+    running.ctx.limiter.record_success(local);
+
+    // SASL PLAIN is a password too.
+    let mut c = Tls::connect(addr, Some(&mine)).await;
+    c.send("CAP LS 302").await;
+    c.until("CAP").await;
+    c.send("CAP REQ :sasl").await;
+    c.until("ACK").await;
+    c.send("AUTHENTICATE PLAIN").await;
+    c.until("AUTHENTICATE +").await;
+    use base64::Engine as _;
+    let blob = base64::engine::general_purpose::STANDARD
+        .encode(format!("alice/fake\0alice/fake\0{PASSWORD}"));
+    c.send(&format!("AUTHENTICATE {blob}")).await;
+    c.until(" 903 ").await;
+    c.send("NICK alice").await;
+    c.send("USER alice 0 * :Alice").await;
+    c.send("CAP END").await;
+    c.until(" 001 ").await;
+    c.send("PRIVMSG *status :users").await;
+    c.until(REFUSED).await;
+
+    // The certificate logs in without a password: allowed.
+    let mut c = Tls::connect(addr, Some(&mine)).await;
+    c.send("NICK alice").await;
+    c.send("USER alice/fake 0 * :Alice").await;
+    c.until(" 001 ").await;
+    c.send("PRIVMSG *status :users").await;
+    let seen = c.until("1 account").await;
+    assert!(!seen.join("\n").contains(REFUSED), "{seen:#?}");
+    c.send("PRIVMSG *status :addserver 127.0.0.1 7000").await;
+    let seen = c.until("127.0.0.1:7000").await;
+    assert!(!seen.join("\n").contains(REFUSED), "{seen:#?}");
 }

@@ -280,6 +280,28 @@ impl NetActor {
             .unwrap_or(Role::Limited)
     }
 
+    /// Whether this client may use administration commands: always for an
+    /// account without two-step verification; with it, only after a login
+    /// with a client certificate or from the panel. A stolen password alone does not reach
+    /// restart, shutdown, broadcast or the local addresses over IRC, which
+    /// has no second step.
+    async fn strong_login(&mut self, id: ClientId) -> bool {
+        let uid = self.net.user_id;
+        // If the account cannot be read, assume it has 2FA: an error must
+        // not open the administration commands.
+        let totp = match self.ctx.db.call(move |c| db::get_user_by_id(c, uid)).await {
+            Ok(Some(u)) => u.totp_enabled,
+            Ok(None) | Err(_) => true,
+        };
+        if !totp {
+            return true;
+        }
+        self.clients
+            .iter()
+            .find(|c| c.h.id == id)
+            .is_some_and(|c| c.h.caps.strong_auth)
+    }
+
     fn allowed(&self, level: Level, role: Role) -> bool {
         match level {
             Level::User => true,
@@ -293,6 +315,11 @@ impl NetActor {
     pub(super) async fn may(&mut self, id: ClientId, c: &Cmd) -> bool {
         let role = self.owner_role().await;
         if self.allowed(c.level, role) {
+            if matches!(c.level, Level::Admin | Level::Super) && !self.strong_login(id).await {
+                let t = self.t("st.admin_needs_certificate", &[]);
+                self.reply_status(id, &t);
+                return false;
+            }
             return true;
         }
         let msg = match c.level {
@@ -481,6 +508,9 @@ impl NetActor {
                 }
             },
         };
+        if !self.internal_ok(id, host, port).await {
+            return;
+        }
         let nn = db::NewNetwork {
             name: name.clone(),
             host: host.clone(),
@@ -710,6 +740,28 @@ impl NetActor {
         }
     }
 
+    /// False (and says why) when the server is at an internal address and
+    /// this account may not use one (see `internal_allowed`).
+    async fn internal_ok(&mut self, id: ClientId, host: &str, port: u16) -> bool {
+        if !super::host_is_internal(host, port).await {
+            return true;
+        }
+        if !super::internal_allowed(&self.ctx, self.net.user_id).await {
+            let t = tr!(self, "st.internal_address_refused", host);
+            self.reply_status(id, &t);
+            return false;
+        }
+        // An administrator with two-step verification reaches internal
+        // addresses over IRC only after a strong sign-in, like the
+        // administration commands.
+        if !self.strong_login(id).await {
+            let t = self.t("st.admin_needs_certificate", &[]);
+            self.reply_status(id, &t);
+            return false;
+        }
+        true
+    }
+
     pub(super) async fn cmd_addserver(&mut self, id: ClientId, args: &[String]) {
         let c = find("addserver").expect("command");
         let Some(host) = args.first().cloned() else {
@@ -732,6 +784,9 @@ impl NetActor {
         if !valid_host(&host) {
             let t = tr!(self, "st.is_not_a_valid_server", host);
             self.reply_status(id, &t);
+            return;
+        }
+        if !self.internal_ok(id, &host, port).await {
             return;
         }
         let mut o = self.load_opts().await;

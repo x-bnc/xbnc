@@ -98,6 +98,8 @@ struct Reg {
     sasl_started: bool,
     sasl_buf: String,
     sasl_ok: Option<(User, LoginSpec)>,
+    /// The login was with a client certificate (SASL EXTERNAL or CertFP).
+    by_certificate: bool,
     /// The SASL mechanism in progress is EXTERNAL.
     sasl_external: bool,
     /// `BOUNCER BIND <netid>` sent before registration.
@@ -654,6 +656,7 @@ async fn sasl_step(
                     ":{host} 903 {nick} :SASL authentication successful"
                 ));
                 reg.sasl_ok = Some((user, spec));
+                reg.by_certificate = true;
                 None
             }
             None => {
@@ -693,7 +696,14 @@ async fn sasl_step(
         parts[1].clone()
     };
     let spec = parse_login(&login);
-    match auth::authenticate_ctx(ctx, spec.username.clone(), Secret::new(parts[2].clone())).await {
+    match auth::authenticate_ctx(
+        ctx,
+        spec.username.clone(),
+        Secret::new(parts[2].clone()),
+        ip,
+    )
+    .await
+    {
         Ok(AuthResult::Ok(user)) => {
             let user = *user;
             send(format!(
@@ -704,10 +714,20 @@ async fn sasl_step(
                 ":{host} 903 {nick} :SASL authentication successful"
             ));
             reg.sasl_ok = Some((user, spec));
+            reg.by_certificate = false;
             None
         }
         Ok(AuthResult::Disabled) => {
             send(format!(":{host} 904 {nick} :Account disabled"));
+            None
+        }
+        Ok(AuthResult::Locked(left)) => {
+            log_login(ctx, ip, &spec.username, false, "account blocked (SASL)");
+            let lang = ctx.settings.get().lang_for("");
+            let mins = left.as_secs().div_ceil(60).max(1).to_string();
+            let text = crate::i18n::tr(lang, "login.account_locked", &[&spec.username, &mins]);
+            send(format!(":{host} NOTICE {nick} :{text}"));
+            send(format!(":{host} 904 {nick} :SASL authentication failed"));
             None
         }
         Ok(AuthResult::BadCredentials) => {
@@ -762,7 +782,7 @@ async fn cert_login(
 
 async fn finish(
     ctx: &Arc<Ctx>,
-    reg: Reg,
+    mut reg: Reg,
     tx: &mpsc::Sender<String>,
     ip: IpAddr,
 ) -> Option<Session> {
@@ -789,6 +809,13 @@ async fn finish(
     } else {
         None
     };
+    if by_cert.is_some() {
+        reg.by_certificate = true;
+    }
+    // A later SASL PLAIN replaces an EXTERNAL one: only the final login
+    // counts.
+    let by_certificate = reg.by_certificate;
+    reg.cap.caps.strong_auth = by_certificate;
     let (user, mut spec) = match reg.sasl_ok.or(by_cert) {
         Some(v) => v,
         None => {
@@ -813,8 +840,17 @@ async fn finish(
                 send(format!("ERROR :{text}"));
                 return None;
             }
-            match auth::authenticate_ctx(ctx, spec.username.clone(), Secret::new(pw)).await {
+            match auth::authenticate_ctx(ctx, spec.username.clone(), Secret::new(pw), ip).await {
                 Ok(AuthResult::Ok(u)) => (*u, spec),
+                Ok(AuthResult::Locked(left)) => {
+                    log_login(ctx, ip, &spec.username, false, "account blocked");
+                    let mins = left.as_secs().div_ceil(60).max(1).to_string();
+                    let text = tr("login.account_locked", &[&spec.username, &mins]);
+                    send(format!(":{host} NOTICE {nick} :{text}"));
+                    send(format!(":{host} 464 {nick} :{text}"));
+                    send(format!("ERROR :{text}"));
+                    return None;
+                }
                 Ok(AuthResult::Disabled) => {
                     let text = tr("login.disabled", &[]);
                     send(format!(":{host} 465 {nick} :{text}"));
@@ -844,7 +880,17 @@ async fn finish(
             }
         }
     };
-    ctx.limiter.record_success(ip);
+    // With 2FA, a password alone over IRC is not a complete sign-in: it
+    // must not clear the address's failures (wrong codes in the panel). A
+    // certificate is. The address is still known to the account: only the
+    // password guessing block depends on that, and this address already
+    // has the password; wrong codes have their own limit that no address
+    // skips. So a 2FA user who only uses IRC is not locked out on purpose
+    // either.
+    if by_certificate || !user.totp_enabled {
+        ctx.limiter.record_success(ip);
+    }
+    ctx.limiter.remember(&user.username, ip);
     log_login(ctx, ip, &user.username, true, "ok");
     if spec.network.is_none() {
         spec.network = user_spec.network.clone();

@@ -181,6 +181,14 @@ pub struct LimitsConfig {
     /// Lines buffered per client before it is considered too slow and dropped.
     #[serde(default = "default_client_queue")]
     pub client_queue: usize,
+    /// Let every user connect networks to internal addresses (127.0.0.1,
+    /// 10.x, 192.168.x, fd00::/8…). Off: only administrators (permission
+    /// manage_users), so other accounts cannot reach this machine's or the
+    /// local network's services through xBNC. Read from `xbnc.toml` only:
+    /// it is not one of the settings the panel saves, so a value saved from
+    /// the panel can never hide a change in the file.
+    #[serde(default, skip_serializing)]
+    pub private_networks: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -262,6 +270,7 @@ impl Default for LimitsConfig {
             login_block_seconds: default_login_block_seconds(),
             registration_timeout_seconds: default_registration_timeout(),
             client_queue: default_client_queue(),
+            private_networks: false,
         }
     }
 }

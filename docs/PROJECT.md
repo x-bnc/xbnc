@@ -1,6 +1,6 @@
 # Project
 
-*Part of the xBNC 1.1.6 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.7 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [What's new](#changelog)
 - [Roadmap](#roadmap)
@@ -13,20 +13,25 @@
 
 ## What's new
 
-xBNC 1.1.6, published on 15 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.7, published on 16 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
 
-The `*status` commands that configure a network and the bouncer, now also in the web panel. Updating from 1.1.5 needs nothing special.
+A security release: it fixes the points of an outside review of 1.1.6. Updating from 1.1.6 needs nothing special; read *Changed* if a user who is not an administrator connects a network to this machine or its local network.
 
-### Added
+### Security
 
-- **Local address (bind host) in the panel.** *Network → Configuration → Local address*: an IP address of this server or a host name that points to one; empty uses the usual address. xBNC checks it before saving, as `*status setbindhost` does, and shows the address in use. The default for all of a user's networks (`setuserbindhost`) is in *Users → Edit*. Administrators only.
-- **Backup servers.** *Network → Configuration → Servers*: add or remove servers that xBNC tries in turn when the main one does not answer, each with its port, TLS and password, and reconnect to any of them (`*status addserver`, `delserver`, `jump`).
-- **Trusted certificates.** For a server whose certificate does not validate (self-signed, expired): *Read the certificate* shows its SHA-256 fingerprint and *Trust this certificate* accepts exactly that one, or paste a fingerprint (`*status addfingerprint`, `delfingerprint`).
-- **Channels.** In *Network → Channels*: turn a saved channel off without forgetting it (`disablechan` / `enablechan`), hide it from the IRC clients while it keeps recording (`detach` / `attach`), and change the order with the arrows (`movechan`).
-- **Restart a module or plugin** on a network with its button in *Modules* (`*status reloadmod`).
-- **Delete history in bulk**: every channel, every private conversation or everything (`clearallchannelbuffers`, `clearallquerybuffers`, `clearallbuffers`).
-- **Administration**: a notice to every connected user and the message of the day in *Settings* (`*status broadcast`, `setmotd`, `clearmotd`), and *Move to another user* in a network's configuration (`movenetwork`).
-- The API has the same routes, documented in `docs/openapi.json`.
+- **Wrong two-step codes have their own limit per account** (10 by default) that no address skips, known or not, and a password login over IRC on an account with two-step verification no longer clears the address's failures: alternating IRC logins and panel attempts can no longer guess the code. If the account cannot be read, the administration commands over IRC are refused instead of allowed.
+- **Connections to internal addresses only for administrators.** A network, a backup server or a certificate check pointing to this machine or its local network (127.0.0.1, 10.x, 192.168.x, fe80::, fc00::…) is refused for users who are not administrators, so xBNC cannot be used to reach internal services. It is checked when saving (panel, API and `*status addnetwork` / `addserver`) and again when connecting, after resolving the name. IPv6 addresses that carry an IPv4 address (NAT64, 6to4, Teredo, `::a.b.c.d`) are checked by that address, and 198.18.0.0/15 and 240.0.0.0/4 count as internal too. `[limits] private_networks = true` in `xbnc.toml` allows it for everyone.
+- **Sign-in limits.** IPv6 addresses are counted by their /64 block, and each account has its own limit (10 times the per-IP one), so attempts spread over many addresses also stop. The account limit only stops addresses that have not signed in to the account in the last 30 days: failing on purpose cannot lock its owner out, client certificates are never affected, and the attempts it refuses do not count against the address. Wrong two-step codes count for the IP and for the account. *Security → Blocked IPs* shows IPv6 blocks as `/64` and unblocks them.
+- **Two-step codes work only once** and are compared in constant time.
+- **Administration commands over IRC with two-step verification.** IRC has no second step, so on an account with two-step verification the administration commands of `*status`, and adding servers at internal addresses, need a sign-in with a client certificate (CertFP or SASL EXTERNAL); with a password alone they answer that the panel must be used. The panel chat counts as a full sign-in. Signing in with OpenID Connect does not ask for xBNC's own code: require the second step in the provider.
+- **OpenID Connect.** The provider's e-mail is only used when it is marked as verified; `link_existing` only links an account of exactly the same user name (never one taken from the e-mail) and never a moderator or an administrator; the provider's keys are read again at most once a minute.
+- **Logs and raw capture.** `IDENTIFY`, `LOGIN`, `AUTH`, `REGISTER` and `VERIFY`, and messages to the short names of services (`NS`, `CS`, `MS`, `HS`, `OS`, `BS`…), are masked at every level and in a network's raw capture.
+- **Dependencies.** `serde_json` and related crates updated to versions without security advisories; the automatic checks run `cargo audit` on every change. The panel's build tool (vite 8.4.4) is updated too: its advisory only affected the development server (`npm run dev`) open to the network, never the panel users get.
+
+### Changed
+
+- The C SDK's `Makefile` builds the official plugins byte for byte as they ship in the catalogue, so anyone can check that they come from their source.
+- A user who is not an administrator and has a network pointing to this machine or its local network can no longer connect it. An administrator can connect it, or turn on `[limits] private_networks = true`.
 
 <a id="roadmap"></a>
 

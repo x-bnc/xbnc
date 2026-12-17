@@ -460,10 +460,21 @@ async fn login(
         &st.ctx,
         req.username.clone(),
         Secret::new(req.password),
+        ip,
     )
     .await?
     {
         crate::auth::AuthResult::Ok(u) => *u,
+        crate::auth::AuthResult::Locked(left) => {
+            record_web_login(&st.ctx, ip, &req.username, false, "account blocked").await;
+            let mins = left.as_secs().div_ceil(60).max(1);
+            return Err(ApiError::unauthorized(
+                "account_locked",
+                &format!(
+                    "Too many failed sign-ins for this account. Try again in {mins} minutes, or from a device that has signed in before"
+                ),
+            ));
+        }
         crate::auth::AuthResult::Disabled => {
             record_web_login(&st.ctx, ip, &req.username, false, "account disabled").await;
             return Err(ApiError::unauthorized(
@@ -481,6 +492,19 @@ async fn login(
         }
     };
     if user.totp_enabled {
+        // Too many wrong codes for this account: the code is not checked,
+        // from any address, until the block ends.
+        if let Some(left) = st.ctx.limiter.totp_blocked_for(&user.username) {
+            record_web_login(&st.ctx, ip, &user.username, false, "2FA blocked").await;
+            let mins = left.as_secs().div_ceil(60).max(1);
+            return Err(ApiError::new(
+                StatusCode::TOO_MANY_REQUESTS,
+                "totp_locked",
+                format!(
+                    "Too many wrong verification codes for this account. Try again in {mins} minutes"
+                ),
+            ));
+        }
         let Some(code) = req.totp_code.filter(|c| !c.trim().is_empty()) else {
             return Err(ApiError::unauthorized(
                 "totp_required",
@@ -494,8 +518,12 @@ async fn login(
             .ok_or_else(|| {
                 ApiError::bad("2FA is misconfigured for this account; ask an administrator")
             })?;
-        if !totp::verify(secret.expose(), &code, totp::now_unix()) {
+        if !totp::verify_once(user.id, secret.expose(), &code, totp::now_unix()) {
             st.ctx.limiter.record_failure(ip);
+            st.ctx.limiter.record_account_failure(&user.username);
+            if st.ctx.limiter.record_totp_failure(&user.username) {
+                tracing::warn!(user = %user.username, %ip, "2FA step blocked after too many wrong codes");
+            }
             record_web_login(&st.ctx, ip, &user.username, false, "bad 2FA code").await;
             return Err(ApiError::unauthorized(
                 "bad_totp",
@@ -503,7 +531,11 @@ async fn login(
             ));
         }
     }
+    if user.totp_enabled {
+        st.ctx.limiter.record_totp_success(&user.username);
+    }
     st.ctx.limiter.record_success(ip);
+    st.ctx.limiter.record_account_success(&user.username, ip);
     record_web_login(&st.ctx, ip, &user.username, true, "ok").await;
     start_session(&st, user, ip, &headers).await
 }
@@ -819,6 +851,24 @@ fn valid_channel(name: &str) -> bool {
         && !name.contains([' ', ',', '\x07'])
 }
 
+/// Refuses a server at an internal address for a user who may not use one
+/// (see `network::internal_allowed`). Connecting checks again.
+pub(super) async fn refuse_internal(
+    ctx: &crate::server::Ctx,
+    user_id: i64,
+    host: &str,
+    port: u16,
+) -> ApiResult<()> {
+    if crate::network::host_is_internal(host, port).await
+        && !crate::network::internal_allowed(ctx, user_id).await
+    {
+        return Err(ApiError::bad(
+            "Internal address: only an administrator can connect a network to this machine or its local network",
+        ));
+    }
+    Ok(())
+}
+
 async fn create_network(
     State(st): State<AppState>,
     a: Auth,
@@ -862,6 +912,7 @@ async fn create_network(
         sasl_username: sasl_user,
         sasl_password_enc: sasl_pass.map(|p| ctx.secrets.encrypt(&p)),
     };
+    refuse_internal(&ctx, target, &nn.host, nn.port).await?;
     let default_max = ctx.settings.get().limits.max_networks_per_user;
     let channels = req.channels.clone();
     let nn2 = nn.clone();
@@ -950,6 +1001,10 @@ async fn update_network(
             .map(|s| Some(s.trim().to_string()).filter(|v| !v.is_empty())),
         sasl_password_enc: secret(req.sasl_password),
     };
+    if upd.host.is_some() || upd.port.is_some() {
+        let host = upd.host.clone().unwrap_or_else(|| old.host.clone());
+        refuse_internal(&ctx, old.user_id, &host, upd.port.unwrap_or(old.port)).await?;
+    }
     let new = ctx
         .db
         .call(move |c| db::update_network(c, id, &upd))
@@ -2759,7 +2814,7 @@ async fn totp_enable(
         .as_deref()
         .and_then(|e| st.ctx.secrets.decrypt(e).ok())
         .ok_or_else(|| ApiError::bad("Start the 2FA setup first"))?;
-    if !totp::verify(secret.expose(), &req.code, totp::now_unix()) {
+    if !totp::verify_once(a.user.id, secret.expose(), &req.code, totp::now_unix()) {
         return Err(ApiError::bad(
             "The code is not correct; check the time on your phone and try again",
         ));
@@ -2993,7 +3048,9 @@ async fn unblock_ip(
     Path(ip): Path<String>,
 ) -> ApiResult<Json<Value>> {
     a.require(Perm::ManageSecurity)?;
+    // IPv6 networks are listed as "2001:db8:1:2::/64".
     let addr: std::net::IpAddr = ip
+        .trim_end_matches("/64")
         .parse()
         .map_err(|_| ApiError::bad("Invalid IP address"))?;
     let removed = st.ctx.limiter.unblock(addr);

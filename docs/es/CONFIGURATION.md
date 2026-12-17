@@ -2,7 +2,7 @@
 
 # Configuración (xbnc.toml)
 
-*Parte de la documentación de xBNC 1.1.6. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.7. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 `/etc/xbnc/xbnc.toml` solo guarda ajustes del proceso: usuarios, redes y canales están en la base de datos. El instalador lo crea por ti. Tras editarlo: `sudo xbncd check-config` y `sudo systemctl restart xbnc`. Una clave desconocida es un error, para que una errata no pase desapercibida. Lo de *Ajustes* en el panel tiene prioridad sobre `[history]` y `[limits]`.
 
@@ -67,6 +67,7 @@
 | `login_block_seconds` | 900 | Duración del bloqueo. |
 | `registration_timeout_seconds` | 30 | Tiempo para completar el login de un cliente. |
 | `client_queue` | 4096 | Líneas en cola por cliente antes de desconectarlo por lento (al volver recupera lo pendiente). |
+| `private_networks` | false | true: todos los usuarios pueden conectar redes a esta máquina o a su red local (por defecto solo los administradores). |
 
 ### \[log\]
 
@@ -101,7 +102,7 @@
 | `scopes` | openid profile email | Alcances que se piden. |
 | `username_claim` | preferred\_username | Dato que se usa como nombre de las cuentas creadas automáticamente. |
 | `auto_create` | false | Crear la cuenta de xBNC la primera vez que alguien entra. |
-| `link_existing` | false | Vincular con una cuenta local del mismo nombre (solo con proveedores que controles). |
+| `link_existing` | false | Vincular con una cuenta local exactamente del mismo nombre (solo con proveedores que controles). Así solo se vinculan usuarios normales y limitados; moderadores y administradores vinculan su cuenta desde Tu cuenta. |
 | `default_role` | user | Rol de las cuentas creadas. |
 | `allowed_groups` | \[\] (todos) | Si se indica, solo pueden entrar miembros de alguno de estos grupos. |
 | `groups_claim` | groups | Dato con los grupos. |
@@ -184,6 +185,7 @@ login_window_seconds = 600
 login_block_seconds = 900
 registration_timeout_seconds = 30
 client_queue = 4096
+private_networks = false
 
 [log]
 level = "info"

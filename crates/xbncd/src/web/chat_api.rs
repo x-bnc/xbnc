@@ -119,6 +119,8 @@ async fn chat_session(
             // member list and the kick + ban mask of the panel chat.
             multi_prefix: true,
             userhost_in_names: true,
+            // The panel login already asked for the second step.
+            strong_auth: true,
             ..Default::default()
         },
     };

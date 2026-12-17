@@ -370,6 +370,23 @@ async fn openid_connect_sign_in() {
     assert_eq!(st, 200);
     assert!(cookie_of(&head).is_none());
     assert!(body.contains("sso_error="), "{body}");
+    // A name from an e-mail the provider has not verified creates nothing...
+    let (_, head, _) = login(json!({"sub":"u-3","email":"eve@mail.example"})).await;
+    assert!(cookie_of(&head).is_none());
+    assert!(h
+        .db
+        .with(|c| xbncd::db::get_user(c, "eve"))
+        .unwrap()
+        .is_none());
+    // ...a verified one does.
+    let (_, head, _) =
+        login(json!({"sub":"u-3","email":"eve@mail.example","email_verified":true})).await;
+    assert!(cookie_of(&head).is_some());
+    assert!(h
+        .db
+        .with(|c| xbncd::db::get_user(c, "eve"))
+        .unwrap()
+        .is_some());
     // A state cannot be replayed or invented.
     let (_, head, body) = raw(
         web,
@@ -381,6 +398,68 @@ async fn openid_connect_sign_in() {
     )
     .await;
     assert!(cookie_of(&head).is_none() && body.contains("sso_error="));
+}
+
+/// `link_existing = true` links only a plain account whose name is exactly
+/// the claim: never from an e-mail, never a cleaned-up name, never an
+/// account with administration.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn openid_connect_links_only_exact_plain_accounts() {
+    let idp = fake_idp().await;
+    let h = Harness::start_all(
+        None,
+        &[],
+        &[],
+        r#"public_url = "http://xbnc.test""#,
+        &format!("[oidc]\nname = \"Fake\"\nissuer = \"{}\"\nclient_id = \"xbnc\"\nclient_secret = \"s3cret\"\nlink_existing = true\n", idp.base),
+    )
+    .await;
+    let hash = xbncd::crypto::hash_password("dave-password-1").unwrap();
+    h.db.with(|c| xbncd::db::create_user(c, "dave", &hash, false))
+        .unwrap();
+    let web = h.running.as_ref().unwrap().web_addr.unwrap();
+    let host = web.to_string();
+    let login = |claims: Value| {
+        let (idp_nonce, idp_claims, host) = (idp.nonce.clone(), idp.claims.clone(), host.clone());
+        async move {
+            let (_, head, _) = raw(web, &host, "GET", "/api/v1/auth/oidc/start", "", "").await;
+            let loc = header_of(&head, "location").unwrap();
+            *idp_nonce.lock().unwrap() = query_param(&loc, "nonce");
+            *idp_claims.lock().unwrap() = claims;
+            let state = query_param(&loc, "state");
+            raw(
+                web,
+                &host,
+                "GET",
+                &format!("/api/v1/auth/oidc/callback?code=good-code&state={state}"),
+                "",
+                "",
+            )
+            .await
+        }
+    };
+    let linked = |sub: &str| {
+        let s = sub.to_string();
+        h.db.with(move |c| xbncd::db::identity_user(c, "oidc", &s))
+            .unwrap()
+    };
+    // An administrator's account (alice) is never linked by name.
+    let (_, head, _) = login(json!({"sub":"x1","preferred_username":"alice"})).await;
+    assert!(cookie_of(&head).is_none());
+    assert!(linked("x1").is_none());
+    // A name that had to be cleaned up ("dave!" → "dave") is not exact.
+    let (_, head, _) = login(json!({"sub":"x2","preferred_username":"dave!"})).await;
+    assert!(cookie_of(&head).is_none());
+    assert!(linked("x2").is_none());
+    // An e-mail from another domain, even verified, is never linked.
+    let (_, head, _) =
+        login(json!({"sub":"x3","email":"dave@evil.example","email_verified":true})).await;
+    assert!(cookie_of(&head).is_none());
+    assert!(linked("x3").is_none());
+    // The exact name of a plain account is linked.
+    let (_, head, _) = login(json!({"sub":"x4","preferred_username":"dave"})).await;
+    assert!(cookie_of(&head).is_some());
+    assert!(linked("x4").is_some());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

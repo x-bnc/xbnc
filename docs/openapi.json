@@ -133,6 +133,26 @@
           },
           "400": {
             "$ref": "#/components/responses/Invalid"
+          },
+          "401": {
+            "description": "Sign-in refused. `error` is `bad_credentials`, `account_disabled`, `totp_required`, `bad_totp` or `account_locked` (too many failures for the account; addresses that signed in to it before are not affected)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts. `error` is `blocked` (too many failures from this address) or `totp_locked` (too many wrong two-step codes for the account, from any address)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "requestBody": {

@@ -1,6 +1,6 @@
 # What xBNC is
 
-*Part of the xBNC 1.1.6 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.7 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [What xBNC is](#intro)
 - [How it works](#how-it-works)
@@ -40,7 +40,7 @@ You install it on a server of your own (a VPS, a Raspberry Pi, a computer at hom
 - **Administration:** web panel, REST API with tokens, WebSocket, Prometheus metrics with a Grafana dashboard, alerts in the panel, over IRC and by webhook.
 - **Security:** Argon2id, encrypted credentials, brute-force blocking, CSRF, CSP, an unprivileged service, sandboxed plugins and continuous *fuzzing*.
 
-> **Version 1.1.6, stable.** It is the first complete version of xBNC, tested on real networks before being declared stable. What was tested and how to report a problem: [Tested on real networks](TESTING.md#beta).
+> **Version 1.1.7, stable.** It is the first complete version of xBNC, tested on real networks before being declared stable. What was tested and how to report a problem: [Tested on real networks](TESTING.md#beta).
 
 <a id="how-it-works"></a>
 
@@ -91,6 +91,7 @@ Your IRC client no longer connects to the network but to xBNC. xBNC keeps **one 
 - The server's TLS certificate is always verified against the system's root certificates. For a network with its own or an expired certificate you can trust that particular certificate by its SHA-256 fingerprint (`/msg *status addfingerprint`); there is no option to turn verification off.
 - Each network can have backup servers (`/msg *status addserver`). If connecting to a server fails, xBNC tries the next one a second later; after going through the whole list it goes back to the growing delays. If a server that was connected drops the connection, xBNC first goes back to that same server.
 - The local address used to connect (vhost) can be set per network or per user (`/msg *status setbindhost`, administrators only).
+- Only administrators can connect a network or a backup server to this machine or its local network (for example `127.0.0.1` or `192.168.1.10`); other users get “internal address”. To allow it for everyone, for example with an IRC server on the same machine, set `private_networks = true` in `[limits]`.
 - If a line is not UTF-8 it is read as Windows-1252, so accented letters from old clients show correctly.
 
 ### Virtual users

@@ -1,6 +1,6 @@
 # Qué es xBNC
 
-*Parte de la documentación de xBNC 1.1.6. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.7. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Qué es xBNC](#intro)
 - [Cómo funciona](#how-it-works)
@@ -40,7 +40,7 @@ Se instala en un servidor propio (un VPS, una Raspberry Pi, un ordenador de casa
 - **Administración:** panel web, API REST con tokens, WebSocket, métricas para Prometheus con panel de Grafana, alertas por panel, IRC y webhook.
 - **Seguridad:** Argon2id, credenciales cifradas, bloqueo de fuerza bruta, CSRF, CSP, servicio sin privilegios, plugins aislados y *fuzzing* continuo.
 
-> **Versión 1.1.6, estable.** Es la primera versión completa de xBNC, probada en redes reales antes de declararla estable. Qué se ha probado y cómo avisar de un problema: [Probado en redes reales](TESTING.md#beta).
+> **Versión 1.1.7, estable.** Es la primera versión completa de xBNC, probada en redes reales antes de declararla estable. Qué se ha probado y cómo avisar de un problema: [Probado en redes reales](TESTING.md#beta).
 
 <a id="how-it-works"></a>
 
@@ -91,6 +91,7 @@ Tu cliente IRC ya no se conecta a la red, sino a xBNC. xBNC mantiene **una conex
 - El certificado TLS del servidor se verifica siempre con los certificados raíz del sistema. Para una red con certificado propio o caducado se puede confiar en ese certificado concreto por su huella SHA-256 (`/msg *status addfingerprint`); no existe opción para desactivar la verificación.
 - Cada red puede tener servidores de reserva (`/msg *status addserver`). Si la conexión a un servidor falla, xBNC prueba el siguiente al segundo; tras recorrer la lista entera vuelve a la espera progresiva. Si un servidor ya conectado corta la conexión, xBNC vuelve primero a ese mismo servidor.
 - La dirección local de salida (vhost) se puede fijar por red o por usuario (`/msg *status setbindhost`, solo administradores).
+- Solo los administradores pueden conectar una red o un servidor de reserva a esta máquina o a su red local (por ejemplo `127.0.0.1` o `192.168.1.10`); los demás usuarios reciben «dirección interna». Para permitirlo a todos, por ejemplo con un servidor IRC en la misma máquina, pon `private_networks = true` en `[limits]`.
 - Si una línea no es UTF-8 se interpreta como Windows-1252, así que las tildes de los clientes antiguos se ven bien.
 
 ### Usuarios virtuales

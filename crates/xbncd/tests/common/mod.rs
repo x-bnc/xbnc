@@ -320,6 +320,7 @@ impl Harness {
                 address = "127.0.0.1:0"
                 [limits]
                 login_max_failures = 3
+                {private}
                 {limits_extra}
                 [web]
                 address = "127.0.0.1:0"
@@ -338,6 +339,13 @@ impl Harness {
                 pg = pg_test_database()
                     .map(|u| format!("url = \"{u}\""))
                     .unwrap_or_default(),
+                // The test IRC server is on 127.0.0.1, which only
+                // administrators may use unless this is on.
+                private = if limits_extra.contains("private_networks") {
+                    ""
+                } else {
+                    "private_networks = true"
+                },
             ),
         )
         .unwrap();

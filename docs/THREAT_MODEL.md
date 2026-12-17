@@ -2,7 +2,7 @@
 
 # Threat model
 
-*Part of the xBNC 1.1.6 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.7 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 What xBNC protects, from whom and with which measure at each point. It is the guide for the external audit and for reviewing each change.
 
@@ -38,7 +38,9 @@ Out of scope: someone who is already root on the machine, the server provider an
 
 | Threat | Measure |
 | --- | --- |
-| Password brute force | Per-IP blocking shared with the panel and tokens; Argon2id; the same cost for users that do not exist. |
+| Password brute force | Per-IP blocking (IPv6 by /64) shared with the panel and tokens, plus a limit per account; Argon2id; the same cost for users that do not exist. |
+| Locking someone out by failing on purpose | The account limit does not apply to addresses that signed in to the account in the last 30 days, nor to client certificates; the attempts it refuses do not count against the address. Whoever shares the owner's IP is only stopped by the per-address limit. Someone who already has the password can close the code step for 15 minutes: the panel then tells the owner to change it. |
+| Stolen password on an account with two-step verification | Administration commands of \*status, and connections to internal addresses, need a client certificate over IRC. Signing in with OpenID Connect relies on the provider's second step. |
 | Exhausting connections or memory | Global connection limit, 16 unauthenticated per IP, clients per user, registration time and bounded queues. |
 | Huge or binary lines | 8703-byte limit per line and lossy UTF-8. |
 | Command injection with CR/LF | Any CR or LF cuts the line; texts of modules, plugins and language files are validated without control characters. |
@@ -50,6 +52,7 @@ Out of scope: someone who is already root on the machine, the server provider an
 | Threat | Measure |
 | --- | --- |
 | Server impersonation | TLS verified with the system store, with no option to turn it off; a trusted certificate only accepts its exact SHA-256 fingerprint. |
+| Using the bouncer to reach internal services (SSRF) | Networks, backup servers and certificate checks towards this machine or its local network only for administrators (or with private\_networks = true); checked when saving and when connecting, after resolving the name. |
 | Malformed answers | Own parser without unsafe, with tests and fuzzing. |
 | History flooding | Configurable retention, optional events, bounded queues; the log module drops lines if the disk cannot keep up; hide flooding channels. |
 | Disconnection loops | Growing delays with random variation and a minimum wait after throttling notices. |
@@ -78,6 +81,9 @@ Out of scope: someone who is already root on the machine, the server provider an
 | API abuse and slowloris | 20 requests/s per IP, bounded bodies, 64 connections per IP and 4,096 in total, closing after 2 minutes without traffic, 10 s for the TLS handshake. |
 | Leaked tokens | Scope, expiry, last use and IP visible, immediate revocation, only their SHA-256 stored. |
 | Stolen first access | One-time code, only in the service log. |
+| Guessing the two-step code with a stolen password | At most 10 wrong codes per account every 10 minutes, then 15 minutes closed, from every address; IRC logins with the password do not reset any count. |
+| Reusing a two-step code | Each code works once; codes are compared in constant time. The record of used codes lives in memory: right after a restart, a code from the last 90 seconds could be used once more. |
+| Taking over an account with OpenID Connect | Only verified e-mails; automatic linking only by exact user name and never for moderators or above; the provider's keys are read again at most once a minute. |
 | Webhook to internal sites | Only a superadministrator configures it; no redirects, no credentials in the URL, 10 s at most. |
 
 ### Plugins

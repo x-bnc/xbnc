@@ -849,6 +849,25 @@ async fn status_commands_in_the_panel() {
     assert_eq!(st, 200);
     let (_, list) = http.call("GET", &chans, Value::Null).await;
     assert_eq!(list[0]["detached"], false);
+    // After the reconnections above, wait until the channel is joined again:
+    // only a joined channel is left with PART when it is turned off.
+    let deadline = std::time::Instant::now() + WAIT;
+    loop {
+        let (_, list) = http.call("GET", &chans, Value::Null).await;
+        let joined = list
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["name"] == "#test" && c["joined"] == true);
+        if joined {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "#test never joined: {list}"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
     let (st, _) = http.call("PUT", &chan, json!({"disabled": true})).await;
     assert_eq!(st, 200);
     h.ircd.expect("PART #test").await;
@@ -1017,4 +1036,134 @@ async fn status_commands_in_the_panel() {
     let (_, n) = carol.call("GET", &net, Value::Null).await;
     assert_eq!(n["name"], "moved", "{n}");
     assert_eq!(n["owner"], "carol");
+}
+
+/// SSRF: an account without administration cannot point a network at this
+/// machine or its local network, neither when saving (panel, backup server,
+/// certificate reading) nor when connecting; an administrator can.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn internal_addresses_only_for_administrators() {
+    let h = Harness::start_with_limits("private_networks = false").await;
+    let web = h.running.as_ref().unwrap().web_addr.unwrap();
+    let ctx = h.running.as_ref().unwrap().ctx.clone();
+    let alice = Http::login(web).await;
+    // alice (an administrator) connected to the test server on 127.0.0.1
+    // when the harness started (it waits for her NICK).
+    let (st, r) = alice
+        .call(
+            "POST",
+            "/api/v1/users",
+            json!({"username": "carol", "password": "carol-password-1", "role": "user"}),
+        )
+        .await;
+    assert_eq!(st, 201, "{r}");
+    let carol = Http::login_as(web, "carol", "carol-password-1").await;
+    let net = |host: &str| json!({"name": "n", "host": host, "port": 6667, "tls": false, "nick": "carol"});
+    for host in [
+        "127.0.0.1",
+        "10.1.2.3",
+        "192.168.1.10",
+        "169.254.169.254",
+        "::1",
+        "fd00::5",
+        "localhost",
+    ] {
+        let (st, r) = carol.call("POST", "/api/v1/networks", net(host)).await;
+        assert_eq!(st, 400, "{host}: {r}");
+        assert!(r.to_string().contains("Internal address"), "{host}: {r}");
+    }
+    let (st, r) = carol
+        .call("POST", "/api/v1/networks", net("203.0.113.7"))
+        .await;
+    assert_eq!(st, 201, "{r}");
+    let nid = r["id"].as_i64().unwrap();
+    let (st, _) = carol
+        .call(
+            "PATCH",
+            &format!("/api/v1/networks/{nid}"),
+            json!({"host": "10.0.0.5"}),
+        )
+        .await;
+    assert_eq!(st, 400);
+    let (st, _) = carol
+        .call(
+            "POST",
+            &format!("/api/v1/networks/{nid}/servers"),
+            json!({"host": "192.168.1.1", "port": 6667}),
+        )
+        .await;
+    assert_eq!(st, 400);
+    // An administrator creating it for carol is refused too: the rule is
+    // about the owner (turn on [limits] private_networks to allow it).
+    let (_, users) = alice.call("GET", "/api/v1/users", Value::Null).await;
+    let carol_id = users
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["username"] == "carol")
+        .unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    let mut body = net("127.0.0.1");
+    body["user_id"] = json!(carol_id);
+    let (st, _) = alice.call("POST", "/api/v1/networks", body).await;
+    assert_eq!(st, 400);
+
+    // Connecting checks again (a network saved some other way, or a name
+    // that now resolves to an internal address).
+    let port = h.ircd.addr.port();
+    let bad =
+        h.db.call(move |c| {
+            xbncd::db::create_network(
+                c,
+                carol_id,
+                &xbncd::db::NewNetwork {
+                    name: "inside".into(),
+                    host: "127.0.0.1".into(),
+                    port,
+                    tls: false,
+                    nick: "carol".into(),
+                    username: "carol".into(),
+                    realname: "carol".into(),
+                    server_password_enc: None,
+                    sasl_username: None,
+                    sasl_password_enc: None,
+                },
+                10,
+            )
+        })
+        .await
+        .unwrap();
+    xbncd::server::restart_network(&ctx, bad).await.unwrap();
+    let mut err = String::new();
+    for _ in 0..50 {
+        let (_, n) = carol
+            .call("GET", &format!("/api/v1/networks/{bad}"), Value::Null)
+            .await;
+        err = n["status"]["last_error"].as_str().unwrap_or("").to_string();
+        if !err.is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert!(err.contains("internal address"), "{err}");
+
+    // alice's own network may use them.
+    let (_, nets) = alice.call("GET", "/api/v1/networks", Value::Null).await;
+    let anet = nets
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["owner"] == "alice")
+        .unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    let (st, r) = alice
+        .call(
+            "POST",
+            &format!("/api/v1/networks/{anet}/servers"),
+            json!({"host": "10.1.2.3", "port": 6667}),
+        )
+        .await;
+    assert_eq!(st, 200, "{r}");
 }

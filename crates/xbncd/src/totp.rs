@@ -72,19 +72,59 @@ pub fn code_at(secret: &str, unix: u64) -> Option<String> {
     Some(format!("{:06}", hotp(&key, unix / STEP)))
 }
 
-/// Verifies a code allowing one step of clock drift either way.
-pub fn verify(secret: &str, code: &str, unix: u64) -> bool {
+/// Compares two codes in constant time.
+fn same(a: &str, b: &str) -> bool {
+    a.len() == b.len()
+        && a.bytes()
+            .zip(b.bytes())
+            .fold(0u8, |acc, (x, y)| acc | (x ^ y))
+            == 0
+}
+
+/// The time step a code belongs to, allowing one step of clock drift
+/// either way. Every step is checked, so the time does not depend on which
+/// one matches.
+fn matching_step(secret: &str, code: &str, unix: u64) -> Option<u64> {
     let code = code.trim().replace(' ', "");
     if code.len() != DIGITS as usize || !code.chars().all(|c| c.is_ascii_digit()) {
-        return false;
+        return None;
     }
-    let Some(key) = base32_decode(secret) else {
+    let key = base32_decode(secret)?;
+    let step = unix / STEP;
+    let mut found = None;
+    for s in [step.saturating_sub(1), step, step + 1] {
+        if same(&format!("{:06}", hotp(&key, s)), &code) && found.is_none() {
+            found = Some(s);
+        }
+    }
+    found
+}
+
+/// Verifies a code allowing one step of clock drift either way.
+pub fn verify(secret: &str, code: &str, unix: u64) -> bool {
+    matching_step(secret, code, unix).is_some()
+}
+
+/// The last time step used by each account: a code (or an older one) is
+/// accepted only once, so a code that was seen cannot be used again.
+static USED: std::sync::Mutex<Option<std::collections::HashMap<i64, u64>>> =
+    std::sync::Mutex::new(None);
+
+/// Like [`verify`], and each code works only once per account.
+pub fn verify_once(user_id: i64, secret: &str, code: &str, unix: u64) -> bool {
+    let Some(step) = matching_step(secret, code, unix) else {
         return false;
     };
-    let step = unix / STEP;
-    [step.saturating_sub(1), step, step + 1]
-        .iter()
-        .any(|s| format!("{:06}", hotp(&key, *s)) == code)
+    let mut used = USED.lock().unwrap_or_else(|e| e.into_inner());
+    let map = used.get_or_insert_with(Default::default);
+    if map.get(&user_id).is_some_and(|last| step <= *last) {
+        return false;
+    }
+    map.insert(user_id, step);
+    // Entries older than the drift window are useless: keep the map small.
+    let floor = (unix / STEP).saturating_sub(2);
+    map.retain(|_, s| *s >= floor);
+    true
 }
 
 pub fn now_unix() -> u64 {
@@ -145,6 +185,27 @@ mod tests {
         ] {
             assert_eq!(code_at(&secret, t).unwrap(), expected, "t={t}");
         }
+    }
+
+    #[test]
+    fn codes_work_only_once() {
+        let secret = generate_secret();
+        let now = 1_700_000_000;
+        let code = code_at(&secret, now).unwrap();
+        assert!(verify_once(901, &secret, &code, now));
+        assert!(!verify_once(901, &secret, &code, now), "reused");
+        assert!(
+            !verify_once(901, &secret, &code, now + 20),
+            "reused a bit later"
+        );
+        // The previous step's code is older: refused too.
+        let older = code_at(&secret, now - STEP).unwrap();
+        assert!(!verify_once(901, &secret, &older, now));
+        // Another account is independent, and the next step works.
+        assert!(verify_once(902, &secret, &code, now));
+        let next = code_at(&secret, now + STEP).unwrap();
+        assert!(verify_once(901, &secret, &next, now + STEP));
+        assert!(!verify_once(901, &secret, "12345", now));
     }
 
     #[test]

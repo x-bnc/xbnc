@@ -100,6 +100,13 @@ impl OidcConfig {
     }
 }
 
+/// How long the cached keys are used. A token signed with an unknown key
+/// asks for them again (the provider rotated its keys), but at most once a
+/// minute: such tokens cannot make xBNC hammer the provider.
+fn max_age(refresh: bool) -> Duration {
+    Duration::from_secs(if refresh { 60 } else { 3600 })
+}
+
 /// Discovery document and keys, cached for an hour.
 #[derive(Default)]
 pub struct OidcCache {
@@ -128,11 +135,9 @@ impl OidcCache {
         tls: Arc<rustls::ClientConfig>,
         refresh: bool,
     ) -> Result<Arc<Provider>> {
-        if !refresh {
-            if let Some((at, p)) = &*self.inner.lock().unwrap_or_else(|e| e.into_inner()) {
-                if at.elapsed() < Duration::from_secs(3600) {
-                    return Ok(p.clone());
-                }
+        if let Some((at, p)) = &*self.inner.lock().unwrap_or_else(|e| e.into_inner()) {
+            if at.elapsed() < max_age(refresh) {
+                return Ok(p.clone());
             }
         }
         let base = cfg.issuer.trim_end_matches('/');
@@ -671,7 +676,11 @@ pub async fn provision(
             return Ok(Provision::NotLinked);
         };
         if let Some(u) = db::get_user(c, &name)? {
-            if link_existing {
+            // Accounts with any administration (moderator and above) are
+            // never linked automatically: their owner links them from the
+            // profile, after signing in with their password.
+            let plain = !crate::rbac::Role::from_db(&u.role).can(crate::rbac::Perm::ViewUsers);
+            if link_existing && plain {
                 db::link_identity(c, &p, &s, u.id)?;
                 return Ok(Provision::User(Box::new(u)));
             }
@@ -704,6 +713,34 @@ client_secret = "s"
 allowed_groups = ["irc"]"#,
         )
         .unwrap()
+    }
+
+    /// A token with an unknown key does not fetch the keys again when they
+    /// were read less than a minute ago (here the provider is unreachable:
+    /// any fetch would fail).
+    #[tokio::test]
+    async fn unknown_keys_refresh_at_most_once_a_minute() {
+        let cache = OidcCache::default();
+        let p = Arc::new(Provider {
+            authorization_endpoint: String::new(),
+            token_endpoint: String::new(),
+            issuer: "https://id.example.org".into(),
+            jwks: Vec::new(),
+        });
+        *cache.inner.lock().unwrap() = Some((Instant::now(), p.clone()));
+        let tls = Arc::new(
+            rustls::ClientConfig::builder_with_provider(Arc::new(
+                rustls::crypto::ring::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(rustls::RootCertStore::empty())
+            .with_no_client_auth(),
+        );
+        let got = cache.provider(&cfg(), tls, true).await.unwrap();
+        assert!(Arc::ptr_eq(&got, &p));
+        assert_eq!(max_age(true), Duration::from_secs(60));
+        assert_eq!(max_age(false), Duration::from_secs(3600));
     }
 
     #[test]

@@ -251,6 +251,8 @@ export function setCsrf(token: string) {
 // clearer sentence, which is then translated like any other panel text.
 const TRANSLATIONS: [RegExp, string][] = [
   [/^Wrong username or password$/, tk("Wrong username or password.")],
+  [/^Too many failed sign-ins for this account\. Try again in (\d+) minutes/, tk("Too many failed sign-ins for this account: from this device, try again in {1} minutes. Devices that have signed in to it before can still enter.")],
+  [/^Too many wrong verification codes for this account\. Try again in (\d+) minutes/, tk("Too many wrong verification codes for this account: try again in {1} minutes. If you did not try these codes, someone knows your password: change it.")],
   [/^Too many failed login attempts from your address \((.+)\); blocked for (\d+) more minutes/, tk("Too many failed attempts from your address ({1}): it is blocked for {2} more minutes. An IRC client that keeps trying with a wrong password also counts: correct the server password in it or close it. An administrator can lift the block in Security → Blocked IPs.")],
   [/^Too many failed/, tk("Too many failed attempts from your address. Wait a few minutes and try again.")],
   [/^This account is disabled$/, tk("This account is suspended. Talk to an administrator.")],
@@ -325,6 +327,7 @@ const TRANSLATIONS: [RegExp, string][] = [
   [/^This bouncer is already set up$/, tk("This bouncer is already set up.")],
   [/^Channel names start with #/, tk("Channel names start with # and have no spaces or commas.")],
   [/^Server: write a name or address and a port$/, tk("Server: write a name or address and a port.")],
+  [/^Internal address: only an administrator/, tk("That is an internal address (this machine or its local network): only an administrator can connect a network to it.")],
   [/^That server is already in the list$/, tk("That server is already in the list.")],
   [/^This network already has 20 backup servers$/, tk("This network already has 20 backup servers.")],
   [/^The network is not running$/, tk("The network is not running. Connect it first.")],

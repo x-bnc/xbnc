@@ -197,11 +197,26 @@ mod tests {
             let (s, _) = l.accept().await.unwrap();
             let _ = tokio_rustls::TlsAcceptor::from(sc).accept(s).await;
         });
+        // An internal address is refused unless allowed (nothing connects).
+        let refused = probe_server(
+            roots.clone(),
+            "127.0.0.1",
+            port,
+            std::time::Duration::from_secs(5),
+            false,
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            format!("{refused:#}").contains("internal address"),
+            "{refused:#}"
+        );
         let p = probe_server(
             roots.clone(),
             "127.0.0.1",
             port,
             std::time::Duration::from_secs(5),
+            true,
         )
         .await
         .unwrap();
@@ -216,7 +231,8 @@ mod tests {
             roots.clone(),
             "127.0.0.1",
             cport,
-            std::time::Duration::from_secs(5)
+            std::time::Duration::from_secs(5),
+            true
         )
         .await
         .is_err());
@@ -371,6 +387,7 @@ pub async fn probe_server(
     host: &str,
     port: u16,
     timeout: std::time::Duration,
+    internal_ok: bool,
 ) -> Result<Probe> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let inner =
@@ -389,7 +406,17 @@ pub async fn probe_server(
     let name = rustls_pki_types::ServerName::try_from(host.to_string())
         .context("not a valid server name")?;
     let work = async {
-        let tcp = tokio::net::TcpStream::connect((host, port)).await?;
+        // Resolved once; internal addresses only when allowed, and the
+        // connection goes to the address that was checked.
+        let mut addrs: Vec<std::net::SocketAddr> =
+            tokio::net::lookup_host((host, port)).await?.collect();
+        if !internal_ok {
+            addrs.retain(|a| !crate::dcc::is_internal(a.ip()));
+            if addrs.is_empty() {
+                bail!("{host}: {}", crate::network::INTERNAL_REFUSED);
+            }
+        }
+        let tcp = tokio::net::TcpStream::connect(&addrs[..]).await?;
         tokio_rustls::TlsConnector::from(Arc::new(cfg))
             .connect(name, tcp)
             .await?;

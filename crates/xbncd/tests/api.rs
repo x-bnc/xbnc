@@ -51,6 +51,7 @@ impl T {
                 {web_extra}
                 [limits]
                 login_max_failures = 3
+                private_networks = true
                 "#,
                 d = dir.path().display(),
                 pg = common::pg_test_database()
@@ -883,7 +884,9 @@ async fn two_factor_authentication() {
         r.body["error"] == "bad_totp" || r.status == StatusCode::OK,
         "a random code is almost surely wrong"
     );
-    let code = xbncd::totp::code_at(&secret, xbncd::totp::now_unix()).unwrap();
+    // Each code works once: the one that turned 2FA on is spent, so sign in
+    // with the next one (codes of the next 30 s step are accepted).
+    let code = xbncd::totp::code_at(&secret, xbncd::totp::now_unix() + 30).unwrap();
     let r = t
         .req(
             Method::POST,
@@ -905,6 +908,66 @@ async fn two_factor_authentication() {
         .await;
     assert_eq!(off.status, StatusCode::OK);
     t.login("alice").await;
+}
+
+/// Wrong 2FA codes have a limit per account that resetting the address's
+/// counter does not lift (as an IRC login with the password used to): after
+/// it, even the right code is refused until the block ends.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_factor_codes_are_limited_per_account() {
+    let t = T::new().await;
+    // Used codes are remembered per user id across the test process: take
+    // an id that `two_factor_authentication` does not use.
+    t.add_user("bob", "user");
+    t.add_user("alice", "user");
+    let s = t.login("alice").await;
+    let setup = t
+        .send(&s, Method::POST, "/api/v1/me/totp/setup", json!({}))
+        .await;
+    let secret = setup.body["secret"].as_str().unwrap().to_string();
+    let code = xbncd::totp::code_at(&secret, xbncd::totp::now_unix()).unwrap();
+    let ok = t
+        .send(
+            &s,
+            Method::POST,
+            "/api/v1/me/totp/enable",
+            json!({"code": code}),
+        )
+        .await;
+    assert_eq!(ok.status, StatusCode::OK, "{}", ok.raw);
+
+    let ip: std::net::IpAddr = "127.0.0.1".parse().unwrap();
+    let wrong = |now: u64| {
+        // A code that is not valid in the accepted steps.
+        let valid: Vec<String> = (0..3)
+            .map(|i| xbncd::totp::code_at(&secret, now + i * 30 - 30).unwrap())
+            .collect();
+        (0..1_000_000u32)
+            .map(|n| format!("{n:06}"))
+            .find(|c| !valid.contains(c))
+            .unwrap()
+    };
+    let login = |code: String| {
+        t.req(
+            Method::POST,
+            "/api/v1/auth/login",
+            None,
+            None,
+            Some(json!({"username": "alice", "password": PW, "totp_code": code})),
+        )
+    };
+    // login_max_failures = 3 in these tests: 6 wrong codes per account.
+    for i in 0..6 {
+        // What an IRC login used to do between tries.
+        t.running.ctx.limiter.record_success(ip);
+        let r = login(wrong(xbncd::totp::now_unix())).await;
+        assert_eq!(r.body["error"], "bad_totp", "try {i}: {}", r.raw);
+    }
+    t.running.ctx.limiter.record_success(ip);
+    let right = xbncd::totp::code_at(&secret, xbncd::totp::now_unix() + 30).unwrap();
+    let r = login(right).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.raw);
+    assert_eq!(r.body["error"], "totp_locked");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2373,4 +2436,87 @@ async fn invitations_and_recovery_addresses_set_by_admins() {
         .await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
     assert!(r.raw.contains("not of the e-mail"), "{}", r.raw);
+}
+
+/// Failing on purpose from many addresses blocks the account only for new
+/// addresses: its owner keeps signing in, and the refused attempts do not
+/// get the new addresses blocked either.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_blocked_account_does_not_lock_out_its_owner() {
+    let t = T::new_with("trust_proxy = true").await;
+    t.add_user("alice", "user");
+    let login = |from: &'static str, pw: &'static str| {
+        let app = t.app.clone();
+        async move {
+            let req = Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/auth/login")
+                .header(header::HOST, "localhost")
+                .header("x-forwarded-for", from)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({"username": "alice", "password": pw}).to_string(),
+                ))
+                .unwrap();
+            let resp = app.oneshot(req).await.unwrap();
+            let status = resp.status();
+            let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+            let body: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+            (status, body)
+        }
+    };
+    const HOME: &str = "198.51.100.1";
+    assert_eq!(login(HOME, PW).await.0, StatusCode::OK);
+    // 3 failures per address is the limit here, so 30 for the account:
+    // one try from each of 30 addresses.
+    const ATTACKERS: [&str; 30] = [
+        "203.0.113.1",
+        "203.0.113.2",
+        "203.0.113.3",
+        "203.0.113.4",
+        "203.0.113.5",
+        "203.0.113.6",
+        "203.0.113.7",
+        "203.0.113.8",
+        "203.0.113.9",
+        "203.0.113.10",
+        "203.0.113.11",
+        "203.0.113.12",
+        "203.0.113.13",
+        "203.0.113.14",
+        "203.0.113.15",
+        "203.0.113.16",
+        "203.0.113.17",
+        "203.0.113.18",
+        "203.0.113.19",
+        "203.0.113.20",
+        "203.0.113.21",
+        "203.0.113.22",
+        "203.0.113.23",
+        "203.0.113.24",
+        "203.0.113.25",
+        "203.0.113.26",
+        "203.0.113.27",
+        "203.0.113.28",
+        "203.0.113.29",
+        "203.0.113.30",
+    ];
+    for ip in ATTACKERS {
+        assert_eq!(
+            login(ip, "wrong-password").await.0,
+            StatusCode::UNAUTHORIZED
+        );
+    }
+    // A new address, even with the right password: the account is blocked
+    // for it, and asking again does not get the address blocked.
+    for _ in 0..5 {
+        let (st, body) = login("192.0.2.7", PW).await;
+        assert_eq!(st, StatusCode::UNAUTHORIZED, "{body}");
+        assert_eq!(body["error"], "account_locked", "{body}");
+    }
+    // The owner's address still signs in.
+    assert_eq!(login(HOME, PW).await.0, StatusCode::OK);
+    // ...and that does not lift the block for the others.
+    let (_, body) = login("192.0.2.8", PW).await;
+    assert_eq!(body["error"], "account_locked", "{body}");
 }
