@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # release/vX.Y.Z: xbnc-admin pushes a version there first, and moves it
+    # to main only when every check passes.
+    branches: [main, "release/**"]
   pull_request:
 
 env:

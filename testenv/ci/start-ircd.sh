@@ -15,6 +15,15 @@ case "${1:-}" in
         cp "$HERE/unrealircd.config.settings" "$src/config.settings"
         (cd "$src" && ./Config -quick && make -j"$(nproc)" >/dev/null && make install >/dev/null)
         cp "$HERE/unrealircd.conf" "$HOME/unrealircd/conf/unrealircd.conf"
+        # The TLS port needs a certificate; a short-lived self-signed one
+        # when the build did not make it (its "mkcert" asks questions).
+        tls="$HOME/unrealircd/conf/tls"
+        if [[ ! -f "$tls/server.cert.pem" ]]; then
+            openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
+                -keyout "$tls/server.key.pem" -out "$tls/server.cert.pem" \
+                -days 7 -subj "/CN=unreal.test" 2>/dev/null
+            chmod 600 "$tls/server.key.pem"
+        fi
         "$HOME/unrealircd/unrealircd" start
         ;;
     solanum)
