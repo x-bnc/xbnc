@@ -30,6 +30,7 @@ pub fn routes() -> Router<AppState> {
         .route("/networks/{id}/fingerprints/{fp}", delete(del_fingerprint))
         .route("/networks/{id}/certificate", post(probe_certificate))
         .route("/networks/{id}/bind-host", put(set_bind_host))
+        .route("/networks/{id}/bind-fallback", put(set_bind_fallback))
         .route(
             "/users/{id}/bind-host",
             get(get_user_bind_host).put(set_user_bind_host),
@@ -125,6 +126,17 @@ async fn connection(
         .iter()
         .map(|f| json!({ "sha256": f, "pretty": crate::certs::colon_hex(f) }))
         .collect();
+    // A local address and a main server with no IP family in common.
+    let effective = if opts.bind_host.is_empty() {
+        &user_bind
+    } else {
+        &opts.bind_host
+    };
+    let mismatch = if effective.is_empty() {
+        None
+    } else {
+        crate::network::bind_family_mismatch(effective, &n.host, n.port).await
+    };
     Ok(Json(json!({
         "servers": servers,
         "max_servers": 1 + MAX_SERVERS,
@@ -132,6 +144,8 @@ async fn connection(
         "max_fingerprints": MAX_FPS,
         "bind_host": opts.bind_host,
         "user_bind_host": user_bind,
+        "bind_fallback": !opts.bind_only,
+        "bind_mismatch": mismatch.map(|(local, server)| json!({"local": local, "server": server})),
         "local_address": status.and_then(|s| s.local_address),
         "can_bind": a.role.can(Perm::ManageUsers),
     })))
@@ -447,6 +461,40 @@ async fn set_bind_host(
     )
     .await;
     Ok(Json(json!({ "bind_host": value })))
+}
+
+#[derive(Deserialize)]
+struct FallbackReq {
+    /// Connect over the other IP family when the local address cannot.
+    on: bool,
+}
+
+/// `*status bindfallback on|off` (administrators).
+async fn set_bind_fallback(
+    State(st): State<AppState>,
+    a: Auth,
+    Path(id): Path<i64>,
+    Json(req): Json<FallbackReq>,
+) -> ApiResult<Json<Value>> {
+    a.require(Perm::ManageUsers)?;
+    let (n, owner) = load_network(&st.ctx, &a, id, true).await?;
+    let mut o = st.ctx.db.call(move |c| db::get_net_options(c, id)).await?;
+    if o.bind_only != req.on {
+        return Ok(Json(json!({ "bind_fallback": req.on })));
+    }
+    o.bind_only = !req.on;
+    st.ctx
+        .db
+        .call(move |c| db::set_net_options(c, id, &o))
+        .await?;
+    audit(
+        &st.ctx,
+        &a.user,
+        "network.bind_fallback",
+        format!("{owner}/{} {}", n.name, if req.on { "on" } else { "off" }),
+    )
+    .await;
+    Ok(Json(json!({ "bind_fallback": req.on })))
 }
 
 /// The user whose default local address an administrator may see or

@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { RotateCcw } from "lucide-react";
+import { Bell, Gauge, History, Languages, RotateCcw, Server, ShieldAlert, Siren } from "lucide-react";
 import { api, errorText, type Settings } from "../lib/api";
 import { useToast } from "../lib/toast";
-import { useSession } from "../lib/session";
+import { useMe, useSession } from "../lib/session";
 import { UpdatePanel } from "../components/Updates";
 import { Backups } from "../components/Backups";
 import { MailServer } from "../components/MailServer";
 import { Broadcast, Motd } from "../components/Announcements";
 import { bytes, duration, formatDate } from "../lib/format";
 import { Callout, Field, Loading, Switch } from "../components/ui";
+import { Fold, FoldGroup } from "../components/Fold";
 import { getLangs, locale, setLang, t, tk, tx } from "../lib/i18n";
 
 interface SettingsResp {
@@ -41,8 +42,10 @@ interface Def {
   max: number;
 }
 
-const FIELDS: { title: string; intro: string; items: Def[] }[] = [
+const FIELDS: { id: string; icon: typeof History; title: string; intro: string; items: Def[] }[] = [
   {
+    id: "history",
+    icon: History,
     title: tk("History"),
     intro: tk("How much is kept and how much a client gets when it reconnects."),
     items: [
@@ -53,6 +56,8 @@ const FIELDS: { title: string; intro: string; items: Def[] }[] = [
     ],
   },
   {
+    id: "usage-limits",
+    icon: Gauge,
     title: tk("Usage limits"),
     intro: tk("They protect the server from abuse and from clients that do not read."),
     items: [
@@ -63,6 +68,8 @@ const FIELDS: { title: string; intro: string; items: Def[] }[] = [
     ],
   },
   {
+    id: "login-protection",
+    icon: ShieldAlert,
     title: tk("Login protection"),
     intro: tk("Applies to IRC clients and the web panel at the same time."),
     items: [
@@ -73,6 +80,8 @@ const FIELDS: { title: string; intro: string; items: Def[] }[] = [
     ],
   },
   {
+    id: "alerts",
+    icon: Siren,
     title: tk("Alerts"),
     intro: tk("Warnings when something goes wrong. 0 turns an alert off. Active alerts show on the panel home page."),
     items: [
@@ -99,6 +108,7 @@ function fromShown(d: Def, v: number) {
 export function SettingsPage() {
   const toast = useToast();
   const { refresh } = useSession();
+  const me = useMe();
   const [data, setData] = useState<SettingsResp | null>(null);
   const [draft, setDraft] = useState<Settings | null>(null);
   const [sys, setSys] = useState<SystemInfo | null>(null);
@@ -184,194 +194,194 @@ export function SettingsPage() {
       </header>
       {!data.editable && <Callout>{t("Only a superadministrator can change these settings. You can view them.")}</Callout>}
       {error && <Callout kind="bad">{error}</Callout>}
+      <FoldGroup scope={`${me.user.id}.settings`}>
+        <div className="fold-list">
 
-      <form className="stack" onSubmit={save}>
-        <section className="panel">
-          <div className="panel-head">
-            <div>
-              <h2>{t("Language")}</h2>
-              <p>{t("Language of xBNC's messages and of the panel for people who have not chosen another one in Your account. It applies as soon as you click it, to you as well.")}</p>
-            </div>
-          </div>
-          <div className="seg" role="radiogroup" aria-label={t("Default language")}>
-            {getLangs().map((l) => (
-              <button
-                key={l.code}
-                type="button"
-                role="radio"
-                lang={l.code}
-                aria-checked={draft.general.language === l.code}
-                className={draft.general.language === l.code ? "on" : ""}
-                disabled={!data.editable || busy}
-                onClick={() => changeLanguage(l.code)}
-              >
-                {l.name}
-              </button>
-            ))}
-          </div>
-          <p className="muted small" style={{ marginTop: 10 }}>{tx("More languages are added as files in {dir} (see TRANSLATING.md) and appear here after a reload.", { dir: <code>/etc/xbnc/locales</code> })}</p>
-        </section>
-        {FIELDS.map((group) => (
-          <section className="panel" key={group.title}>
-            <div className="panel-head">
-              <div>
-                <h2>{t(group.title)}</h2>
-                <p>{t(group.intro)}</p>
+          <form className="stack" onSubmit={save}>
+            <Fold id="language" icon={<Languages size={20} />} title={t("Language")}>
+              <div className="panel-head">
+                <div>
+                  <p>{t("Language of xBNC's messages and of the panel for people who have not chosen another one in Your account. It applies as soon as you click it, to you as well.")}</p>
+                </div>
               </div>
-            </div>
-            <div className="grid-2">
-              {group.items.map((d) => {
-                const v = getVal(draft, d);
-                const def = getVal(data.defaults, d);
-                const id = `s-${d.key}`;
-                const invalid = !Number.isFinite(v) || toShown(d, v) < d.min || toShown(d, v) > d.max;
-                return (
-                  <div className="field" key={d.key}>
-                    <label htmlFor={id}>{t(d.label)}</label>
-                    <div className="row" style={{ flexWrap: "nowrap" }}>
-                      <input
-                        id={id}
-                        className="input"
-                        type="number"
-                        min={d.min}
-                        max={d.max}
-                        value={toShown(d, v)}
-                        disabled={!data.editable}
-                        aria-invalid={invalid || undefined}
-                        onChange={(e) => setVal(d, Number(e.target.value))}
-                      />
-                      {data.editable && v !== def && (
-                        <button type="button" className="icon-btn" title={t("Back to {value}", { value: toShown(d, def) })} aria-label={t("Back to the file's value: {value}", { value: toShown(d, def) })} onClick={() => setVal(d, toShown(d, def))}>
-                          <RotateCcw size={16} />
-                        </button>
-                      )}
-                    </div>
-                    <span className={invalid ? "error" : "hint"}>{invalid ? t("Must be between {min} and {max}.", { min: d.min, max: d.max }) : t(d.help)}</span>
+              <div className="seg" role="radiogroup" aria-label={t("Default language")}>
+                {getLangs().map((l) => (
+                  <button
+                    key={l.code}
+                    type="button"
+                    role="radio"
+                    lang={l.code}
+                    aria-checked={draft.general.language === l.code}
+                    className={draft.general.language === l.code ? "on" : ""}
+                    disabled={!data.editable || busy}
+                    onClick={() => changeLanguage(l.code)}
+                  >
+                    {l.name}
+                  </button>
+                ))}
+              </div>
+              <p className="muted small" style={{ marginTop: 10 }}>{tx("More languages are added as files in {dir} (see TRANSLATING.md) and appear here after a reload.", { dir: <code>/etc/xbnc/locales</code> })}</p>
+            </Fold>
+            {FIELDS.map((group) => (
+              <Fold id={group.id} key={group.id} icon={<group.icon size={20} />} title={t(group.title)}>
+                <div className="panel-head">
+                  <div>
+                    <p>{t(group.intro)}</p>
                   </div>
-                );
-              })}
-            </div>
-          </section>
-        ))}
-        <section className="panel stack-sm">
-          <div className="panel-head">
-            <div>
-              <h2>{t("Alert notifications")}</h2>
-              <p>{t("Every alert is written to the audit log. It can also be sent over IRC and to a webhook.")}</p>
-            </div>
-          </div>
-          <Switch
-            checked={draft.alerts.notify_irc}
-            disabled={!data.editable}
-            onChange={(v) => setDraft({ ...draft, alerts: { ...draft.alerts, notify_irc: v } })}
-            label={t("Tell administrators over IRC")}
-            description={t("A *status notice in the connected clients of every administrator and superadministrator.")}
-          />
-          <Switch
-            checked={draft.alerts.backup_failed}
-            disabled={!data.editable}
-            onChange={(v) => setDraft({ ...draft, alerts: { ...draft.alerts, backup_failed: v } })}
-            label={t("Alert when an automatic backup fails")}
-            description={t("It stays active until the next automatic backup works.")}
-          />
-          <Switch
-            checked={draft.alerts.notify_logins}
-            disabled={!data.editable}
-            onChange={(v) => setDraft({ ...draft, alerts: { ...draft.alerts, notify_logins: v } })}
-            label={t("Tell administrators about sign-ins from new addresses")}
-            description={t("When someone signs in to any account (panel or IRC client) from an address not used by that account in the last 90 days. It goes over IRC and to the webhook, like the alerts.")}
-          />
-          <Field
-            label={t("Webhook")}
-            type="url"
-            placeholder="https://…"
-            value={draft.alerts.webhook_url}
-            disabled={!data.editable}
-            maxLength={500}
-            onChange={(e) => setDraft({ ...draft, alerts: { ...draft.alerts, webhook_url: e.target.value.trim() } })}
-            hint={tx("xBNC sends a JSON POST when each alert starts and when it is resolved. It includes the {text} and {content} fields, so it works directly with Slack, Discord or Mattermost.", { text: <code>text</code>, content: <code>content</code> })}
-          />
-        </section>
-        {data.editable && dirty && (
-          <div className="savebar" role="region" aria-label={t("Unsaved changes")}>
-            <span>{t("You have unsaved changes.")}</span>
-            <div className="row">
-              <button type="button" className="btn btn-ghost" onClick={() => setDraft(structuredClone(data.current))}>{t("Discard")}{" "}</button>
-              <button className="btn btn-primary" disabled={busy}>
-                {busy ? t("Saving…") : t("Save settings")}
-              </button>
-            </div>
-          </div>
-        )}
-      </form>
+                </div>
+                <div className="grid-2">
+                  {group.items.map((d) => {
+                    const v = getVal(draft, d);
+                    const def = getVal(data.defaults, d);
+                    const id = `s-${d.key}`;
+                    const invalid = !Number.isFinite(v) || toShown(d, v) < d.min || toShown(d, v) > d.max;
+                    return (
+                      <div className="field" key={d.key}>
+                        <label htmlFor={id}>{t(d.label)}</label>
+                        <div className="row" style={{ flexWrap: "nowrap" }}>
+                          <input
+                            id={id}
+                            className="input"
+                            type="number"
+                            min={d.min}
+                            max={d.max}
+                            value={toShown(d, v)}
+                            disabled={!data.editable}
+                            aria-invalid={invalid || undefined}
+                            onChange={(e) => setVal(d, Number(e.target.value))}
+                          />
+                          {data.editable && v !== def && (
+                            <button type="button" className="icon-btn" title={t("Back to {value}", { value: toShown(d, def) })} aria-label={t("Back to the file's value: {value}", { value: toShown(d, def) })} onClick={() => setVal(d, toShown(d, def))}>
+                              <RotateCcw size={16} />
+                            </button>
+                          )}
+                        </div>
+                        <span className={invalid ? "error" : "hint"}>{invalid ? t("Must be between {min} and {max}.", { min: d.min, max: d.max }) : t(d.help)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Fold>
+            ))}
+            <Fold id="alert-notifications" icon={<Bell size={20} />} title={t("Alert notifications")} className="stack-sm">
+              <div className="panel-head">
+                <div>
+                  <p>{t("Every alert is written to the audit log. It can also be sent over IRC and to a webhook.")}</p>
+                </div>
+              </div>
+              <Switch
+                checked={draft.alerts.notify_irc}
+                disabled={!data.editable}
+                onChange={(v) => setDraft({ ...draft, alerts: { ...draft.alerts, notify_irc: v } })}
+                label={t("Tell administrators over IRC")}
+                description={t("A *status notice in the connected clients of every administrator and superadministrator.")}
+              />
+              <Switch
+                checked={draft.alerts.backup_failed}
+                disabled={!data.editable}
+                onChange={(v) => setDraft({ ...draft, alerts: { ...draft.alerts, backup_failed: v } })}
+                label={t("Alert when an automatic backup fails")}
+                description={t("It stays active until the next automatic backup works.")}
+              />
+              <Switch
+                checked={draft.alerts.notify_logins}
+                disabled={!data.editable}
+                onChange={(v) => setDraft({ ...draft, alerts: { ...draft.alerts, notify_logins: v } })}
+                label={t("Tell administrators about sign-ins from new addresses")}
+                description={t("When someone signs in to any account (panel or IRC client) from an address not used by that account in the last 90 days. It goes over IRC and to the webhook, like the alerts.")}
+              />
+              <Field
+                label={t("Webhook")}
+                type="url"
+                placeholder="https://…"
+                value={draft.alerts.webhook_url}
+                disabled={!data.editable}
+                maxLength={500}
+                onChange={(e) => setDraft({ ...draft, alerts: { ...draft.alerts, webhook_url: e.target.value.trim() } })}
+                hint={tx("xBNC sends a JSON POST when each alert starts and when it is resolved. It includes the {text} and {content} fields, so it works directly with Slack, Discord or Mattermost.", { text: <code>text</code>, content: <code>content</code> })}
+              />
+            </Fold>
+            {data.editable && dirty && (
+              <div className="savebar" role="region" aria-label={t("Unsaved changes")}>
+                <span>{t("You have unsaved changes.")}</span>
+                <div className="row">
+                  <button type="button" className="btn btn-ghost" onClick={() => setDraft(structuredClone(data.current))}>{t("Discard")}{" "}</button>
+                  <button className="btn btn-primary" disabled={busy}>
+                    {busy ? t("Saving…") : t("Save settings")}
+                  </button>
+                </div>
+              </div>
+            )}
+          </form>
 
-      {data.editable && <MailServer />}
+          {data.editable && <MailServer />}
 
-      {data.editable && <Motd />}
-      <Broadcast />
+          {data.editable && <Motd />}
+          <Broadcast />
 
-      {data.editable && (
-        <Backups
-          onSettings={(c) => {
-            setData({ ...data, current: { ...data.current, backups: c.backups } });
-            setDraft((d) => (d ? { ...d, backups: c.backups } : d));
-          }}
-        />
-      )}
+          {data.editable && (
+            <Backups
+              onSettings={(c) => {
+                setData({ ...data, current: { ...data.current, backups: c.backups } });
+                setDraft((d) => (d ? { ...d, backups: c.backups } : d));
+              }}
+            />
+          )}
 
-      {sys && (
-        <section className="section">
-          <h2>{t("Server")}</h2>
-          <div className="facts">
-            <div className="fact">
-              <span>{t("Version")}</span>
-              <b>xBNC {sys.version}</b>
-            </div>
-            <div className="fact">
-              <span>{t("Server name")}</span>
-              <b>{sys.hostname}</b>
-            </div>
-            <div className="fact">
-              <span>{t("Active since")}</span>
-              <b title={formatDate(sys.started_at)}>{duration(sys.uptime_seconds)}</b>
-            </div>
-            <div className="fact">
-              <span>{t("System")}</span>
-              <b>
-                {sys.os ?? t("Linux")} ({sys.arch})
-              </b>
-            </div>
-            <div className="fact">
-              <span>{t("Memory")}</span>
-              <b>{bytes(sys.rss_bytes)}</b>
-            </div>
-            <div className="fact">
-              <span>{t("Database")}</span>
-              <b>{bytes(sys.database.size_bytes)}</b>
-            </div>
-            <div className="fact">
-              <span>{t("Stored messages")}</span>
-              <b>{sys.database.messages.toLocaleString(locale())}</b>
-            </div>
-            <div className="fact">
-              <span>{t("Schema version")}</span>
-              <b>{sys.database.schema_version}</b>
-            </div>
-          </div>
-          <UpdatePanel />
-          <div className="panel stack-sm">
-            <strong>{t("Configured in xbnc.toml")}</strong>
-            <p className="small muted">{tx("These options are read at startup and need {cmd}: server name, listening ports, certificates, database path, secret key, web panel and log level.", { cmd: <code>{t("systemctl restart xbnc")}</code> })}</p>
-            <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
-              {sys.irc_listeners.map((l) => (
-                <li key={l.address}>{tx(l.tls ? "IRC on {address} with TLS" : "IRC on {address} without TLS", { address: <code>{l.address}</code> })}</li>
-              ))}
-              <li>{tx(sys.web.tls ? "Panel on {address} with TLS, {hours} h sessions" : "Panel on {address} without TLS (behind a proxy), {hours} h sessions", { address: <code>{sys.web.address}</code>, hours: sys.web.session_hours })}</li>
-              <li>{tx("Database at {path}", { path: <code>{sys.database.path}</code> })}</li>
-            </ul>
-          </div>
-        </section>
-      )}
+          {sys && <UpdatePanel />}
+          {sys && (
+            <Fold id="server" icon={<Server size={20} />} title={t("Server")} summary={`xBNC ${sys.version}`} className="stack">
+              <div className="facts">
+                <div className="fact">
+                  <span>{t("Version")}</span>
+                  <b>xBNC {sys.version}</b>
+                </div>
+                <div className="fact">
+                  <span>{t("Server name")}</span>
+                  <b>{sys.hostname}</b>
+                </div>
+                <div className="fact">
+                  <span>{t("Active since")}</span>
+                  <b title={formatDate(sys.started_at)}>{duration(sys.uptime_seconds)}</b>
+                </div>
+                <div className="fact">
+                  <span>{t("System")}</span>
+                  <b>
+                    {sys.os ?? t("Linux")} ({sys.arch})
+                  </b>
+                </div>
+                <div className="fact">
+                  <span>{t("Memory")}</span>
+                  <b>{bytes(sys.rss_bytes)}</b>
+                </div>
+                <div className="fact">
+                  <span>{t("Database")}</span>
+                  <b>{bytes(sys.database.size_bytes)}</b>
+                </div>
+                <div className="fact">
+                  <span>{t("Stored messages")}</span>
+                  <b>{sys.database.messages.toLocaleString(locale())}</b>
+                </div>
+                <div className="fact">
+                  <span>{t("Schema version")}</span>
+                  <b>{sys.database.schema_version}</b>
+                </div>
+              </div>
+              <div className="stack-sm">
+                <strong>{t("Configured in xbnc.toml")}</strong>
+                <p className="small muted">{tx("These options are read at startup and need {cmd}: server name, listening ports, certificates, database path, secret key, web panel and log level.", { cmd: <code>{t("systemctl restart xbnc")}</code> })}</p>
+                <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+                  {sys.irc_listeners.map((l) => (
+                    <li key={l.address}>{tx(l.tls ? "IRC on {address} with TLS" : "IRC on {address} without TLS", { address: <code>{l.address}</code> })}</li>
+                  ))}
+                  <li>{tx(sys.web.tls ? "Panel on {address} with TLS, {hours} h sessions" : "Panel on {address} without TLS (behind a proxy), {hours} h sessions", { address: <code>{sys.web.address}</code>, hours: sys.web.session_hours })}</li>
+                  <li>{tx("Database at {path}", { path: <code>{sys.database.path}</code> })}</li>
+                </ul>
+              </div>
+            </Fold>
+          )}
+        </div>
+      </FoldGroup>
     </div>
   );
 }

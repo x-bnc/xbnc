@@ -814,8 +814,21 @@ async fn status_commands_in_the_panel() {
         .call("GET", &format!("{net}/connection"), Value::Null)
         .await;
     assert_eq!(c["bind_host"], "localhost");
+    // A local address of the same family as the server: no warning.
+    assert_eq!(c["bind_mismatch"], Value::Null);
     let (st, r) = http.call("PUT", &bind, json!({"bind_host": ""})).await;
     assert_eq!((st, r["bind_host"].as_str()), (200, Some("")));
+    // The other family when the local address cannot connect.
+    assert_eq!(c["bind_fallback"], true);
+    let fb = format!("{net}/bind-fallback");
+    let (st, r) = http.call("PUT", &fb, json!({"on": false})).await;
+    assert_eq!((st, r["bind_fallback"].as_bool()), (200, Some(false)));
+    let (_, c) = http
+        .call("GET", &format!("{net}/connection"), Value::Null)
+        .await;
+    assert_eq!(c["bind_fallback"], false);
+    let (st, _) = http.call("PUT", &fb, json!({"on": true})).await;
+    assert_eq!(st, 200);
     let uid = nets[0]["user_id"].as_i64().unwrap();
     let ubind = format!("/api/v1/users/{uid}/bind-host");
     let (st, r) = http
@@ -1166,4 +1179,60 @@ async fn internal_addresses_only_for_administrators() {
         )
         .await;
     assert_eq!(st, 200, "{r}");
+}
+
+/// When a server cannot be reached, the error says which address was tried
+/// and what happened (1.1.8): here a port nobody listens on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn connection_errors_name_each_address() {
+    let h = Harness::start().await;
+    let web = h.running.as_ref().unwrap().web_addr.unwrap();
+    let ctx = h.running.as_ref().unwrap().ctx.clone();
+    let alice = Http::login(web).await;
+    let closed = {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        l.local_addr().unwrap().port()
+    };
+    let uid =
+        h.db.call(|c| Ok(xbncd::db::get_user(c, "alice")?.unwrap().id))
+            .await
+            .unwrap();
+    let id =
+        h.db.call(move |c| {
+            xbncd::db::create_network(
+                c,
+                uid,
+                &xbncd::db::NewNetwork {
+                    name: "closed".into(),
+                    host: "127.0.0.1".into(),
+                    port: closed,
+                    tls: false,
+                    nick: "alice".into(),
+                    username: "alice".into(),
+                    realname: "alice".into(),
+                    server_password_enc: None,
+                    sasl_username: None,
+                    sasl_password_enc: None,
+                },
+                10,
+            )
+        })
+        .await
+        .unwrap();
+    xbncd::server::restart_network(&ctx, id).await.unwrap();
+    let mut err = String::new();
+    for _ in 0..50 {
+        let (_, n) = alice
+            .call("GET", &format!("/api/v1/networks/{id}"), Value::Null)
+            .await;
+        err = n["status"]["last_error"].as_str().unwrap_or("").to_string();
+        if !err.is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert_eq!(
+        err,
+        format!("connection failed: 127.0.0.1: 127.0.0.1:{closed}: connection refused")
+    );
 }

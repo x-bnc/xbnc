@@ -1,5 +1,6 @@
 # Starts xbnc-update.service when the panel queues a signed update.
-# Only used by DEB/RPM installations with [updates] public_key set.
+# Installed by the DEB/RPM packages and by scripts/install.sh (and
+# update.sh); it does nothing until an administrator presses "Update now".
 [Unit]
 Description=Watch for xBNC updates queued from the panel
 

@@ -2,7 +2,7 @@
 
 # Redes
 
-*Parte de la documentación de xBNC 1.1.7. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.8. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 ### Ajustes de una red
 
@@ -23,7 +23,7 @@ En el panel, *Redes → (tu red) → Configuración*. También con la API (`PATC
 | Retención por canal | Cuánto se guarda el historial de un canal: lo del servidor, nada, para siempre o N días. |
 | Servidores de reserva | Otros servidores de la misma red que xBNC prueba por turnos si falla el actual, cada uno con su puerto, TLS y contraseña. En *Configuración → Servidores*, donde también se puede reconectar a cualquiera, o con `/msg *status addserver` (ver [Comandos IRC](COMMANDS.md#commands)). |
 | Certificados de confianza | Huellas SHA-256 de certificados de servidor que se aceptan aunque no validen (certificado propio o caducado). En *Configuración → Certificados de confianza*: *Leer certificado* muestra la huella del servidor y *Confiar en este certificado* acepta exactamente ese. O con `/msg *status addfingerprint`. |
-| Dirección local (vhost) | La IP de este servidor con la que se conecta a la red, o un nombre que apunte a ella; vacío usa la dirección habitual. En *Configuración → Dirección local* (se comprueba antes de guardar y se muestra la dirección en uso), la de todas las redes de un usuario en *Usuarios → Editar*, o con `/msg *status setbindhost`. Solo administradores. |
+| Dirección local (vhost) | La IP de este servidor con la que se conecta a la red, o un nombre que apunte a ella; vacío usa la dirección habitual. En *Configuración → Dirección local* (se comprueba antes de guardar y se muestra la dirección en uso), la de todas las redes de un usuario en *Usuarios → Editar*, o con `/msg *status setbindhost`. Solo administradores. Si con la familia de esa dirección (IPv4 o IPv6) no se llega al servidor, xBNC usa la otra familia, salvo que se apague ahí o con `/msg *status bindfallback off`. |
 | Canales desactivados y orden | Un canal desactivado sigue guardado pero no se entra en él; el orden es el de entrada al conectar. En la pestaña *Canales*: el interruptor *Activo*, *Oculto en clientes* (sigue grabando, como con `detach`) y las flechas de *Orden*. O con `/msg *status disablechan`, `detach` y `movechan`. |
 | Mover a otro usuario | Administradores: la red, sus canales y su historial pasan a otro usuario, que entra con el nuevo nombre. En *Configuración*, o con `/msg *status movenetwork`. |
 | Tráfico en bruto | La pestaña *Tráfico en bruto* graba lo que se envían xBNC y el servidor, hasta 30 minutos o 2000 líneas, con las contraseñas ocultas. No se graba nada hasta pulsar Empezar a grabar; Parar y borrar lo olvida. |
@@ -47,7 +47,7 @@ Las redes con el servicio **X** a menudo no tienen SASL ni TLS. Activa [Login en
 ```text
 *** Tu host es ahora y2k.users.ejemplo.org
 * y2k ha entrado en #xbnc
-<*status> xBNC v1.1.7 - https://xbnc.org
+<*status> xBNC v1.1.8 - https://xbnc.org
 ```
 
 - Con [Invitación y desbaneo](MODULES.md#mod-invite), si no puedes entrar en un canal tuyo, xBNC pide a X `INVITE` o `UNBAN`.

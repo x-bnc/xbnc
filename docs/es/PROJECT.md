@@ -1,6 +1,6 @@
 # Proyecto
 
-*Parte de la documentación de xBNC 1.1.7. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.8. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Novedades](#changelog)
 - [Hoja de ruta](#roadmap)
@@ -13,25 +13,33 @@
 
 ## Novedades
 
-xBNC 1.1.7, publicada el 16 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.8, publicada el 18 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
 
-Una versión de seguridad: corrige los puntos de una revisión externa de la 1.1.6. Actualizar desde la 1.1.6 no necesita nada especial; lee *Cambiado* si un usuario que no es administrador conecta una red a esta máquina o a su red local.
+Conexiones a los servidores IRC que prueban todas las direcciones, actualización desde el panel para las instalaciones hechas con `install.sh`, versiones construidas por GitHub con atestación de procedencia, y *Tu cuenta* y *Ajustes* en apartados que se abren y se cierran. Actualizar desde la 1.1.7 no necesita nada especial: ejecuta `update.sh` como siempre, y a partir de entonces el panel puede instalar por sí mismo las versiones siguientes.
 
-### Seguridad
+### Corregido
 
-- **Los códigos de dos pasos incorrectos tienen un límite propio por cuenta** (10 por defecto) que ninguna dirección se salta, conocida o no, y un login por IRC con contraseña en una cuenta con verificación en dos pasos ya no borra los fallos de la dirección: alternar logins por IRC e intentos en el panel ya no permite adivinar el código. Si la cuenta no se puede leer, los comandos de administración por IRC se deniegan en lugar de permitirse.
-- **Conexiones a direcciones internas solo para administradores.** Una red, un servidor de reserva o una comprobación de certificado que apunte a esta máquina o a su red local (127.0.0.1, 10.x, 192.168.x, fe80::, fc00::…) se rechaza a los usuarios que no son administradores, para que xBNC no sirva para llegar a servicios internos. Se comprueba al guardar (panel, API y `*status addnetwork` / `addserver`) y otra vez al conectar, tras resolver el nombre. Las direcciones IPv6 que llevan dentro una IPv4 (NAT64, 6to4, Teredo, `::a.b.c.d`) se comprueban por esa dirección, y 198.18.0.0/15 y 240.0.0.0/4 también cuentan como internas. `[limits] private_networks = true` en `xbnc.toml` lo permite a todos.
-- **Límites de entrada.** Las direcciones IPv6 cuentan por su bloque /64 y cada cuenta tiene su propio límite (10 veces el de la IP), así que los intentos repartidos entre muchas direcciones también se detienen. El límite por cuenta solo frena a las direcciones que no han entrado en ella en los últimos 30 días: fallar a propósito no deja fuera a su dueño, los certificados de cliente nunca se ven afectados y los intentos que rechaza no cuentan contra la dirección. Los códigos de dos pasos incorrectos cuentan para la IP y para la cuenta. *Seguridad → IPs bloqueadas* muestra los bloqueos IPv6 como `/64` y los desbloquea.
-- **Los códigos de dos pasos sirven una sola vez** y se comparan en tiempo constante.
-- **Comandos de administración por IRC con verificación en dos pasos.** IRC no tiene segundo paso, así que en una cuenta con verificación en dos pasos los comandos de administración de `*status`, y añadir servidores en direcciones internas, necesitan entrar con un certificado de cliente (CertFP o SASL EXTERNAL); solo con contraseña responden que se use el panel. El chat del panel cuenta como entrada completa. Entrar con OpenID Connect no pide el código propio de xBNC: exige el segundo paso en el proveedor.
-- **OpenID Connect.** El correo del proveedor solo se usa si viene marcado como verificado; `link_existing` solo vincula una cuenta con exactamente el mismo nombre de usuario (nunca uno sacado del correo) y nunca a un moderador o administrador; las claves del proveedor se vuelven a leer como mucho una vez por minuto.
-- **Registros y captura en bruto.** `IDENTIFY`, `LOGIN`, `AUTH`, `REGISTER` y `VERIFY`, y los mensajes a los nombres cortos de los servicios (`NS`, `CS`, `MS`, `HS`, `OS`, `BS`…), se enmascaran en todos los niveles y en la captura en bruto de una red.
-- **Dependencias.** `serde_json` y crates relacionados actualizados a versiones sin avisos de seguridad; las comprobaciones automáticas ejecutan `cargo audit` en cada cambio. También se actualiza la herramienta que compila el panel (vite 8.4.4): su aviso solo afectaba al servidor de desarrollo (`npm run dev`) abierto a la red, nunca al panel que reciben los usuarios.
+- **Un servidor con varias direcciones ya no falla por culpa de la primera.** Antes, un solo límite de 30 segundos cubría toda la conexión: cuando la primera dirección de un servidor no contestaba, el tiempo se acababa ahí y las demás no se probaban nunca. Ahora cada dirección (hasta 8) tiene su propio límite de 10 segundos, con 45 segundos en total, y si una falla se prueba la siguiente.
+- **El error de conexión dice qué pasó con cada dirección**, por ejemplo `irc.ejemplo.org: 2001:db8::5: no answer in 10 s; 192.0.2.5: connection refused`, en lugar de solo el último error del sistema.
+- **Una dirección local (bindhost) de una sola familia ya no deja una red sin conexión.** Si desde un bindhost IPv6 (o IPv4) no se llega al servidor, xBNC prueba sus direcciones de la otra familia desde la dirección habitual de la máquina, y lo dice en los clientes. Un administrador puede apagarlo por red con `/msg *status bindfallback off` o en el panel.
+- *Ajustes → Actualizaciones* mostraba la orden de una instalación nueva a las instalaciones hechas con `install.sh`; ahora muestra la orden de actualizar según cómo se instaló xBNC (`update.sh`, el gestor de paquetes o Docker).
+- El límite de tres ejecuciones en cinco minutos de `xbnc-update.service` estaba en la sección equivocada de la unidad y systemd lo ignoraba.
+
+### Añadido
+
+- `/msg *status bindfallback [on|off]` y, en *Redes → red → Configuración → Dirección local*, un aviso cuando la dirección local y el servidor no tienen familia en común, y un interruptor para usar o no la otra familia.
+- **Aviso de versión nueva** a los administradores, una vez por versión: un aviso de `*status` en sus clientes IRC, el webhook de alertas y sus propios avisos (móvil, Telegram, WhatsApp, Discord, correo o dirección web).
+- **Actualizar ahora** en *Ajustes → Actualizaciones* también para las instalaciones hechas con `scripts/install.sh`: xBNC descarga el .zip de la versión, comprueba su firma Ed25519, y un ayudante con permisos de root (`xbnc-update.path` y `xbnc-update.service`, que instalan `install.sh` y `update.sh`) la vuelve a comprobar y ejecuta su `scripts/update.sh`, con copia de seguridad y vuelta atrás automática si la versión nueva no arranca. Solo se instalan versiones firmadas con la clave de las versiones; la clave de las versiones oficiales viene dentro de xBNC.
+- Las notas de la versión en *Ajustes → Actualizaciones* se ven con formato (títulos, listas, código y enlaces), en el idioma del panel y sin las instrucciones de instalación.
+- *Tu cuenta* y *Ajustes* se organizan en apartados que se abren y se cierran: empiezan cerrados, se recuerdan los que cada persona deja abiertos en su navegador, un enlace como `/settings#updates` abre su apartado, y funcionan con el teclado y con lectores de pantalla. Los avisos tienen un apartado por canal: móvil u ordenador, Telegram, WhatsApp, Discord, correo y tu propia dirección web.
+- `packaging/release-zip.sh` y `packaging/release-notes.sh`, que usa el flujo de publicación y se pueden ejecutar a mano.
 
 ### Cambiado
 
-- El `Makefile` del SDK de C compila los plugins oficiales idénticos byte a byte a los del catálogo, así cualquiera puede comprobar que salen de su código.
-- Un usuario que no es administrador y tiene una red que apunta a esta máquina o a su red local ya no puede conectarla. Un administrador sí puede, o se activa `[limits] private_networks = true`.
+- **GitHub construye las versiones a partir de la etiqueta** (`.github/workflows/release.yml`, con cada etiqueta `vX.Y.Z`): los programas para x86\_64 y ARM (glibc 2.28), el .zip, `SHA256SUMS` y una atestación de procedencia (`gh attestation verify xbnc-1.1.8.zip --repo x-bnc/xbnc`), firmados si está puesta la clave de las versiones. La misma etiqueta da siempre el mismo .zip.
+- El .zip ya no trae los programas: `bin/SHA256SUMS` guarda sus sumas de comprobación, y el instalador y `update.sh` descargan de la versión el de la máquina y solo lo usan si coincide (se guarda en `/var/cache/xbnc`). En otras máquinas, o si no se puede descargar, lo compilan como antes.
+- Las notas de la versión en GitHub están en inglés y en español y explican cómo instalar, cómo actualizar desde una versión anterior y cómo comprobar la descarga.
+- `uninstall.sh` también quita el ayudante de actualización.
 
 <a id="roadmap"></a>
 

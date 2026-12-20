@@ -2,7 +2,7 @@
 
 # Problemas frecuentes
 
-*Parte de la documentación de xBNC 1.1.7. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.8. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Empieza siempre por el registro y por `*status`: `sudo journalctl -u xbnc -n 100 --no-pager` y, desde tu cliente, `/msg *status status`.
 
@@ -12,7 +12,8 @@ Empieza siempre por el registro y por `*status`: `sudo journalctl -u xbnc -n 100
 | --- | --- | --- |
 | «La compilación ha fallado» y «SIGKILL» o «Killed» en la salida | La máquina se quedó sin memoria al compilar (necesita unos 2 GB, contando la swap). | Añade swap y vuelve a ejecutar el instalador: sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile |
 | «El binario preparado no funciona en este sistema» | El sistema es anterior a 2019 (glibc anterior a 2.28). | No hay que hacer nada: el instalador lo compila solo. Tarda unos minutos. |
-| «No se pudo instalar Rust» | El servidor no llega a https://sh.rustup.rs (cortafuegos o proxy). | Permite HTTPS hacia sh.rustup.rs y static.rust-lang.org, o instala Rust a mano y vuelve a ejecutar el instalador. Con el .zip de una versión, en x86\_64, este paso no hace falta: el programa viene ya compilado. |
+| «No se pudo instalar Rust» | El servidor no llega a https://sh.rustup.rs (cortafuegos o proxy). | Permite HTTPS hacia sh.rustup.rs y static.rust-lang.org, o instala Rust a mano y vuelve a ejecutar el instalador. Con el .zip de una versión, en x86\_64 y ARM, este paso no hace falta: se descarga el programa ya compilado. |
+| «No se pudo descargar o comprobar el programa ya compilado de la versión …» | La máquina no llega a github.com (cortafuegos o proxy), o la descarga no coincide con bin/SHA256SUMS del .zip. | Permite HTTPS hacia github.com y \*.githubusercontent.com y vuelve a ejecutarlo; si no, el instalador lo compila. Una descarga que no coincide no se usa nunca. |
 | «Hacen falta unos 3 GB libres» | No hay disco suficiente para compilar. | Libera espacio, o pon la carpeta xbnc en un disco con más sitio. |
 | «Se necesita systemd» | El sistema no usa systemd (Alpine, contenedores). | Usa Docker (ver Docker en Instalación) o una distribución con systemd. |
 | El servicio se reinicia una y otra vez y el registro dice «cannot listen on 0.0.0.0:PUERTO» … «Address already in use» | Otro programa ya usa ese puerto (por ejemplo un servidor IRC en la misma máquina con el 6667). El instalador comprueba todos los puertos, también el 6667 sin SSL, pero el otro programa puede haber arrancado después. | Mira qué programa lo usa: sudo ss -ltnp \| grep PUERTO. Después cambia el puerto, por ejemplo sudo ./scripts/install.sh --reconfigure --plain-port 6668 (o --plain-port off), o para el otro programa. |
@@ -42,6 +43,8 @@ Empieza siempre por el registro y por `*status`: `sudo journalctl -u xbnc -n 100
 | --- | --- | --- |
 | \*status: connection failed: … invalid peer certificate | Certificado del servidor IRC no válido (propio o caducado) o faltan los certificados raíz. | sudo apt install ca-certificates; comprueba el host y el puerto TLS. Si la red usa un certificado propio, confía en él con /msg \*status addfingerprint HUELLA. |
 | \*status: registration timed out | Puerto equivocado (TLS contra un puerto sin TLS o al revés). | Revisa el puerto y el TLS de la red (las redes con X o Q suelen usar el 6667 sin TLS). |
+| \*status: connection failed: irc.ejemplo.org: 2001:db8::5: no answer in 10 s; 192.0.2.5: connection refused | xBNC prueba todas las direcciones del servidor (hasta 8, 10 s cada una y 45 s en total) y dice qué pasó con cada una. «connection refused»: nada escucha en ese puerto, o el servidor rechaza tu dirección. «no answer»: un cortafuegos la descarta. «network unreachable»: esta máquina no tiene ruta de esa familia. | Revisa el puerto (algunas redes usan 6660-6669 o 7000 y no 6697) y prueba otro servidor de la red. Con nc: nc -vz DIRECCIÓN PUERTO desde la máquina de xBNC. |
+| «… not tried: the local address … is not IPv4 and the other family is turned off (bindfallback)» | La red tiene un bindhost de una familia (IPv6, por ejemplo) y el servidor solo tiene direcciones de la otra. | Quita el bindhost, elige uno de la familia del servidor o activa /msg \*status bindfallback on. El panel lo avisa en Configuración → Dirección local. |
 | SASL authentication failed | Cuenta o contraseña SASL incorrectas. | Corrígelas en la configuración de la red. |
 | SASL is configured but this server does not offer SASL PLAIN | La red no admite SASL. | Quita SASL y usa Login en servicios. |
 | Your host is trying to (re)connect too fast -- throttled | La red frena las reconexiones seguidas desde tu IP. | Espera; xBNC aguarda al menos 2 minutos. No pulses Conectar varias veces. |

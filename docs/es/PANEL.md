@@ -1,6 +1,6 @@
 # Panel web, historial y avisos
 
-*Parte de la documentación de xBNC 1.1.7. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.8. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Panel web](#panel)
 - [Historial y búsqueda](#history)
@@ -38,9 +38,11 @@ Lo que se cambia en *Ajustes* se guarda en la base de datos, se aplica sin reini
 
 Lo que se lee al arrancar (puertos, certificados, base de datos, clave secreta, el propio panel y el nivel de registro) se cambia en `xbnc.toml` y necesita `sudo systemctl restart xbnc`. La página lo indica. Los superadministradores tienen además un botón para reiniciar el servicio.
 
+Los apartados de *Tu cuenta* y *Ajustes* se abren y se cierran con un clic en su título, así la página muestra solo lo que buscas. Empiezan cerrados, y el panel recuerda los que cada persona deja abiertos (en ese navegador). Algunos muestran su estado junto al título, también cerrados (verificación en dos pasos, avisos, una versión nueva). *Tu cuenta → Avisos* tiene un apartado por canal: móvil u ordenador, Telegram, WhatsApp, Discord, correo y tu propia dirección web. Un enlace a un apartado lo abre, por ejemplo `/settings#updates` o `/profile#notify-telegram`.
+
 ### Accesibilidad y uso en el móvil
 
-- Navegable con teclado, con foco visible; los diálogos se cierran con Escape.
+- Navegable con teclado, con foco visible; los diálogos se cierran con Escape. Los títulos de los apartados que se abren y cierran son botones (Intro o Espacio) que dicen si están abiertos.
 - Respeta «reducir movimiento» del sistema.
 - En pantallas estrechas la barra lateral se abre con el botón de menú.
 - El tema (claro, u oscuro en negro, amarillo y gris) sigue al sistema la primera vez; el botón de luna o sol lo cambia y lo recuerda en ese navegador.

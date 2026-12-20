@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, errorText } from "../lib/api";
+import { notesFor, parseNotes, updateCommand, type Inline, type InstallKind } from "../lib/notes";
 import { formatDate } from "../lib/format";
-import { t, tx } from "../lib/i18n";
+import { t, tx, useLang } from "../lib/i18n";
 import { Callout, Confirm } from "./ui";
+import { Fold } from "./Fold";
+import { RefreshCw } from "lucide-react";
 
 export interface UpdateInfo {
   current: string;
@@ -14,7 +17,9 @@ export interface UpdateInfo {
   checked_at: number | null;
   error: string | null;
   one_click: boolean;
-  one_click_blocker: "no_key" | "not_package" | null;
+  one_click_blocker: "no_key" | "not_package" | "no_helper" | null;
+  /** How this copy was installed: picks the update command shown. */
+  install_kind: InstallKind;
   installing: boolean;
   last_result: { ok: boolean; message: string; at: number } | null;
 }
@@ -40,6 +45,55 @@ export function UpdateBanner() {
         ),
       })}
     </Callout>
+  );
+}
+
+function inline(parts: Inline[]): ReactNode {
+  return parts.map((p, i) =>
+    p.kind === "bold" ? (
+      <b key={i}>{p.text}</b>
+    ) : p.kind === "code" ? (
+      <code key={i}>{p.text}</code>
+    ) : p.kind === "link" ? (
+      <a key={i} href={p.href} target="_blank" rel="noreferrer noopener">
+        {p.text}
+      </a>
+    ) : (
+      <Fragment key={i}>{p.text}</Fragment>
+    ),
+  );
+}
+
+/** The release notes, drawn from their Markdown without the installation section. */
+function Notes({ md }: { md: string }) {
+  const lang = useLang();
+  const blocks = useMemo(() => parseNotes(notesFor(md, lang)), [md, lang]);
+  if (!blocks.length) return null;
+  return (
+    <div className="update-notes">
+      {blocks.map((b, i) => {
+        switch (b.kind) {
+          case "heading": {
+            const H = (b.level <= 2 ? "h3" : b.level === 3 ? "h4" : "h5") as "h3" | "h4" | "h5";
+            return <H key={i}>{inline(b.text)}</H>;
+          }
+          case "para":
+            return <p key={i}>{inline(b.text)}</p>;
+          case "list":
+            return (
+              <ul key={i}>
+                {b.items.map((it, j) => (
+                  <li key={j}>{inline(it)}</li>
+                ))}
+              </ul>
+            );
+          case "code":
+            return <pre key={i}>{b.text}</pre>;
+          default:
+            return <hr key={i} />;
+        }
+      })}
+    </div>
   );
 }
 
@@ -95,8 +149,13 @@ export function UpdatePanel() {
     }
   };
   return (
-    <div className="panel stack-sm">
-      <strong>{t("Updates")}</strong>
+    <Fold
+      id="updates"
+      icon={<RefreshCw size={20} />}
+      title={t("Updates")}
+      summary={u.newer && u.latest ? t("Version {latest} is out", { latest: u.latest }) : undefined}
+      className="stack-sm"
+    >
       {!u.configured ? (
         <p className="small muted">
           {tx("Checking for new versions is off. To turn it on, say where releases are published in {cfg} and restart.", {
@@ -120,20 +179,29 @@ export function UpdatePanel() {
             </Callout>
           ) : u.newer ? (
             <Callout>
-              {tx("New version available: {latest}. To update, run {cmd} on the server.", {
-                latest: <b>{u.latest}</b>,
-                cmd: <code>{u.one_click_blocker === "not_package" ? "sudo ./scripts/update.sh" : "sudo apt install ./xbnc_…deb"}</code>,
-              })}
-              {u.one_click_blocker === "no_key" && (
+              {updateCommand(u.install_kind, u.latest ?? "") ? (
+                <>
+                  {tx("New version available: {latest}. To update, run on the server:", { latest: <b>{u.latest}</b> })}
+                  <pre className="update-cmd">{updateCommand(u.install_kind, u.latest ?? "")}</pre>
+                </>
+              ) : (
+                tx("New version available: {latest}. Build it and restart xBNC as you installed it.", { latest: <b>{u.latest}</b> })
+              )}
+              {u.one_click_blocker === "no_key" && ["deb", "rpm", "script"].includes(u.install_kind) && (
                 <p className="small muted" style={{ marginTop: 8 }}>
                   {tx("To update from the panel, add the release public key in {cfg}.", { cfg: <code>[updates] public_key</code> })}
+                </p>
+              )}
+              {u.one_click_blocker === "no_helper" && (
+                <p className="small muted" style={{ marginTop: 8 }}>
+                  {t("After this update with the command above, the next ones can be installed from this page.")}
                 </p>
               )}
             </Callout>
           ) : (
             u.latest && <p className="small">{t("You have the latest published version ({version}).", { version: u.current })}</p>
           )}
-          {u.notes && u.newer && <pre className="update-notes">{u.notes}</pre>}
+          {u.notes && u.newer && <Notes md={u.notes} />}
           {u.last_result && !installing && !u.installing && (
             <Callout kind={u.last_result.ok ? undefined : "bad"}>
               {u.last_result.ok
@@ -160,10 +228,16 @@ export function UpdatePanel() {
           onClose={() => setConfirming(false)}
           onConfirm={install}
         >
-          <p>{t("xBNC will download the package, check its signature and install it. The service will restart: IRC clients reconnect by themselves within a few seconds.")}</p>
-          <p className="small muted">{t("Make a backup first if this release has major changes.")}</p>
+          {u.install_kind === "script" ? (
+            <p>{t("xBNC will download the release, check its signature and install it with scripts/update.sh, which makes a backup first and goes back to the current version if the new one does not start. The service will restart: IRC clients reconnect by themselves within a few seconds.")}</p>
+          ) : (
+            <>
+              <p>{t("xBNC will download the package, check its signature and install it. The service will restart: IRC clients reconnect by themselves within a few seconds.")}</p>
+              <p className="small muted">{t("Make a backup first if this release has major changes.")}</p>
+            </>
+          )}
         </Confirm>
       )}
-    </div>
+    </Fold>
   );
 }

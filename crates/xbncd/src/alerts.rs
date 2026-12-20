@@ -502,6 +502,24 @@ pub async fn login_event(ctx: &Arc<Ctx>, username: &str, ip: std::net::IpAddr, s
     announce(ctx, &rules, &a, true).await;
 }
 
+/// A newer xBNC version was published (one-off, once per version).
+pub async fn update_event(ctx: &Arc<Ctx>, version: &str, url: &str) {
+    let rules = ctx.settings.get().alerts.clone();
+    let current = crate::network::VERSION;
+    let subject = if url.is_empty() {
+        version.to_string()
+    } else {
+        format!("{version} {url}")
+    };
+    let a = Alert {
+        kind: "update",
+        subject,
+        message: format!("xBNC {version} is out; this server runs {current}"),
+        since: db::now_ms(),
+    };
+    announce(ctx, &rules, &a, true).await;
+}
+
 // ------------------------------------------------------------ webhook
 
 fn parse_url(u: &str) -> Option<crate::http::Url> {

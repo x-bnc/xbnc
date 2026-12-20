@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "xBNC API",
-    "version": "1.1.4",
+    "version": "1.1.8",
     "description": "REST API of the xBNC IRC bouncer. Two ways to authenticate: the panel's session cookie (every state-changing request must then send the CSRF token from `/auth/me` in the `X-CSRF-Token` header), or an API token in `Authorization: Bearer xbnc_...` (no CSRF needed). A `read` token can only use GET; a `write` token can do what its owner can, except account security (password, two-factor, tokens, logout); a `metrics` token can only read `/metrics`. Errors are `{\"error\": code, \"message\": text}`.",
     "license": {
       "name": "Apache-2.0"
@@ -3853,8 +3853,20 @@
                       "enum": [
                         "no_key",
                         "not_package",
+                        "no_helper",
                         null
                       ]
+                    },
+                    "install_kind": {
+                      "type": "string",
+                      "enum": [
+                        "deb",
+                        "rpm",
+                        "script",
+                        "docker",
+                        "other"
+                      ],
+                      "description": "How this copy was installed: a .deb or .rpm package, scripts/install.sh, a container, or by hand. The panel shows the matching update command."
                     },
                     "installing": {
                       "type": "boolean"
@@ -3955,8 +3967,20 @@
                       "enum": [
                         "no_key",
                         "not_package",
+                        "no_helper",
                         null
                       ]
+                    },
+                    "install_kind": {
+                      "type": "string",
+                      "enum": [
+                        "deb",
+                        "rpm",
+                        "script",
+                        "docker",
+                        "other"
+                      ],
+                      "description": "How this copy was installed: a .deb or .rpm package, scripts/install.sh, a container, or by hand. The panel shows the matching update command."
                     },
                     "installing": {
                       "type": "boolean"
@@ -3995,7 +4019,7 @@
     },
     "/updates/install": {
       "post": {
-        "summary": "download, verify and install the newest signed package (superadmin, package installs with [updates] public_key)",
+        "summary": "download, verify and install the newest signed release: the .zip (applied with its scripts/update.sh) for installations made with scripts/install.sh, or the .deb/.rpm package (superadmin; one_click must be true)",
         "tags": [
           "system"
         ],
@@ -6013,7 +6037,7 @@
             "$ref": "#/components/responses/NotFound"
           }
         },
-        "description": "The network's owner, or an administrator of every network. The same as `*status servers`, `fingerprints` and `showbindhost`. `servers[0]` is the main server; `in_use` marks the one connected; passwords are never shown.",
+        "description": "The network's owner, or an administrator of every network. The same as `*status servers`, `fingerprints` and `showbindhost`. `servers[0]` is the main server; `in_use` marks the one connected; passwords are never shown. `bind_fallback`: whether the other IP family is used when the local address cannot connect (`bindfallback`). `bind_mismatch`: when the local address in use and the main server have no IP family in common, `{\"local\": \"IPv6\", \"server\": \"IPv4\"}`; otherwise null.",
         "security": [
           {
             "session": []
@@ -6454,6 +6478,68 @@
                 },
                 "required": [
                   "bind_host"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/networks/{id}/bind-fallback": {
+      "put": {
+        "summary": "Other IP family when the local address cannot connect (`*status bindfallback on|off`)",
+        "tags": [
+          "networks"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Not allowed"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Requires permission `manage_users`. With a local address of one family (IPv4 or IPv6), `on` (the default) lets xBNC connect over the other family from this server's normal address when none of the server's addresses of the local address's family answers. `off`: only from the local address.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "on": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "on"
                 ]
               }
             }

@@ -8,7 +8,8 @@
 /sdk/rust/target
 /web/node_modules
 /sdk/c/examples/*.raw.wasm
-# Ready-made binaries: added to the release .zip, never kept in git
+# Ready-made programs: built by GitHub from each release tag (their
+# checksums go in the release .zip as bin/SHA256SUMS), never kept in git
 /bin/xbncd-linux-*
 /bin/SHA256SUMS
 __pycache__/

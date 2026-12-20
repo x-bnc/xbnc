@@ -4,6 +4,7 @@ import { api, errorText } from "../lib/api";
 import { useToast } from "../lib/toast";
 import { useMe } from "../lib/session";
 import { Callout, Confirm, Field, SelectField } from "./ui";
+import { Fold } from "./Fold";
 import { MailProviderHint } from "./MailProviderHint";
 import { t, tx } from "../lib/i18n";
 
@@ -104,12 +105,9 @@ export function MailServer() {
   const set = (patch: Partial<Smtp>) => setForm((f) => ({ ...f, ...patch }));
 
   return (
-    <section className="panel stack-sm">
+    <Fold id="mail-server" icon={<Mail size={20} />} title={t("E-mail (SMTP)")} className="stack-sm">
       <div className="panel-head">
         <div>
-          <h2>
-            <Mail size={20} aria-hidden /> {t("E-mail (SMTP)")}
-          </h2>
           <p>{t("The mail server xBNC uses to send notifications, password reset links and test e-mails. Only sending is needed (SMTP); POP3 and IMAP are not used.")}</p>
         </div>
       </div>
@@ -181,6 +179,6 @@ export function MailServer() {
           <p>{data.file ? t("The mail server saved here is deleted and xBNC uses the [smtp] section of xbnc.toml again.") : t("Without a mail server, e-mail notifications and password reset links stop working.")}</p>
         </Confirm>
       )}
-    </section>
+    </Fold>
   );
 }

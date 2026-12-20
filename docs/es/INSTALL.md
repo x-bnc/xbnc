@@ -1,6 +1,6 @@
 # Instalación y primeros pasos
 
-*Parte de la documentación de xBNC 1.1.7. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.8. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Instalación](#install)
 - [Guía paso a paso para principiantes](#beginner-guide)
@@ -34,20 +34,27 @@ cd xbnc
 sudo ./scripts/install.sh
 ```
 
-Eso es todo. Cuando el clon es exactamente una versión publicada (por ejemplo `git clone --branch v1.1.7 …`, o `main` justo después de una versión) y no tiene cambios locales, el instalador descarga de GitHub Releases el programa ya compilado de esa versión, comprobado con su `SHA256SUMS`, y no se compila nada. Si no, lo compila en tu servidor: instala las herramientas de compilación y Rust, compila xBNC (varios minutos; más en un VPS pequeño) y lo instala. Si nunca has montado un servidor, sigue la [guía paso a paso](#beginner-guide).
+Eso es todo. Cuando el clon es exactamente una versión publicada (por ejemplo `git clone --branch v1.1.8 …`, o `main` justo después de una versión) y no tiene cambios locales, el instalador descarga de GitHub Releases el programa ya compilado de esa versión, comprobado con su `SHA256SUMS`, y no se compila nada. Si no, lo compila en tu servidor: instala las herramientas de compilación y Rust, compila xBNC (varios minutos; más en un VPS pequeño) y lo instala. Si nunca has montado un servidor, sigue la [guía paso a paso](#beginner-guide).
 
 <a id="install-zip"></a>
 
 ### Con el .zip de una versión
 
-Cada versión estable publicada en [GitHub Releases](https://github.com/x-bnc/xbnc/releases) tiene también un `.zip` con el programa ya compilado para PC y servidores de 64 bits (x86\_64, lo normal en un VPS) y para ARM de 64 bits (aarch64: Raspberry Pi 3, 4, 5 y Zero 2 con el sistema de 64 bits, VPS ARM), en `bin/` y comprobado con `bin/SHA256SUMS`. Funciona en cualquier distribución de 2019 en adelante (glibc 2.28 o posterior) y no hay que compilar nada:
+Cada versión estable publicada en [GitHub Releases](https://github.com/x-bnc/xbnc/releases) tiene un `.zip`, y GitHub compila a partir de la etiqueta de la versión el programa para PC y servidores de 64 bits (x86\_64, lo normal en un VPS) y para ARM de 64 bits (aarch64: Raspberry Pi 3, 4, 5 y Zero 2 con el sistema de 64 bits, VPS ARM). El .zip trae las sumas de comprobación de esos programas en `bin/SHA256SUMS`: el instalador descarga de la versión el de tu máquina y solo lo usa si coincide. Funciona en cualquier distribución de 2019 en adelante (glibc 2.28 o posterior) y no hay que compilar nada:
 
 ```sh
-unzip xbnc-1.1.7.zip && cd xbnc
+unzip xbnc-1.1.8.zip && cd xbnc
 sudo ./scripts/install.sh
 ```
 
 > El .zip solo existe cuando se ha publicado una versión estable en Releases. `git clone` funciona siempre: en una versión publicada descarga el mismo programa ya compilado, y en cualquier otro commit lo compila.
+
+Para comprobar que una descarga viene del repositorio de xBNC, compárala con el `SHA256SUMS` de la versión y, con la herramienta de GitHub, su atestación de compilación (demuestra que GitHub la construyó a partir de la etiqueta):
+
+```sh
+sha256sum -c SHA256SUMS --ignore-missing
+gh attestation verify xbnc-1.1.8.zip --repo x-bnc/xbnc
+```
 
 ### Las preguntas del instalador
 
@@ -91,15 +98,16 @@ Abre el panel, escribe el código y crea el primer administrador (será superadm
 ### Qué hace el instalador
 
 1. Hace las preguntas de arriba y, si usas dominio, comprueba que el DNS apunta a esta máquina y te dice qué puertos tienes que abrir en el router.
-2. Busca el programa: el ya compilado para esta máquina en `bin/` (solo en el .zip de una versión, y solo si es de la versión que se instala), comprobado con `bin/SHA256SUMS`; uno compilado aquí con este mismo código; el ya compilado de la versión descargado de GitHub (un clon limpio de una versión publicada); o lo compila (ver más abajo).
+2. Busca el programa: con el .zip de una versión, el ya compilado para esta máquina, descargado de esa versión y usado solo si coincide con `bin/SHA256SUMS` del .zip (se guarda en `/var/cache/xbnc`); uno compilado aquí con este mismo código; el ya compilado de la versión descargado de GitHub (un clon limpio de una versión publicada); o lo compila (ver más abajo).
 3. Instala lo que necesita con el gestor de paquetes del sistema: `ca-certificates` y `openssl`, además de `certbot` con Let's Encrypt y `nginx` con `--nginx`.
 4. Crea el usuario del sistema `xbnc`, sin privilegios, y las carpetas con sus permisos.
 5. Instala el binario en `/usr/local/bin/xbncd` y la documentación en `/usr/local/share/doc/xbnc`.
-6. Crea el certificado: propio para 10 años, para la IP (o el dominio) y las demás direcciones de la máquina, o de Let's Encrypt con renovación automática. Cada renovación copia el certificado nuevo, reinicia xBNC y recarga Nginx si lo usa.
-7. Escribe `/etc/xbnc/xbnc.toml` con la versión en la cabecera, crea la base de datos y la clave secreta.
-8. Con `--nginx`, configura Nginx: redirección del puerto 80, el panel en el 443, WebSockets y subida de plugins y copias de seguridad.
-9. Abre los puertos en ufw o firewalld: el puerto IRC, el del panel cuando es otro distinto, el rango de DCC (50000-50100) y el 80 y el 443 cuando hacen falta. Con ufw, el 6667 solo se abre a las redes privadas.
-10. Instala el servicio de systemd con medidas de aislamiento (`ProtectSystem=strict`, `NoNewPrivileges`, sin capacidades, filtro de llamadas al sistema) y lo arranca. Arranca solo en cada inicio del sistema y se reinicia si falla.
+6. Instala el servicio y el ayudante que permite al panel instalar versiones nuevas (`xbnc-update.path` y `xbnc-update.service`, ver [Actualizar desde el panel](ADMINISTRATION.md#updates)).
+7. Crea el certificado: propio para 10 años, para la IP (o el dominio) y las demás direcciones de la máquina, o de Let's Encrypt con renovación automática. Cada renovación copia el certificado nuevo, reinicia xBNC y recarga Nginx si lo usa.
+8. Escribe `/etc/xbnc/xbnc.toml` con la versión en la cabecera, crea la base de datos y la clave secreta.
+9. Con `--nginx`, configura Nginx: redirección del puerto 80, el panel en el 443, WebSockets y subida de plugins y copias de seguridad.
+10. Abre los puertos en ufw o firewalld: el puerto IRC, el del panel cuando es otro distinto, el rango de DCC (50000-50100) y el 80 y el 443 cuando hacen falta. Con ufw, el 6667 solo se abre a las redes privadas.
+11. Instala el servicio de systemd con medidas de aislamiento (`ProtectSystem=strict`, `NoNewPrivileges`, sin capacidades, filtro de llamadas al sistema) y lo arranca. Arranca solo en cada inicio del sistema y se reinicia si falla.
 
 ### Opciones del instalador
 
@@ -330,7 +338,9 @@ unzip ~/xbnc-VERSION-NUEVA.zip && cd xbnc
 sudo ./scripts/update.sh
 ```
 
-`update.sh` toma el programa nuevo igual que el instalador (el que corresponde al código: el ya compilado, uno compilado aquí con este mismo código, o lo vuelve a compilar si el código es más nuevo; `--build` obliga a compilar), lo comprueba junto con la configuración, hace una copia de seguridad, para el servicio, cambia el binario y lo arranca. Si no arranca, vuelve al binario anterior **y** a la base de datos de antes de actualizar (un binario nuevo puede haber actualizado el esquema, y uno antiguo se niega a abrir un esquema más nuevo). Nunca se actualiza nada solo. Con `--binary RUTA` instala otro binario, y con `--no-ident` deja los ident (oidentd) como están.
+`update.sh` toma el programa nuevo igual que el instalador (el que corresponde al código: el ya compilado, uno compilado aquí con este mismo código, o lo vuelve a compilar si el código es más nuevo; `--build` obliga a compilar), lo comprueba junto con la configuración, hace una copia de seguridad, para el servicio, cambia el binario y lo arranca. Si no arranca, vuelve al binario anterior **y** a la base de datos de antes de actualizar (un binario nuevo puede haber actualizado el esquema, y uno antiguo se niega a abrir un esquema más nuevo). Nunca se actualiza nada solo. Con `--binary RUTA` instala otro binario, y con `--no-ident` deja los ident (oidentd) como están. También instala (o renueva) el ayudante que permite al panel instalar por sí mismo las versiones siguientes.
+
+Desde la 1.1.8 hay una forma más fácil: *Ajustes → Actualizaciones → Actualizar ahora* (ver [Actualizar desde el panel](ADMINISTRATION.md#updates)). El panel muestra además la orden correcta según cómo se instaló xBNC, y los administradores reciben un aviso cuando se publica una versión nueva.
 
 Si además quieres rehacer la configuración (por ejemplo, para pasar a dominio), ejecuta después `sudo ./scripts/install.sh --reconfigure`.
 
@@ -525,7 +535,8 @@ La carpeta `scripts/` del código tiene todo lo necesario para instalar y cuidar
 | `restore.sh` | Restaura una copia hecha con backup.sh. Antes de sustituir nada guarda la base de datos y la clave actuales como `*.pre-restore-FECHA`. | `sudo ./scripts/restore.sh FICHERO [--with-config] [--yes]`<br>`--with-config` restaura también `/etc/xbnc`. |
 | `uninstall.sh` | Quita el servicio y el programa. Por defecto conserva la configuración y los datos, por si vuelves a instalar. | `sudo ./scripts/uninstall.sh`<br>`--purge` borra también la configuración, los datos y el usuario xbnc, después de pedirte que escribas `delete` (`--purge --yes` no pregunta). Las copias de /var/backups/xbnc se conservan. |
 | `prereqs.sh` | Instala lo necesario para compilar: el compilador de C, make, pkg-config, curl y Rust. El instalador y update.sh lo ejecutan solos cuando tienen que compilar. | `./scripts/prereqs.sh --check` solo dice lo que falta.<br>`sudo ./scripts/prereqs.sh` lo instala. |
-| `binary.sh` | Busca el programa que instalar (el ya compilado de `bin/` del .zip) o lo compila, y antes comprueba la memoria y el disco. Forma parte de install.sh y update.sh. | No se ejecuta a mano. |
+| `binary.sh` | Busca el programa que instalar (el ya compilado de la versión, comprobado con `bin/SHA256SUMS` del .zip) o lo compila, y antes comprueba la memoria y el disco. Forma parte de install.sh y update.sh. | No se ejecuta a mano. |
+| `update-helper.sh` | Instala el ayudante que permite al panel instalar versiones nuevas (`xbnc-update.path` y `xbnc-update.service`). Forma parte de install.sh y update.sh. | No se ejecuta a mano. |
 | `i18n.sh` | Carga los textos del instalador desde los ficheros de idioma de `locales/`, para que los scripts hablen tu idioma. Forma parte de los demás scripts. | No se ejecuta a mano. |
 
 > Las copias de seguridad contienen la clave secreta y la configuración con credenciales. No las compartas ni las dejes en una carpeta pública.

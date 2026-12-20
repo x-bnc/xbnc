@@ -22,9 +22,9 @@ done
 [[ $EUID -eq 0 ]] || { echo "Run as root (sudo)." >&2; exit 1; }
 
 if systemctl list-unit-files xbnc.service >/dev/null 2>&1; then
-    systemctl disable --now xbnc 2>/dev/null || true
+    systemctl disable --now xbnc xbnc-update.path 2>/dev/null || true
 fi
-rm -f /etc/systemd/system/xbnc.service
+rm -f /etc/systemd/system/xbnc.service /etc/systemd/system/xbnc-update.path /etc/systemd/system/xbnc-update.service
 systemctl daemon-reload || true
 rm -f /usr/local/bin/xbncd /usr/local/bin/xbncd.prev
 rm -rf /usr/local/share/doc/xbnc

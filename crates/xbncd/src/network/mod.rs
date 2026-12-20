@@ -37,6 +37,7 @@ macro_rules! tr {
     };
 }
 
+pub(crate) mod connect;
 mod dcc;
 mod extra;
 mod mods;
@@ -570,46 +571,44 @@ async fn writer_task(ctx: Arc<Ctx>, w: WriteHalf<BoxStream>, mut rx: mpsc::Recei
     let _ = sink.close().await;
 }
 
+/// The connection to the server: TCP to the first address that answers
+/// (see [`connect`]), then TLS within [`CONNECT_TIMEOUT`]. Also returns the
+/// local address used and whether it went through the other family of the
+/// bind host.
 async fn open_stream(
     ctx: &Ctx,
     net: &Network,
     tls_cfg: Option<Arc<rustls::ClientConfig>>,
-    bind: &[std::net::IpAddr],
-    internal_ok: bool,
-) -> anyhow::Result<(BoxStream, Option<std::net::IpAddr>)> {
-    let (tcp, ident) = match bind {
-        [] if !ctx.ident.enabled() && internal_ok => (
-            TcpStream::connect((net.host.as_str(), net.port)).await?,
-            None,
-        ),
-        _ => {
-            let (s, g) = connect_from(
-                &ctx.ident,
-                &net.username,
-                bind,
-                &net.host,
-                net.port,
-                internal_ok,
-            )
-            .await?;
-            (s, Some(g))
-        }
-    };
-    tcp.set_nodelay(true)?;
-    let local = tcp.local_addr().ok().map(|a| a.ip());
+    plan: &connect::Plan<'_>,
+) -> anyhow::Result<(
+    BoxStream,
+    Option<std::net::IpAddr>,
+    Option<std::net::SocketAddr>,
+)> {
+    let c = connect::connect(&ctx.ident, &net.username, &net.host, net.port, plan).await?;
+    let fallback = c.fallback.then_some(c.remote);
+    c.stream.set_nodelay(true)?;
+    let local = c.local;
     // The oidentd rule lives as long as the connection.
     let tcp = WithIdent {
-        inner: tcp,
-        _ident: ident,
+        inner: c.stream,
+        _ident: Some(c.ident),
     };
     if !net.tls {
-        return Ok((Box::new(tcp), local));
+        return Ok((Box::new(tcp), local, fallback));
     }
     let cfg = tls_cfg.unwrap_or_else(|| ctx.tls_client.clone());
     let connector = tokio_rustls::TlsConnector::from(cfg);
     let name = rustls_pki_types::ServerName::try_from(net.host.clone())?;
-    let tls = connector.connect(name, tcp).await?;
-    Ok((Box::new(tls), local))
+    let tls = match tokio::time::timeout(CONNECT_TIMEOUT, connector.connect(name, tcp)).await {
+        Ok(r) => r.map_err(|e| anyhow::anyhow!("TLS with {}: {e}", c.remote))?,
+        Err(_) => anyhow::bail!(
+            "TLS with {}: no answer in {} s",
+            c.remote,
+            CONNECT_TIMEOUT.as_secs()
+        ),
+    };
+    Ok((Box::new(tls), local, fallback))
 }
 
 /// The local addresses of this server that a bind host stands for: the
@@ -709,6 +708,54 @@ pub(crate) async fn host_is_internal(host: &str, port: u16) -> bool {
 pub(crate) const INTERNAL_REFUSED: &str =
     "internal address: only an administrator can connect a network to this machine or its local network";
 
+/// When a bind host and a server have no IP family in common (an IPv6-only
+/// local address and an IPv4-only server, say): the families of each, as
+/// "IPv4", "IPv6" or "IPv4 and IPv6". `None` when they share one, or when
+/// either cannot be resolved now.
+pub(crate) async fn bind_family_mismatch(
+    bind: &str,
+    host: &str,
+    port: u16,
+) -> Option<(String, String)> {
+    let local = resolve_bind(bind).await.ok()?.local;
+    let server: Vec<std::net::IpAddr> = tokio::time::timeout(
+        Duration::from_secs(5),
+        tokio::net::lookup_host((host, port)),
+    )
+    .await
+    .ok()?
+    .ok()?
+    .map(|a| a.ip())
+    .collect();
+    family_mismatch(&local, &server)
+}
+
+/// The families of a local address and of a server when they share none.
+pub(crate) fn family_mismatch(
+    local: &[std::net::IpAddr],
+    server: &[std::net::IpAddr],
+) -> Option<(String, String)> {
+    if local.is_empty() || server.is_empty() {
+        return None;
+    }
+    let fams = |ips: &[std::net::IpAddr]| {
+        let v4 = ips.iter().any(|i| i.is_ipv4());
+        let v6 = ips.iter().any(|i| i.is_ipv6());
+        (v4, v6)
+    };
+    let (l4, l6) = fams(local);
+    let (s4, s6) = fams(server);
+    if (l4 && s4) || (l6 && s6) {
+        return None;
+    }
+    let name = |(v4, v6): (bool, bool)| match (v4, v6) {
+        (true, true) => "IPv4 and IPv6",
+        (true, false) => "IPv4",
+        _ => "IPv6",
+    };
+    Some((name((l4, l6)).into(), name((s4, s6)).into()))
+}
+
 /// What a bind host typed by a user (`*status setbindhost`, the panel)
 /// turns out to be.
 #[derive(Debug, PartialEq, Eq)]
@@ -741,73 +788,6 @@ pub(crate) async fn check_bind_host(value: &str) -> BindCheck {
             BindCheck::NotLocal(format!("{v} ({})", ips.join(", ")))
         }
         Err(_) => BindCheck::Unresolvable(v),
-    }
-}
-
-/// Connects from a chosen local address (`*status setbindhost`), to the
-/// server addresses of the same family, or from any address when `ips` is
-/// empty. With a host name there may be one IPv4 and one IPv6 address: each
-/// server address uses the one of its family. The socket is bound before it
-/// connects, so its local port is known and the oidentd rule (`[ident]`) is
-/// in place before the server asks.
-async fn connect_from(
-    ident: &crate::ident::IdentFile,
-    username: &str,
-    ips: &[std::net::IpAddr],
-    host: &str,
-    port: u16,
-    internal_ok: bool,
-) -> anyhow::Result<(TcpStream, crate::ident::IdentGuard)> {
-    let mut last = None;
-    let mut refused = false;
-    for addr in tokio::net::lookup_host((host, port)).await? {
-        // Each address is checked as resolved now and connected to as is,
-        // so a name cannot point elsewhere between the check and the use.
-        if !internal_ok && crate::dcc::is_internal(addr.ip()) {
-            refused = true;
-            continue;
-        }
-        let ip = ips
-            .iter()
-            .copied()
-            .find(|ip| ip.is_ipv4() == addr.is_ipv4());
-        if !ips.is_empty() && ip.is_none() {
-            continue;
-        }
-        let sock = if addr.is_ipv4() {
-            tokio::net::TcpSocket::new_v4()?
-        } else {
-            tokio::net::TcpSocket::new_v6()?
-        };
-        let from = ip.unwrap_or(if addr.is_ipv4() {
-            std::net::Ipv4Addr::UNSPECIFIED.into()
-        } else {
-            std::net::Ipv6Addr::UNSPECIFIED.into()
-        });
-        if let Err(e) = sock.bind(std::net::SocketAddr::new(from, 0)) {
-            if ip.is_some() {
-                anyhow::bail!("cannot use the local address {from}: {e}");
-            }
-            last = Some(e);
-            continue;
-        }
-        let guard = ident.register(sock.local_addr()?.port(), username);
-        match sock.connect(addr).await {
-            Ok(s) => return Ok((s, guard)),
-            Err(e) => last = Some(e),
-        }
-    }
-    match (last, ips) {
-        (Some(e), _) => Err(e.into()),
-        (None, _) if refused => anyhow::bail!("{host}: {INTERNAL_REFUSED}"),
-        (None, []) => anyhow::bail!("{host} has no address"),
-        (None, [ip]) => anyhow::bail!(
-            "{host} has no {} address for the local address {ip}",
-            if ip.is_ipv4() { "IPv4" } else { "IPv6" }
-        ),
-        (None, _) => {
-            anyhow::bail!("{host} has no address of the families of the local addresses")
-        }
     }
 }
 
@@ -1302,22 +1282,28 @@ impl NetActor {
         info!(user = %self.owner, network = %self.net.name, host = %self.net.host,
               port = self.net.port, tls = self.net.tls, client_cert, server = idx + 1,
               servers = total, bind = ?bind, "connecting");
-        let result = tokio::time::timeout(
-            CONNECT_TIMEOUT,
-            open_stream(&self.ctx, &self.net, tls_cfg.clone(), &bind, internal_ok),
-        )
-        .await;
-        let stream = match result {
-            Ok(Ok((s, local))) => {
+        let plan = connect::Plan {
+            bind: &bind,
+            internal_ok,
+            other_family: !self.opts.bind_only,
+            attempt_timeout: connect::ATTEMPT_TIMEOUT,
+            total_timeout: connect::TOTAL_TIMEOUT,
+        };
+        // Each address has its own time limit inside; TLS has its own too.
+        let stream = match open_stream(&self.ctx, &self.net, tls_cfg.clone(), &plan).await {
+            Ok((s, local, fallback)) => {
                 self.upstream_local = local;
+                if let Some(remote) = fallback {
+                    info!(user = %self.owner, network = %self.net.name, %remote, bind = ?bind,
+                          "connected through the other family: the bind host's own did not answer");
+                    let local = local.map(|l| l.to_string()).unwrap_or_default();
+                    let t = self.t("st.bind_fallback_used", &[&remote.to_string(), &local]);
+                    self.notice_all(&t);
+                }
                 s
             }
-            Ok(Err(e)) => {
+            Err(e) => {
                 self.connection_failed(&format!("connection failed: {e}"));
-                return;
-            }
-            Err(_) => {
-                self.connection_failed("connection timed out");
                 return;
             }
         };

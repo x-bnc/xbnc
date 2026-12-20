@@ -77,6 +77,10 @@ systemctl start xbnc
 sleep 3
 if systemctl is-active --quiet xbnc; then
     say upd_complete "$NEW_VERSION"
+    # From now on the panel can install new versions by itself.
+    # shellcheck source=scripts/update-helper.sh
+    . "$SRC_DIR/scripts/update-helper.sh"
+    xbnc_install_update_helper || note 2 upd_helper_failed
     # Each network answers ident queries with its own user name: ident.sh
     # installs oidentd if it is missing, or sets up the one already there.
     # A failure here does not undo the update (xBNC works without it).

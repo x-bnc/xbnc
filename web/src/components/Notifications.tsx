@@ -1,10 +1,11 @@
 import { MailProviderHint } from "./MailProviderHint";
 import { useEffect, useState } from "react";
-import { BellRing, Smartphone, Trash2 } from "lucide-react";
+import { BellRing, Globe, Mail, MessageCircle, Send, Smartphone, Trash2, Webhook } from "lucide-react";
 import { api, errorText } from "../lib/api";
 import { useToast } from "../lib/toast";
 import { formatDate } from "../lib/format";
 import { Callout, Field, SelectField, Switch } from "./ui";
+import { Fold } from "./Fold";
 import { t } from "../lib/i18n";
 
 interface NotifySettings {
@@ -200,15 +201,8 @@ export function Notifications() {
   };
 
   return (
-    <section className="panel stack">
-      <div className="panel-head">
-        <div>
-          <h2>
-            <BellRing size={20} aria-hidden /> {t("Notifications")}
-          </h2>
-          <p>{t("Tells you about mentions, your keywords and private messages while you are not connected: on your phone, by Telegram, WhatsApp, Discord, e-mail or a web address of your own.")}</p>
-        </div>
-      </div>
+    <Fold id="notifications" icon={<BellRing size={20} />} title={t("Notifications")} summary={s.enabled ? t("On") : t("Off")} className="stack">
+      <p className="muted">{t("Tells you about mentions, your keywords and private messages while you are not connected: on your phone, by Telegram, WhatsApp, Discord, e-mail or a web address of your own.")}</p>
       {error && <Callout kind="bad">{error}</Callout>}
       <Switch checked={s.enabled} onChange={(v) => set("enabled", v)} label={t("Turn on notifications")} />
       <div className="stack-sm" style={{ opacity: s.enabled ? 1 : 0.55 }}>
@@ -273,131 +267,139 @@ export function Notifications() {
         </div>
       </div>
 
-      <h3>
-        <Smartphone size={18} aria-hidden /> {t("On your phone or computer")}
-      </h3>
-      <Switch checked={s.push} onChange={(v) => set("push", v)} label={t("Browser notifications on the devices turned on")} />
-      {pushSupported ? (
-        <div className="row">
-          <button className="btn" onClick={enablePush} disabled={busy || Boolean(thisDevice)}>
-            {thisDevice ? t("This device already gets notifications") : t("Turn on for this device")}
-          </button>
-        </div>
-      ) : (
-        <p className="small muted">{t("This browser does not support notifications, or the panel is not opened over https. On a phone, add the panel to the home screen and open it from there.")}</p>
-      )}
-      {devices.length > 0 && (
-        <ul className="stack-sm" style={{ listStyle: "none", padding: 0 }}>
-          {devices.map((d) => (
-            <li key={d.endpoint} className="row" style={{ justifyContent: "space-between" }}>
-              <span>
-                {d.label || t("Device")} <span className="small faint">· {formatDate(d.created_at)}{d.endpoint === thisDevice ? ` · ${t("this one")}` : ""}</span>
-              </span>
-              <button className="icon-btn" onClick={() => removeDevice(d)} aria-label={t("Remove")}>
-                <Trash2 size={16} />
+      <div className="folds">
+        <Fold sub id="notify-device" icon={<Smartphone size={18} />} title={t("On your phone or computer")} summary={s.push && devices.length > 0 ? t("Set up") : undefined} className="stack-sm">
+          <Switch checked={s.push} onChange={(v) => set("push", v)} label={t("Browser notifications on the devices turned on")} />
+          {pushSupported ? (
+            <div className="row">
+              <button className="btn" onClick={enablePush} disabled={busy || Boolean(thisDevice)}>
+                {thisDevice ? t("This device already gets notifications") : t("Turn on for this device")}
               </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <h3>{t("Telegram")}</h3>
-      <p className="small muted">{t("Create a bot with @BotFather, write to it once and enter its token and your chat id here (@userinfobot tells you).")}</p>
-      <div className="grid-2">
-        <Field
-          label={t("Bot token")}
-          type="password"
-          value={tgSaved && s.telegram_token === tgSaved ? "" : s.telegram_token}
-          onChange={(e) => set("telegram_token", e.target.value.trim() || tgSaved)}
-          placeholder={tgSaved}
-          autoComplete="off"
-          mono
-          hint={
-            tgSaved ? (
-              <>
-                {t("Saved (ends in {tail}). Leave it empty to keep it, or paste a new one.", { tail: tgSaved.slice(1) })}{" "}
-                <button type="button" className="btn-link" onClick={() => setS({ ...s, telegram_token: "", telegram_chat: "" })}>
-                  {t("Remove")}
-                </button>
-              </>
-            ) : undefined
-          }
-        />
-        <Field label={t("Chat id")} value={s.telegram_chat} onChange={(e) => set("telegram_chat", e.target.value)} autoComplete="off" mono />
-      </div>
-      <h3>WhatsApp</h3>
-      <p className="small muted">{t("Uses Meta's official WhatsApp Cloud API: create an app at developers.facebook.com, add WhatsApp and copy the access token and the phone number id. Outside 24 hours after your last message to that number, WhatsApp only delivers approved templates.")}</p>
-      <div className="grid-2">
-        <Field
-          label={t("Access token")}
-          type="password"
-          value={s.whatsapp_token === "…" ? "" : s.whatsapp_token}
-          onChange={(e) => set("whatsapp_token", e.target.value || (s.whatsapp_token === "…" ? "…" : ""))}
-          placeholder={s.whatsapp_token === "…" ? "••••••••" : ""}
-          autoComplete="off"
-          hint={s.whatsapp_token === "…" ? t("Saved. Leave it empty to keep it.") : t("Stored encrypted. A permanent token (system user) does not expire.")}
-        />
-        <Field label={t("Phone number id")} value={s.whatsapp_phone_id} onChange={(e) => set("whatsapp_phone_id", e.target.value.trim())} inputMode="numeric" autoComplete="off" mono hint={t("The sender's id, not the number itself.")} />
-        <Field label={t("Your WhatsApp number")} value={s.whatsapp_to} onChange={(e) => set("whatsapp_to", e.target.value.trim())} placeholder="+34600111222" autoComplete="off" mono hint={t("International format, with the country code.")} />
-        <Field label={t("Template (optional)")} value={s.whatsapp_template} onChange={(e) => set("whatsapp_template", e.target.value.trim())} placeholder="xbnc_alert" autoComplete="off" mono hint={t("An approved template with one variable ({{1}}) for the text. Empty: a normal message.")} />
-        {s.whatsapp_template && <Field label={t("Template language")} value={s.whatsapp_lang} onChange={(e) => set("whatsapp_lang", e.target.value.trim())} placeholder="es" autoComplete="off" mono />}
-      </div>
-      <Field label={t("Discord webhook")} value={s.discord_webhook} onChange={(e) => set("discord_webhook", e.target.value)} placeholder="https://discord.com/api/webhooks/…" mono hint={t("In Discord: Channel settings > Integrations > Webhooks.")} />
-      <Field label={t("Your own web address (https)")} value={s.webhook_url} onChange={(e) => set("webhook_url", e.target.value)} placeholder="https://…" mono hint={t("Gets a POST with the notification as JSON.")} />
-      <Field
-        label={t("E-mail")}
-        type="email"
-        value={s.email}
-        onChange={(e) => set("email", e.target.value)}
-        disabled={!emailAvailable && !ownMail && !s.email}
-        hint={emailAvailable || ownMail ? undefined : t("This server has no mail server: an administrator can set one in Settings, or you can use your own below.")}
-      />
-      <Switch
-        checked={ownMail}
-        onChange={(v) => {
-          setOwnMail(v);
-          if (!v) {
-            setS({ ...s, smtp_host: "", smtp_username: "", smtp_password: "", smtp_from: "" });
-            setPwSaved(false);
-          }
-        }}
-        label={t("Send my e-mails through my own mail server")}
-        description={t("For example your e-mail provider's SMTP. Only encrypted connections; the password is stored encrypted.")}
-      />
-      {ownMail && (
-        <>
-        <div className="grid-2">
-          <Field label={t("Server")} value={s.smtp_host} onChange={(e) => set("smtp_host", e.target.value)} placeholder="smtp.example.org" maxLength={253} autoComplete="off" />
-          <SelectField
-            label={t("Security and port")}
-            value={`${s.smtp_security}:${s.smtp_port}`}
-            onChange={(v) => {
-              const [sec, port] = v.split(":");
-              setS({ ...s, smtp_security: sec as NotifySettings["smtp_security"], smtp_port: Number(port) });
-            }}
-            options={[
-              { value: "starttls:587", label: t("STARTTLS, port 587 (the usual one)") },
-              { value: "tls:465", label: t("TLS, port 465") },
-              { value: "starttls:25", label: t("STARTTLS, port 25") },
-              { value: "starttls:2525", label: t("STARTTLS, port 2525") },
-            ]}
-          />
-          <Field label={t("User name")} value={s.smtp_username} onChange={(e) => set("smtp_username", e.target.value)} autoComplete="off" maxLength={200} placeholder="you@example.org" />
+            </div>
+          ) : (
+            <p className="small muted">{t("This browser does not support notifications, or the panel is not opened over https. On a phone, add the panel to the home screen and open it from there.")}</p>
+          )}
+          {devices.length > 0 && (
+            <ul className="stack-sm" style={{ listStyle: "none", padding: 0 }}>
+              {devices.map((d) => (
+                <li key={d.endpoint} className="row" style={{ justifyContent: "space-between" }}>
+                  <span>
+                    {d.label || t("Device")} <span className="small faint">· {formatDate(d.created_at)}{d.endpoint === thisDevice ? ` · ${t("this one")}` : ""}</span>
+                  </span>
+                  <button className="icon-btn" onClick={() => removeDevice(d)} aria-label={t("Remove")}>
+                    <Trash2 size={16} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Fold>
+        <Fold sub id="notify-telegram" icon={<Send size={18} />} title={t("Telegram")} summary={s.telegram_token ? t("Set up") : undefined} className="stack-sm">
+          <p className="small muted">{t("Create a bot with @BotFather, write to it once and enter its token and your chat id here (@userinfobot tells you).")}</p>
+          <div className="grid-2">
+            <Field
+              label={t("Bot token")}
+              type="password"
+              value={tgSaved && s.telegram_token === tgSaved ? "" : s.telegram_token}
+              onChange={(e) => set("telegram_token", e.target.value.trim() || tgSaved)}
+              placeholder={tgSaved}
+              autoComplete="off"
+              mono
+              hint={
+                tgSaved ? (
+                  <>
+                    {t("Saved (ends in {tail}). Leave it empty to keep it, or paste a new one.", { tail: tgSaved.slice(1) })}{" "}
+                    <button type="button" className="btn-link" onClick={() => setS({ ...s, telegram_token: "", telegram_chat: "" })}>
+                      {t("Remove")}
+                    </button>
+                  </>
+                ) : undefined
+              }
+            />
+            <Field label={t("Chat id")} value={s.telegram_chat} onChange={(e) => set("telegram_chat", e.target.value)} autoComplete="off" mono />
+          </div>
+        </Fold>
+        <Fold sub id="notify-whatsapp" icon={<MessageCircle size={18} />} title="WhatsApp" summary={s.whatsapp_token ? t("Set up") : undefined} className="stack-sm">
+          <p className="small muted">{t("Uses Meta's official WhatsApp Cloud API: create an app at developers.facebook.com, add WhatsApp and copy the access token and the phone number id. Outside 24 hours after your last message to that number, WhatsApp only delivers approved templates.")}</p>
+          <div className="grid-2">
+            <Field
+              label={t("Access token")}
+              type="password"
+              value={s.whatsapp_token === "…" ? "" : s.whatsapp_token}
+              onChange={(e) => set("whatsapp_token", e.target.value || (s.whatsapp_token === "…" ? "…" : ""))}
+              placeholder={s.whatsapp_token === "…" ? "••••••••" : ""}
+              autoComplete="off"
+              hint={s.whatsapp_token === "…" ? t("Saved. Leave it empty to keep it.") : t("Stored encrypted. A permanent token (system user) does not expire.")}
+            />
+            <Field label={t("Phone number id")} value={s.whatsapp_phone_id} onChange={(e) => set("whatsapp_phone_id", e.target.value.trim())} inputMode="numeric" autoComplete="off" mono hint={t("The sender's id, not the number itself.")} />
+            <Field label={t("Your WhatsApp number")} value={s.whatsapp_to} onChange={(e) => set("whatsapp_to", e.target.value.trim())} placeholder="+34600111222" autoComplete="off" mono hint={t("International format, with the country code.")} />
+            <Field label={t("Template (optional)")} value={s.whatsapp_template} onChange={(e) => set("whatsapp_template", e.target.value.trim())} placeholder="xbnc_alert" autoComplete="off" mono hint={t("An approved template with one variable ({{1}}) for the text. Empty: a normal message.")} />
+            {s.whatsapp_template && <Field label={t("Template language")} value={s.whatsapp_lang} onChange={(e) => set("whatsapp_lang", e.target.value.trim())} placeholder="es" autoComplete="off" mono />}
+          </div>
+        </Fold>
+        <Fold sub id="notify-discord" icon={<Webhook size={18} />} title="Discord" summary={s.discord_webhook ? t("Set up") : undefined} className="stack-sm">
+          <Field label={t("Discord webhook")} value={s.discord_webhook} onChange={(e) => set("discord_webhook", e.target.value)} placeholder="https://discord.com/api/webhooks/…" mono hint={t("In Discord: Channel settings > Integrations > Webhooks.")} />
+        </Fold>
+        <Fold sub id="notify-email" icon={<Mail size={18} />} title={t("E-mail")} summary={s.email ? t("Set up") : undefined} className="stack-sm">
           <Field
-            label={t("Password")}
-            type="password"
-            value={s.smtp_password === "…" ? "" : s.smtp_password}
-            onChange={(e) => set("smtp_password", e.target.value || (pwSaved ? "…" : ""))}
-            placeholder={pwSaved ? "••••••••" : ""}
-            autoComplete="new-password"
-            maxLength={500}
-            hint={pwSaved ? t("Saved. Leave it empty to keep it.") : t("Many providers ask for an app password here.")}
+            label={t("E-mail")}
+            type="email"
+            value={s.email}
+            onChange={(e) => set("email", e.target.value)}
+            disabled={!emailAvailable && !ownMail && !s.email}
+            hint={emailAvailable || ownMail ? undefined : t("This server has no mail server: an administrator can set one in Settings, or you can use your own below.")}
           />
-          <Field label={t("Sender address")} type="email" value={s.smtp_from} onChange={(e) => set("smtp_from", e.target.value)} maxLength={200} placeholder={s.smtp_username || "you@example.org"} hint={t("Empty: the user name.")} />
-        </div>
-        <MailProviderHint host={s.smtp_host} />
-        </>
-      )}
+          <Switch
+            checked={ownMail}
+            onChange={(v) => {
+              setOwnMail(v);
+              if (!v) {
+                setS({ ...s, smtp_host: "", smtp_username: "", smtp_password: "", smtp_from: "" });
+                setPwSaved(false);
+              }
+            }}
+            label={t("Send my e-mails through my own mail server")}
+            description={t("For example your e-mail provider's SMTP. Only encrypted connections; the password is stored encrypted.")}
+          />
+          {ownMail && (
+            <>
+            <div className="grid-2">
+              <Field label={t("Server")} value={s.smtp_host} onChange={(e) => set("smtp_host", e.target.value)} placeholder="smtp.example.org" maxLength={253} autoComplete="off" />
+              <SelectField
+                label={t("Security and port")}
+                value={`${s.smtp_security}:${s.smtp_port}`}
+                onChange={(v) => {
+                  const [sec, port] = v.split(":");
+                  setS({ ...s, smtp_security: sec as NotifySettings["smtp_security"], smtp_port: Number(port) });
+                }}
+                options={[
+                  { value: "starttls:587", label: t("STARTTLS, port 587 (the usual one)") },
+                  { value: "tls:465", label: t("TLS, port 465") },
+                  { value: "starttls:25", label: t("STARTTLS, port 25") },
+                  { value: "starttls:2525", label: t("STARTTLS, port 2525") },
+                ]}
+              />
+              <Field label={t("User name")} value={s.smtp_username} onChange={(e) => set("smtp_username", e.target.value)} autoComplete="off" maxLength={200} placeholder="you@example.org" />
+              <Field
+                label={t("Password")}
+                type="password"
+                value={s.smtp_password === "…" ? "" : s.smtp_password}
+                onChange={(e) => set("smtp_password", e.target.value || (pwSaved ? "…" : ""))}
+                placeholder={pwSaved ? "••••••••" : ""}
+                autoComplete="new-password"
+                maxLength={500}
+                hint={pwSaved ? t("Saved. Leave it empty to keep it.") : t("Many providers ask for an app password here.")}
+              />
+              <Field label={t("Sender address")} type="email" value={s.smtp_from} onChange={(e) => set("smtp_from", e.target.value)} maxLength={200} placeholder={s.smtp_username || "you@example.org"} hint={t("Empty: the user name.")} />
+            </div>
+            <MailProviderHint host={s.smtp_host} />
+            </>
+          )}
+        </Fold>
+        <Fold sub id="notify-webhook" icon={<Globe size={18} />} title={t("Your own web address")} summary={s.webhook_url ? t("Set up") : undefined} className="stack-sm">
+          <Field label={t("Your own web address (https)")} value={s.webhook_url} onChange={(e) => set("webhook_url", e.target.value)} placeholder="https://…" mono hint={t("Gets a POST with the notification as JSON.")} />
+        </Fold>
+      </div>
       {results && (
         <ul className="stack-sm" style={{ listStyle: "none", padding: 0 }}>
           {results.length === 0 && <li className="small muted">{t("Nothing is configured yet.")}</li>}
@@ -420,6 +422,6 @@ export function Notifications() {
           {t("Save notifications")}
         </button>
       </div>
-    </section>
+    </Fold>
   );
 }

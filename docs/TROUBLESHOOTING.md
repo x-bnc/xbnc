@@ -2,7 +2,7 @@
 
 # Common problems
 
-*Part of the xBNC 1.1.7 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.8 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 Always start with the log and with `*status`: `sudo journalctl -u xbnc -n 100 --no-pager` and, from your client, `/msg *status status`.
 
@@ -12,7 +12,8 @@ Always start with the log and with `*status`: `sudo journalctl -u xbnc -n 100 --
 | --- | --- | --- |
 | “The build failed” and “SIGKILL” or “Killed” in the output | The machine ran out of memory while building (it needs about 2 GB, swap included). | Add swap and run the installer again: sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile |
 | “The ready-made binary does not run on this system” | The system is older than 2019 (glibc older than 2.28). | Nothing to do: the installer builds it by itself. It takes a few minutes. |
-| “Rust could not be installed” | The server cannot reach https://sh.rustup.rs (firewall or proxy). | Allow HTTPS to sh.rustup.rs and static.rust-lang.org, or install Rust by hand and run the installer again. With the .zip of a release, on x86\_64, this step is not needed: the program comes ready-made. |
+| “Rust could not be installed” | The server cannot reach https://sh.rustup.rs (firewall or proxy). | Allow HTTPS to sh.rustup.rs and static.rust-lang.org, or install Rust by hand and run the installer again. With the .zip of a release, on x86\_64 and ARM, this step is not needed: the ready-made program is downloaded. |
+| “The ready-made program of version … could not be downloaded or checked” | The machine cannot reach github.com (firewall or proxy), or the download does not match bin/SHA256SUMS of the .zip. | Allow HTTPS to github.com and \*.githubusercontent.com and run it again; otherwise the installer builds it. A download that does not match is never used. |
 | “about 3 GB of free space are needed” | Not enough disk to build. | Free space, or put the xbnc folder on a disk with more room. |
 | “systemd is required” | The system does not use systemd (Alpine, containers). | Use Docker (see Docker in Installation) or a distribution with systemd. |
 | The service keeps restarting and the log says “cannot listen on 0.0.0.0:PORT” … “Address already in use” | Another program already uses that port (for example an IRC server on the same machine using 6667). The installer checks every port, including 6667 without SSL, but the other program may have started later. | See which program uses it: sudo ss -ltnp \| grep PORT. Then change the port, for example sudo ./scripts/install.sh --reconfigure --plain-port 6668 (or --plain-port off), or stop the other program. |
@@ -42,6 +43,8 @@ Always start with the log and with `*status`: `sudo journalctl -u xbnc -n 100 --
 | --- | --- | --- |
 | \*status: connection failed: … invalid peer certificate | Invalid IRC server certificate (self-signed or expired) or missing root certificates. | sudo apt install ca-certificates; check the host and the TLS port. If the network uses its own certificate, trust it with /msg \*status addfingerprint FINGERPRINT. |
 | \*status: registration timed out | Wrong port (TLS against a port without TLS or the other way round). | Check the network's port and TLS (networks with X or Q often use 6667 without TLS). |
+| \*status: connection failed: irc.example.org: 2001:db8::5: no answer in 10 s; 192.0.2.5: connection refused | xBNC tries every address of the server (up to 8, 10 s each and 45 s in all) and says what happened with each one. “connection refused”: nothing listens on that port, or the server refuses your address. “no answer”: a firewall drops it. “network unreachable”: this machine has no route of that family. | Check the port (some networks use 6660-6669 or 7000 and not 6697) and try another server of the network. With nc: nc -vz ADDRESS PORT from the xBNC machine. |
+| “… not tried: the local address … is not IPv4 and the other family is turned off (bindfallback)” | The network has a bindhost of one family (IPv6, say) and the server only has addresses of the other one. | Clear the bindhost, choose one of the server's family, or turn on /msg \*status bindfallback on. The panel warns about it in Configuration → Local address. |
 | SASL authentication failed | Wrong SASL account or password. | Correct them in the network configuration. |
 | SASL is configured but this server does not offer SASL PLAIN | The network does not support SASL. | Remove SASL and use Services login. |
 | Your host is trying to (re)connect too fast -- throttled | The network slows down repeated reconnections from your IP. | Wait; xBNC waits at least 2 minutes. Do not click Connect several times. |

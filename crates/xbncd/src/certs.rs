@@ -407,16 +407,19 @@ pub async fn probe_server(
         .context("not a valid server name")?;
     let work = async {
         // Resolved once; internal addresses only when allowed, and the
-        // connection goes to the address that was checked.
-        let mut addrs: Vec<std::net::SocketAddr> =
-            tokio::net::lookup_host((host, port)).await?.collect();
-        if !internal_ok {
-            addrs.retain(|a| !crate::dcc::is_internal(a.ip()));
-            if addrs.is_empty() {
-                bail!("{host}: {}", crate::network::INTERNAL_REFUSED);
-            }
-        }
-        let tcp = tokio::net::TcpStream::connect(&addrs[..]).await?;
+        // connection goes to the address that was checked. Each address
+        // has its own time limit, as for the network itself.
+        let plan = crate::network::connect::Plan {
+            bind: &[],
+            internal_ok,
+            other_family: true,
+            attempt_timeout: crate::network::connect::ATTEMPT_TIMEOUT.min(timeout),
+            total_timeout: timeout,
+        };
+        let ident = crate::ident::IdentFile::new(None);
+        let tcp = crate::network::connect::connect(&ident, "", host, port, &plan)
+            .await?
+            .stream;
         tokio_rustls::TlsConnector::from(Arc::new(cfg))
             .connect(name, tcp)
             .await?;

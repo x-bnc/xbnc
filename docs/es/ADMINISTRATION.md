@@ -1,6 +1,6 @@
 # Administración
 
-*Parte de la documentación de xBNC 1.1.7. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.8. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Línea de comandos](#cli)
 - [Alertas y monitorización](#monitoring)
@@ -185,27 +185,45 @@ En `packaging/monitoring/`:
 
 ### Aviso de versiones nuevas
 
-Con `[updates] repository` (o `url`) en `xbnc.toml`, xBNC consulta una vez al día la última versión publicada y avisa en el Inicio y en *Ajustes → Actualizaciones*. Por sí solo no descarga ni instala nada.
+xBNC consulta una vez al día la última versión publicada (en el repositorio oficial, o en el que indiquen `[updates] repository` o `url` de `xbnc.toml`; `check = false` lo apaga) y avisa en el Inicio y en *Ajustes → Actualizaciones*. Por sí solo no descarga ni instala nada.
 
 ### Actualizar
 
 xBNC se instala desde GitHub con `git clone` o desde el .zip de una versión. Para actualizar: `git pull` en la carpeta xbnc y `sudo ./scripts/update.sh`, o descomprimir el nuevo .zip y ejecutar `sudo ./scripts/update.sh` (ver [Instalación](INSTALL.md#install)).
 
-### Actualizar desde el panel (instalaciones con paquete)
+xBNC mira una vez al día si se ha publicado una versión nueva (en el repositorio oficial, o en el de `[updates]`). Cuando la hay, *Ajustes → Actualizaciones* la muestra con sus notas (en inglés o en español, como el panel) y la orden que actualiza esta instalación, y se avisa a los administradores una sola vez por versión: un aviso de `*status` en sus clientes IRC, el webhook de alertas y sus propios avisos (móvil, Telegram, WhatsApp, Discord, correo o dirección web) si los tienen activados.
 
-xBNC incluye también la actualización con un clic para cuando se instala desde paquetes .deb o .rpm firmados. Con `[updates] public_key`, *Ajustes → Actualizaciones* muestra «Actualizar ahora» a los superadministradores. xBNC descarga el paquete y su firma `.sig`, comprueba la firma Ed25519 y lo deja en `/var/lib/xbnc/updates/`. El servicio del sistema `xbnc-update` lo vuelve a comprobar todo como root sin fiarse de esa carpeta (verifica con la clave de `/etc/xbnc/xbnc.toml`, que xBNC no puede cambiar, y rechaza versiones iguales o más antiguas), lo instala con dpkg o rpm y xBNC se reinicia. Un paquete sin firma, firmado con otra clave o modificado no se instala nunca. Sin `public_key`, o sin instalación por paquete, el panel explica cómo actualizar a mano.
+<a id="updating-from-the-panel"></a>
+
+### Actualizar desde el panel
+
+Un superadministrador puede instalar una versión nueva con *Ajustes → Actualizaciones → Actualizar ahora* cuando xBNC se instaló con `scripts/install.sh` (desde la 1.1.8, o después de un `update.sh` a la 1.1.8) o con los paquetes .deb o .rpm. Solo se instalan versiones firmadas con la clave de las versiones: la oficial, que lleva xBNC dentro, o la de `[updates] public_key`.
+
+1. xBNC descarga el `.zip` de la versión (o el paquete) y su firma `.sig`, comprueba la firma Ed25519 y los deja en `/var/lib/xbnc/updates/`.
+2. La unidad del sistema `xbnc-update.path` los ve y arranca `xbnc-update.service`, que ejecuta `xbncd apply-update` como root. No se fía de nada de esa carpeta: copia el fichero fuera, vuelve a comprobar la firma con la clave de `/etc/xbnc/xbnc.toml` (que xBNC no puede cambiar) o la oficial, y rechaza versiones iguales o más antiguas.
+3. Con un .zip, lo descomprime en una carpeta que solo puede leer root y ejecuta su `scripts/update.sh`: copia de seguridad, programa nuevo, reinicio, y vuelta a la versión anterior y a su base de datos si la nueva no arranca. Con un paquete, lo instala con dpkg o rpm.
+4. La página se actualiza sola con la versión nueva, y *Ajustes → Actualizaciones* muestra cómo fue la última actualización.
+
+Un fichero sin firma, firmado con otra clave o modificado no se instala nunca. Desde el panel xBNC nunca compila: en una máquina que no es x86\_64 ni ARM, o si no se puede descargar el programa ya compilado, la actualización se detiene y se actualiza con `update.sh`. Sin clave de las versiones, el panel explica cómo actualizar a mano.
+
+<a id="publishing-releases"></a>
 
 ### Publicar versiones firmadas
 
+Una versión se publica subiendo su etiqueta (`git tag v1.2.3 && git push origin v1.2.3`, con la versión de `Cargo.toml` y su apartado en los dos CHANGELOG). El flujo `.github/workflows/release.yml` construye entonces, a partir de esa etiqueta y en GitHub, los programas para x86\_64 y ARM (glibc 2.28), el `.zip` (`packaging/release-zip.sh`), `SHA256SUMS`, una atestación de procedencia y las notas en inglés y español (`packaging/release-notes.sh`), y publica la versión. Lanzado a mano desde la pestaña *Actions* con «packages», construye además los paquetes .deb y .rpm y la imagen de contenedor.
+
 ```sh
-# Una vez: crear la clave (la privada, secreta; la pública va en [updates] public_key)
+# Una vez: crear la clave. La privada no sale nunca de tu máquina
+# (o del secreto XBNC_RELEASE_KEY del repositorio); la pública se muestra.
 xbncd release keygen --out xbnc-release.key
 
-# En cada versión: firmar los paquetes (escribe FICHERO.sig)
-XBNC_RELEASE_KEY="$(cat xbnc-release.key)" xbncd release sign xbnc_1.0.0_amd64.deb xbnc-1.0.0-1.x86_64.rpm
+# Firmar los ficheros de una versión publicada sin el secreto
+gh release download v1.2.3 --pattern "xbnc-*.zip" --pattern "xbncd-linux-*"
+xbncd release sign --key xbnc-release.key xbnc-1.2.3.zip xbncd-linux-x86_64 xbncd-linux-aarch64
+gh release upload v1.2.3 ./*.sig
 
 # Comprobar
-xbncd release verify --public-key "BASE64..." xbnc_1.0.0_amd64.deb
+xbncd release verify --public-key "BASE64..." xbnc-1.2.3.zip
 ```
 
-El repositorio incluye un flujo que compila y firma paquetes .deb y .rpm y una imagen de contenedor (`.github/workflows/release.yml`). Necesita la clave como secreto del repositorio (`XBNC_RELEASE_KEY`) y la clave pública como variable (`XBNC_RELEASE_PUBLIC_KEY`). xBNC se publica como un .zip con el código fuente (y el programa ya compilado para x86\_64), así que el flujo solo se ejecuta cuando se lanza a mano desde la pestaña *Actions*.
+Con la clave privada como secreto del repositorio `XBNC_RELEASE_KEY` (y la pública como variable `XBNC_RELEASE_PUBLIC_KEY`), el flujo firma la versión solo; sin él, fírmala en tu máquina como arriba. La clave pública de las versiones oficiales va dentro de xBNC; una copia publicada en otro sitio pone la suya en `[updates] public_key`.

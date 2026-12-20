@@ -2,7 +2,7 @@
 
 # IRC commands
 
-*Part of the xBNC 1.1.7 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.8 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 You type them in your client as `/msg *service command`. The answers come in your language.
 
@@ -61,6 +61,7 @@ Unless stated otherwise, any account may use a command. The others say who may: 
 | `clearbindhost` | Use the automatic address for this network.<br>Example: `/msg *status clearbindhost`<br>Administrators only. |
 | `setuserbindhost <IP\|name>` | Default local address for all your networks. An IP address of this server or a host name that points to one. A network's own address (setbindhost) takes priority.<br>Example: `/msg *status setuserbindhost 2001:db8::25`<br>Administrators only. |
 | `clearuserbindhost` | Remove your default local address.<br>Example: `/msg *status clearuserbindhost`<br>Administrators only. |
+| `bindfallback [on\|off]` | Use the other IP family if the local address's cannot connect. With a local address (setbindhost) of one family only, IPv4 or IPv6: when none of the server's addresses of that family answers, xBNC connects over the other family from this server's normal address. On by default. Off: it only ever connects from the local address.<br>Example: `/msg *status bindfallback off`<br>Administrators only. |
 
 #### Channels
 

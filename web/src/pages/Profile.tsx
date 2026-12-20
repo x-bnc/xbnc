@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Camera, Clock, FileDown, KeyRound, Languages, LifeBuoy, ShieldCheck, ShieldOff, StickyNote, Trash2 } from "lucide-react";
+import { BadgeCheck, Camera, Clock, FileDown, KeyRound, Languages, LifeBuoy, Lock, MonitorSmartphone, ShieldCheck, ShieldOff, StickyNote, Trash2 } from "lucide-react";
 import { api, errorText } from "../lib/api";
 import { useMe, useSession } from "../lib/session";
 import { useToast } from "../lib/toast";
@@ -8,6 +8,7 @@ import { Avatar, Callout, Confirm, CopyText, Field, Modal, SelectField } from ".
 import { SessionsTable } from "./Security";
 import { Notifications } from "../components/Notifications";
 import { Passkeys } from "../components/Passkeys";
+import { Fold, FoldGroup } from "../components/Fold";
 import { getLangs, setLang, t, tk, tx } from "../lib/i18n";
 
 export function ProfilePage() {
@@ -25,25 +26,26 @@ export function ProfilePage() {
           </div>
         </div>
       </header>
-      <ProfilePhoto />
-      <Language />
-      <TimeZone />
-      <Notifications />
-      <ChangePassword />
-      <RecoveryEmail />
-      <ClientCerts />
-      <TwoFactor />
-      <Passkeys />
-      <Notes />
-      <ApiTokens />
-      <TestReport />
-      <section className="section">
-        <div>
-          <h2>{t("Where you are signed in")}</h2>
-          <p className="muted" style={{ marginTop: 4 }}>{t("Open panel sessions. Close the ones you do not recognise.")}</p>
+      <FoldGroup scope={`${me.user.id}.profile`}>
+        <div className="fold-list">
+          <ProfilePhoto />
+          <Language />
+          <TimeZone />
+          <Notifications />
+          <ChangePassword />
+          <RecoveryEmail />
+          <ClientCerts />
+          <TwoFactor />
+          <Passkeys />
+          <Notes />
+          <ApiTokens />
+          <TestReport />
+          <Fold id="sessions" icon={<MonitorSmartphone size={20} />} title={t("Where you are signed in")} className="stack-sm">
+            <p className="muted">{t("Open panel sessions. Close the ones you do not recognise.")}</p>
+            <SessionsTable all={false} />
+          </Fold>
         </div>
-        <SessionsTable all={false} />
-      </section>
+      </FoldGroup>
       <p className="small faint">{t("Account created on {date}. xBNC {version}.", { date: formatDate(me.user.created_at), version: me.version })}</p>
     </div>
   );
@@ -111,10 +113,7 @@ function ProfilePhoto() {
     }
   };
   return (
-    <section className="panel stack-sm">
-      <h2 className="row" style={{ gap: 8 }}>
-        <Camera size={20} aria-hidden /> {t("Profile photo")}
-      </h2>
+    <Fold id="photo" icon={<Camera size={20} />} title={t("Profile photo")} className="stack-sm">
       <p className="muted small">
         {t("Shown in the panel to you and to the administrators. It is cropped to a square of 256×256 pixels.")}
       </p>
@@ -139,7 +138,7 @@ function ProfilePhoto() {
           </button>
         )}
       </div>
-    </section>
+    </Fold>
   );
 }
 
@@ -160,10 +159,7 @@ function Language() {
     }
   };
   return (
-    <section className="panel stack-sm">
-      <h2 className="row" style={{ gap: 8 }}>
-        <Languages size={20} aria-hidden /> {t("Language")}
-      </h2>
+    <Fold id="language" icon={<Languages size={20} />} title={t("Language")} className="stack-sm">
       <p className="muted small">{t("For this panel and for xBNC's messages in your IRC client (*status and notices).")}</p>
       <div className="seg" role="radiogroup" aria-label={t("Language")}>
         <button type="button" role="radio" aria-checked={value === ""} className={value === "" ? "on" : ""} onClick={() => change("")}>
@@ -175,7 +171,7 @@ function Language() {
           </button>
         ))}
       </div>
-    </section>
+    </Fold>
   );
 }
 
@@ -203,10 +199,7 @@ function TestReport() {
     }
   };
   return (
-    <section className="panel stack-sm">
-      <h2 className="row" style={{ gap: 8 }}>
-        <FileDown size={20} aria-hidden /> {t("Test report")}
-      </h2>
+    <Fold id="test-report" icon={<FileDown size={20} />} title={t("Test report")} className="stack-sm">
       <p className="muted small">
         {t("A file with what each of your networks supports (capabilities, ISUPPORT, login, active modules) and how xBNC handled it. It contains no passwords, messages, other people's nicks or your devices' IP addresses.")}
       </p>
@@ -215,7 +208,7 @@ function TestReport() {
           {busy ? t("Preparing…") : t("Download report")}
         </button>
       </div>
-    </section>
+    </Fold>
   );
 }
 
@@ -251,10 +244,7 @@ function TimeZone() {
     }
   };
   return (
-    <section className="panel stack-sm">
-      <h2 className="row" style={{ gap: 8 }}>
-        <Clock size={20} aria-hidden /> {t("Time zone")}
-      </h2>
+    <Fold id="time-zone" icon={<Clock size={20} />} title={t("Time zone")} className="stack-sm">
       <p className="muted small">{t("For file logs and scheduled tasks. Empty: UTC.")}</p>
       <form
         className="row"
@@ -287,7 +277,7 @@ function TimeZone() {
           </button>
         )}
       </form>
-    </section>
+    </Fold>
   );
 }
 
@@ -333,10 +323,7 @@ function Notes() {
     }
   };
   return (
-    <section className="panel stack-sm">
-      <h2 className="row" style={{ gap: 8 }}>
-        <StickyNote size={20} aria-hidden /> {t("Notes")}
-      </h2>
+    <Fold id="notes" icon={<StickyNote size={20} />} title={t("Notes")} className="stack-sm">
       <p className="muted small">{t("Quick notes you can also read and write from IRC with /msg *notes.")}</p>
       {error && <Callout kind="bad">{error}</Callout>}
       {notes && notes.length > 0 && (
@@ -363,7 +350,7 @@ function Notes() {
           {t("Save note")}
         </button>
       </form>
-    </section>
+    </Fold>
   );
 }
 
@@ -393,10 +380,9 @@ function ChangePassword() {
     }
   };
   return (
-    <section className="panel">
+    <Fold id="password" icon={<Lock size={20} />} title={t("Password")}>
       <div className="panel-head">
         <div>
-          <h2>{t("Password")}</h2>
           <p>{t("It is the same for the panel and your IRC clients. Changing it closes your other panel sessions.")}</p>
         </div>
       </div>
@@ -411,7 +397,7 @@ function ChangePassword() {
           <button className="btn btn-primary" disabled={busy || mismatch}>{t("Change password")}</button>
         </div>
       </form>
-    </section>
+    </Fold>
   );
 }
 
@@ -466,12 +452,9 @@ function ClientCerts() {
     }
   };
   return (
-    <section className="panel">
+    <Fold id="client-certificates" icon={<BadgeCheck size={20} />} title={t("IRC client certificates")}>
       <div className="panel-head">
         <div>
-          <h2 className="row" style={{ gap: 8 }}>
-            <KeyRound size={20} aria-hidden /> {t("IRC client certificates")}
-          </h2>
           <p>{t("Your IRC client can log in with a certificate instead of the password: add its SHA-256 fingerprint here and connect to the SSL port without a password (or with SASL EXTERNAL).")}</p>
         </div>
       </div>
@@ -508,7 +491,7 @@ function ClientCerts() {
           </button>
         </div>
       </form>
-    </section>
+    </Fold>
   );
 }
 
@@ -547,12 +530,9 @@ function RecoveryEmail() {
   };
   const changed = email.trim() !== saved.email;
   return (
-    <section className="panel">
+    <Fold id="recovery-email" icon={<LifeBuoy size={20} />} title={t("Recovery e-mail")}>
       <div className="panel-head">
         <div>
-          <h2 className="row" style={{ gap: 8 }}>
-            <LifeBuoy size={20} aria-hidden /> {t("Recovery e-mail")}
-          </h2>
           <p>{t("If you forget your password, the sign-in page can send a link to this address to choose a new one. Only you and xBNC see it.")}</p>
           <p>{t("Only the address is written here, never the password of your e-mail.")}</p>
         </div>
@@ -570,7 +550,7 @@ function RecoveryEmail() {
           </button>
         </div>
       </form>
-    </section>
+    </Fold>
   );
 }
 
@@ -619,11 +599,14 @@ function TwoFactor() {
   };
 
   return (
-    <section className="panel">
+    <Fold
+      id="two-step"
+      icon={on ? <ShieldCheck size={20} color="var(--ok)" /> : <ShieldOff size={20} />}
+      title={t("Two-step verification")}
+      summary={on ? t("Turned on") : t("Turned off")}
+    >
       <div className="panel-head">
         <div>
-          <h2 className="row" style={{ gap: 10 }}>
-            {on ? <ShieldCheck color="var(--ok)" /> : <ShieldOff color="var(--ink-3)" />}{" "}{t("Two-step verification")}</h2>
           <p>
             {on
               ? t("On. When you sign in to the panel you will be asked for a code from your authenticator app.")
@@ -677,7 +660,7 @@ function TwoFactor() {
           </form>
         </Modal>
       )}
-    </section>
+    </Fold>
   );
 }
 
@@ -751,10 +734,7 @@ function ApiTokens() {
   };
   const scopeLabel = (s: string) => t(SCOPES.find((x) => x.value === s)?.label ?? s);
   return (
-    <section className="panel stack-sm">
-      <h2 className="row" style={{ gap: 8 }}>
-        <KeyRound size={20} aria-hidden /> {t("API tokens")}
-      </h2>
+    <Fold id="api-tokens" icon={<KeyRound size={20} />} title={t("API tokens")} className="stack-sm">
       <p className="muted small">
         {tx("For scripts, bots and monitoring. Send them in the {header} header. Each token has your account's permissions, limited by its scope.", {
           header: <code>Authorization: Bearer xbnc_…</code>,
@@ -829,6 +809,6 @@ function ApiTokens() {
           {t("Anything using it will stop working immediately.")}
         </Confirm>
       )}
-    </section>
+    </Fold>
   );
 }

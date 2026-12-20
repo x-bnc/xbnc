@@ -53,7 +53,7 @@ function RecoveryHint() {
   return (
     <Callout>
       {t("Add a recovery e-mail so you can choose a new password if you forget it.")}{" "}
-      <Link to="/profile">{t("Add it in Your account")}</Link>
+      <Link to="/profile#recovery-email">{t("Add it in Your account")}</Link>
     </Callout>
   );
 }
@@ -309,7 +309,7 @@ function ActiveAlerts() {
             <strong>{alertText(a)}</strong>{" "}
             <span className="small muted">
               {t("For {time}.", { time: duration(Math.max(0, Math.round((Date.now() - a.since) / 1000))) })}{" "}
-              <Link to="/settings">{t("Adjust alerts")}</Link>
+              <Link to="/settings#alerts">{t("Adjust alerts")}</Link>
             </span>
           </span>
         </Callout>

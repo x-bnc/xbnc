@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Fingerprint, Link2, Trash2 } from "lucide-react";
 import { api, errorText, translate } from "../lib/api";
 import { useToast } from "../lib/toast";
 import { formatDate } from "../lib/format";
 import { passkeysSupported, registerPasskey, wasCancelled } from "../lib/webauthn";
 import { Callout, Confirm, Field } from "./ui";
+import { Fold } from "./Fold";
 import { t } from "../lib/i18n";
 
 interface Passkey {
@@ -22,6 +24,7 @@ interface Identity {
 
 export function Passkeys() {
   const toast = useToast();
+  const navigate = useNavigate();
   const [keys, setKeys] = useState<Passkey[]>([]);
   const [ids, setIds] = useState<Identity[]>([]);
   const [oidc, setOidc] = useState<string | null>(null);
@@ -40,8 +43,12 @@ export function Passkeys() {
     const q = new URLSearchParams(window.location.search);
     if (q.get("sso") === "linked") toast.ok(t("Account linked."));
     const err = q.get("sso_error");
-    if (err) setError(translate(err));
-    if (q.has("sso") || err) window.history.replaceState(null, "", window.location.pathname);
+    if (err) {
+      setError(translate(err));
+      toast.error(translate(err));
+    }
+    // Back from linking an account: open this section and show it.
+    if (q.has("sso") || err) navigate({ pathname: window.location.pathname, hash: "#passkeys" }, { replace: true });
   }, []);
 
   const add = async () => {
@@ -92,12 +99,9 @@ export function Passkeys() {
   };
 
   return (
-    <section className="panel stack-sm">
+    <Fold id="passkeys" icon={<Fingerprint size={20} />} title={t("Passkeys")} className="stack-sm">
       <div className="panel-head">
         <div>
-          <h2>
-            <Fingerprint size={20} aria-hidden /> {t("Passkeys")}
-          </h2>
           <p>{t("Sign in to the panel with your device's fingerprint, face or PIN, without typing your password. Your IRC clients keep using the password.")}</p>
         </div>
       </div>
@@ -166,6 +170,6 @@ export function Passkeys() {
           {t("You will no longer be able to sign in with “{name}”. Delete it from the device too if you will not use it.", { name: removing.label })}
         </Confirm>
       )}
-    </section>
+    </Fold>
   );
 }

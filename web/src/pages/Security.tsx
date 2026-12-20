@@ -250,7 +250,7 @@ export function SecurityPage() {
             {p
               ? t("An IP that fails {max_failures} times within {duration} is blocked for {duration2}, both on IRC and in the panel.", { max_failures: p.max_failures, duration: duration(p.window_seconds), duration2: duration(p.block_seconds) })
               : t("Logins, blocks and administrative activity.")}{" "}
-            {me.permissions.edit_settings && <Link to="/settings">{t("Change the policy")}</Link>}
+            {me.permissions.edit_settings && <Link to="/settings#login-protection">{t("Change the policy")}</Link>}
           </p>
         </div>
         {data && (

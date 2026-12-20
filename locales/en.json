@@ -602,7 +602,17 @@
     "st.name_could_not_be_resolved": "{0} could not be resolved: check the name and its DNS records (A or AAAA).",
     "st.internal_address_refused": "{0} is an internal address (this machine or its local network): only an administrator can connect a network to it.",
     "st.admin_needs_certificate": "This account uses two-step verification: administration commands over IRC need a login with a client certificate (CertFP). Use the web panel, or add a certificate in Your account → IRC client certificates.",
-    "login.account_locked": "Too many failed sign-ins for the account \"{0}\": from this address, try again in {1} minutes. Devices that have signed in to it before can still connect, and so can a client certificate."
+    "login.account_locked": "Too many failed sign-ins for the account \"{0}\": from this address, try again in {1} minutes. Devices that have signed in to it before can still connect, and so can a client certificate.",
+    "help.bindfallback.args": "[on|off]",
+    "help.bindfallback.desc": "Use the other IP family if the local address's cannot connect",
+    "help.bindfallback.detail": "With a local address (setbindhost) of one family only, IPv4 or IPv6: when none of the server's addresses of that family answers, xBNC connects over the other family from this server's normal address. On by default. Off: it only ever connects from the local address.",
+    "help.bindfallback.example": "bindfallback off",
+    "st.bind_fallback_is_on": "The other family is on: if the local address cannot reach the server, xBNC connects over the other family (IPv4 or IPv6) from this server's normal address. Turn it off with bindfallback off.",
+    "st.bind_fallback_is_off": "The other family is off: xBNC only connects from the local address of this network, even if the server cannot be reached that way. Turn it on with bindfallback on.",
+    "st.bind_fallback_used": "Connected to {0} from {1}: the server could not be reached from the local address of this network (its family, IPv4 or IPv6, did not answer). To connect only from the local address: /msg *status bindfallback off",
+    "alert_update": "a new xBNC version is out: {0}",
+    "update_notice_title": "xBNC {0} is out",
+    "update_notice": "A new version of xBNC is out: {0} (this server runs {1}). What changes: {2}"
   },
   "panel": {
     ", identified with SASL as {account}": ", identified with SASL as {account}",
@@ -1121,7 +1131,6 @@
     "New password": "New password",
     "New password for {username}": "New password for {username}",
     "New version available: {latest}.": "New version available: {latest}.",
-    "New version available: {latest}. To update, run {cmd} on the server.": "New version available: {latest}. To update, run {cmd} on the server.",
     "Nick": "Nick",
     "Nick while you are away": "Nick while you are away",
     "NickServ (Anope, Atheme…)": "NickServ (Anope, Atheme…)",
@@ -2069,7 +2078,24 @@
     "{owner} will no longer have this network. It reconnects as {user}/{name}.": "{owner} will no longer have this network. It reconnects as {user}/{name}.",
     "That is an internal address (this machine or its local network): only an administrator can connect a network to it.": "That is an internal address (this machine or its local network): only an administrator can connect a network to it.",
     "Too many failed sign-ins for this account: from this device, try again in {1} minutes. Devices that have signed in to it before can still enter.": "Too many failed sign-ins for this account: from this device, try again in {1} minutes. Devices that have signed in to it before can still enter.",
-    "Too many wrong verification codes for this account: try again in {1} minutes. If you did not try these codes, someone knows your password: change it.": "Too many wrong verification codes for this account: try again in {1} minutes. If you did not try these codes, someone knows your password: change it."
+    "Too many wrong verification codes for this account: try again in {1} minutes. If you did not try these codes, someone knows your password: change it.": "Too many wrong verification codes for this account: try again in {1} minutes. If you did not try these codes, someone knows your password: change it.",
+    "The other family will be used when the local address cannot connect.": "The other family will be used when the local address cannot connect.",
+    "Only the local address will be used to connect.": "Only the local address will be used to connect.",
+    "The local address is {local} and the server only has {server} addresses, so xBNC connects over {server} from this server's normal address.": "The local address is {local} and the server only has {server} addresses, so xBNC connects over {server} from this server's normal address.",
+    "The local address is {local} and the server only has {server} addresses: this network cannot connect. Change the local address, or turn on the other family below.": "The local address is {local} and the server only has {server} addresses: this network cannot connect. Change the local address, or turn on the other family below.",
+    "Use the other family if the local address cannot connect": "Use the other family if the local address cannot connect",
+    "With a local address of only IPv4 or only IPv6: if no server address of that family answers, xBNC connects over the other family from this server's normal address. Off: only from the local address. The same as /msg *status bindfallback.": "With a local address of only IPv4 or only IPv6: if no server address of that family answers, xBNC connects over the other family from this server's normal address. Off: only from the local address. The same as /msg *status bindfallback.",
+    "New version available: {latest}. To update, run on the server:": "New version available: {latest}. To update, run on the server:",
+    "New version available: {latest}. Build it and restart xBNC as you installed it.": "New version available: {latest}. Build it and restart xBNC as you installed it.",
+    "After this update with the command above, the next ones can be installed from this page.": "After this update with the command above, the next ones can be installed from this page.",
+    "xBNC will download the release, check its signature and install it with scripts/update.sh, which makes a backup first and goes back to the current version if the new one does not start. The service will restart: IRC clients reconnect by themselves within a few seconds.": "xBNC will download the release, check its signature and install it with scripts/update.sh, which makes a backup first and goes back to the current version if the new one does not start. The service will restart: IRC clients reconnect by themselves within a few seconds.",
+    "On": "On",
+    "Off": "Off",
+    "Set up": "Set up",
+    "Your own web address": "Your own web address",
+    "Version {latest} is out": "Version {latest} is out",
+    "Turned on": "Turned on",
+    "Turned off": "Turned off"
   },
   "installer": {
     "unknown_option": "Unknown option: {0}",
@@ -2292,6 +2318,8 @@
     "upd_ident_hint": "Idents with oidentd could not be turned on. Try: sudo ./scripts/ident.sh",
     "opt_no_ident": "do not set up idents with oidentd (by default each network answers with its own user name, without the ~; this installs oidentd if it is missing and opens port 113)",
     "opt_no_ident_arg": "",
-    "ident_failed_install_goes_on": "Idents with oidentd could not be set up; xBNC works anyway (networks show the ident with a ~). Try later: sudo ./scripts/ident.sh"
+    "ident_failed_install_goes_on": "Idents with oidentd could not be set up; xBNC works anyway (networks show the ident with a ~). Try later: sudo ./scripts/ident.sh",
+    "upd_helper_failed": "The panel could not be prepared to install new versions by itself; update with scripts/update.sh as usual.",
+    "bin_no_build_from_the_panel": "the ready-made program for this machine could not be downloaded, and the panel does not build xBNC: update with scripts/update.sh"
   }
 }

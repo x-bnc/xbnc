@@ -602,7 +602,17 @@
     "st.name_could_not_be_resolved": "No se pudo resolver {0}: revisa el nombre y sus registros DNS (A o AAAA).",
     "st.internal_address_refused": "{0} es una dirección interna (esta máquina o su red local): solo un administrador puede conectar una red a ella.",
     "st.admin_needs_certificate": "Esta cuenta usa verificación en dos pasos: los comandos de administración por IRC necesitan entrar con un certificado de cliente (CertFP). Usa el panel web, o añade un certificado en Tu cuenta → Certificados del cliente IRC.",
-    "login.account_locked": "Demasiados intentos fallidos en la cuenta «{0}»: desde esta dirección, vuelve a intentarlo dentro de {1} minutos. Los dispositivos que ya entraron antes en ella pueden seguir conectando, y también un certificado de cliente."
+    "login.account_locked": "Demasiados intentos fallidos en la cuenta «{0}»: desde esta dirección, vuelve a intentarlo dentro de {1} minutos. Los dispositivos que ya entraron antes en ella pueden seguir conectando, y también un certificado de cliente.",
+    "help.bindfallback.args": "[on|off]",
+    "help.bindfallback.desc": "Usar la otra familia de IP si la de la dirección de salida no conecta",
+    "help.bindfallback.detail": "Con una dirección de salida (setbindhost) de una sola familia, IPv4 o IPv6: si ninguna dirección del servidor de esa familia responde, xBNC conecta por la otra familia desde la dirección normal de este servidor. Activado por defecto. Desactivado: solo conecta desde la dirección de salida.",
+    "help.bindfallback.example": "bindfallback off",
+    "st.bind_fallback_is_on": "La otra familia está activada: si desde la dirección de salida no se llega al servidor, xBNC conecta por la otra familia (IPv4 o IPv6) desde la dirección normal de este servidor. Para desactivarla: bindfallback off.",
+    "st.bind_fallback_is_off": "La otra familia está desactivada: xBNC solo conecta desde la dirección de salida de esta red, aunque así no se llegue al servidor. Para activarla: bindfallback on.",
+    "st.bind_fallback_used": "Conectado a {0} desde {1}: desde la dirección de salida de esta red no se llegaba al servidor (su familia, IPv4 o IPv6, no respondía). Para conectar solo desde la dirección de salida: /msg *status bindfallback off",
+    "alert_update": "hay una versión nueva de xBNC: {0}",
+    "update_notice_title": "Ya está aquí xBNC {0}",
+    "update_notice": "Hay una versión nueva de xBNC: {0} (este servidor tiene la {1}). Qué cambia: {2}"
   },
   "panel": {
     ", identified with SASL as {account}": ", identificado con SASL como {account}",
@@ -1115,7 +1125,6 @@
     "New password": "Nueva contraseña",
     "New password for {username}": "Nueva contraseña para {username}",
     "New version available: {latest}.": "Versión nueva disponible: {latest}.",
-    "New version available: {latest}. To update, run {cmd} on the server.": "Versión nueva disponible: {latest}. Para actualizar, ejecuta {cmd} en el servidor.",
     "Nick": "Nick",
     "Nick while you are away": "Nick mientras estás ausente",
     "NickServ (Anope, Atheme…)": "NickServ (Anope, Atheme…)",
@@ -2069,7 +2078,24 @@
     "{owner} will no longer have this network. It reconnects as {user}/{name}.": "{owner} dejará de tener esta red. Se reconecta como {user}/{name}.",
     "That is an internal address (this machine or its local network): only an administrator can connect a network to it.": "Es una dirección interna (esta máquina o su red local): solo un administrador puede conectar una red a ella.",
     "Too many failed sign-ins for this account: from this device, try again in {1} minutes. Devices that have signed in to it before can still enter.": "Demasiados intentos fallidos en esta cuenta: desde este dispositivo, vuelve a intentarlo dentro de {1} minutos. Los dispositivos que ya entraron antes en ella pueden seguir entrando.",
-    "Too many wrong verification codes for this account: try again in {1} minutes. If you did not try these codes, someone knows your password: change it.": "Demasiados códigos de verificación incorrectos en esta cuenta: vuelve a intentarlo dentro de {1} minutos. Si no has sido tú, alguien conoce tu contraseña: cámbiala."
+    "Too many wrong verification codes for this account: try again in {1} minutes. If you did not try these codes, someone knows your password: change it.": "Demasiados códigos de verificación incorrectos en esta cuenta: vuelve a intentarlo dentro de {1} minutos. Si no has sido tú, alguien conoce tu contraseña: cámbiala.",
+    "The other family will be used when the local address cannot connect.": "Se usará la otra familia cuando la dirección de salida no pueda conectar.",
+    "Only the local address will be used to connect.": "Solo se usará la dirección de salida para conectar.",
+    "The local address is {local} and the server only has {server} addresses, so xBNC connects over {server} from this server's normal address.": "La dirección de salida es {local} y el servidor solo tiene direcciones {server}, así que xBNC conecta por {server} desde la dirección normal de este servidor.",
+    "The local address is {local} and the server only has {server} addresses: this network cannot connect. Change the local address, or turn on the other family below.": "La dirección de salida es {local} y el servidor solo tiene direcciones {server}: esta red no puede conectar. Cambia la dirección de salida o activa la otra familia aquí debajo.",
+    "Use the other family if the local address cannot connect": "Usar la otra familia si la dirección de salida no conecta",
+    "With a local address of only IPv4 or only IPv6: if no server address of that family answers, xBNC connects over the other family from this server's normal address. Off: only from the local address. The same as /msg *status bindfallback.": "Con una dirección de salida solo IPv4 o solo IPv6: si ninguna dirección del servidor de esa familia responde, xBNC conecta por la otra familia desde la dirección normal de este servidor. Desactivado: solo desde la dirección de salida. Lo mismo que /msg *status bindfallback.",
+    "New version available: {latest}. To update, run on the server:": "Versión nueva disponible: {latest}. Para actualizar, ejecuta en el servidor:",
+    "New version available: {latest}. Build it and restart xBNC as you installed it.": "Versión nueva disponible: {latest}. Compílala y reinicia xBNC como lo instalaste.",
+    "After this update with the command above, the next ones can be installed from this page.": "Después de esta actualización con la orden de arriba, las siguientes se podrán instalar desde esta página.",
+    "xBNC will download the release, check its signature and install it with scripts/update.sh, which makes a backup first and goes back to the current version if the new one does not start. The service will restart: IRC clients reconnect by themselves within a few seconds.": "xBNC descargará la versión, comprobará su firma y la instalará con scripts/update.sh, que antes hace una copia de seguridad y vuelve a la versión actual si la nueva no arranca. El servicio se reiniciará: los clientes de IRC se reconectan solos en unos segundos.",
+    "On": "Activadas",
+    "Off": "Desactivadas",
+    "Set up": "Configurado",
+    "Your own web address": "Tu propia dirección web",
+    "Version {latest} is out": "Ya está la versión {latest}",
+    "Turned on": "Activada",
+    "Turned off": "Desactivada"
   },
   "installer": {
     "unknown_option": "Opción desconocida: {0}",
@@ -2292,6 +2318,8 @@
     "upd_ident_hint": "No se pudieron activar los ident con oidentd. Prueba: sudo ./scripts/ident.sh",
     "opt_no_ident": "no configurar los ident con oidentd (por defecto cada red responde con su propio nombre de usuario, sin la ~; instala oidentd si falta y abre el puerto 113)",
     "opt_no_ident_arg": "",
-    "ident_failed_install_goes_on": "No se pudieron configurar los ident con oidentd; xBNC funciona igualmente (las redes muestran el ident con una ~). Pruébalo más tarde: sudo ./scripts/ident.sh"
+    "ident_failed_install_goes_on": "No se pudieron configurar los ident con oidentd; xBNC funciona igualmente (las redes muestran el ident con una ~). Pruébalo más tarde: sudo ./scripts/ident.sh",
+    "upd_helper_failed": "No se ha podido preparar el panel para instalar versiones nuevas por sí mismo; actualiza con scripts/update.sh como siempre.",
+    "bin_no_build_from_the_panel": "no se ha podido descargar el programa ya hecho para esta máquina, y el panel no compila xBNC: actualiza con scripts/update.sh"
   }
 }

@@ -2,7 +2,7 @@
 
 # Comandos IRC
 
-*Parte de la documentación de xBNC 1.1.7. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.8. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Se escriben desde tu cliente con `/msg *servicio comando`. Las respuestas salen en tu idioma.
 
@@ -61,6 +61,7 @@ Si no se indica otra cosa, el comando lo puede usar cualquier cuenta. Los demás
 | `clearbindhost` | Usar la dirección automática en esta red.<br>Ejemplo: `/msg *status clearbindhost`<br>Solo administradores. |
 | `setuserbindhost <IP\|nombre>` | Dirección local por defecto para todas tus redes. Una dirección IP de este servidor o un nombre que apunte a una. La dirección propia de una red (setbindhost) tiene prioridad.<br>Ejemplo: `/msg *status setuserbindhost 2001:db8::25`<br>Solo administradores. |
 | `clearuserbindhost` | Quitar tu dirección local por defecto.<br>Ejemplo: `/msg *status clearuserbindhost`<br>Solo administradores. |
+| `bindfallback [on\|off]` | Usar la otra familia de IP si la de la dirección de salida no conecta. Con una dirección de salida (setbindhost) de una sola familia, IPv4 o IPv6: si ninguna dirección del servidor de esa familia responde, xBNC conecta por la otra familia desde la dirección normal de este servidor. Activado por defecto. Desactivado: solo conecta desde la dirección de salida.<br>Ejemplo: `/msg *status bindfallback off`<br>Solo administradores. |
 
 #### Canales
 

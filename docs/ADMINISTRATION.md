@@ -1,6 +1,6 @@
 # Administration
 
-*Part of the xBNC 1.1.7 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.8 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Command line](#cli)
 - [Alerts and monitoring](#monitoring)
@@ -186,27 +186,45 @@ In `packaging/monitoring/`:
 
 ### New version notices
 
-With `[updates] repository` (or `url`) in `xbnc.toml`, xBNC checks the latest published version once a day and says so on the Home page and in *Settings → Updates*. On its own it downloads and installs nothing.
+xBNC checks the latest published version once a day (in the official repository, or the one set in `[updates] repository` or `url` of `xbnc.toml`; `check = false` turns it off) and says so on the Home page and in *Settings → Updates*. On its own it downloads and installs nothing.
 
 ### Updating
 
 xBNC is installed from GitHub with `git clone` or from the .zip of a release. To update: `git pull` in the xbnc folder and `sudo ./scripts/update.sh`, or unpack the new .zip and run `sudo ./scripts/update.sh` (see [Installation](INSTALL.md#install)).
 
-### Updating from the panel (package installations)
+xBNC checks once a day whether a new version has been published (in the official repository, or the one in `[updates]`). When there is one, *Settings → Updates* shows it with its notes (in English or Spanish, as the panel) and the command that updates this installation, and the administrators are told once per version: a `*status` notice in their IRC clients, the alert webhook and their own notifications (phone, Telegram, WhatsApp, Discord, e-mail or web address) if they have them on.
 
-xBNC also includes one-click updates for when it is installed from signed .deb or .rpm packages. With `[updates] public_key`, *Settings → Updates* shows “Update now” to superadministrators. xBNC downloads the package and its `.sig` signature, checks the Ed25519 signature and leaves it in `/var/lib/xbnc/updates/`. The system service `xbnc-update` checks everything again as root without trusting that folder (it verifies with the key in `/etc/xbnc/xbnc.toml`, which xBNC cannot change, and refuses equal or older versions), installs it with dpkg or rpm and xBNC restarts. A package without a signature, signed with another key or modified is never installed. Without `public_key`, or without a package installation, the panel explains how to update by hand.
+<a id="updating-from-the-panel"></a>
+
+### Updating from the panel
+
+A superadministrator can install a new version with *Settings → Updates → Update now* when xBNC was installed with `scripts/install.sh` (from 1.1.8 on, or after one `update.sh` to 1.1.8) or from the .deb or .rpm packages. Only versions signed with the release key are installed: the official one built into xBNC, or the one in `[updates] public_key`.
+
+1. xBNC downloads the release `.zip` (or the package) and its `.sig` signature, checks the Ed25519 signature and leaves them in `/var/lib/xbnc/updates/`.
+2. The system unit `xbnc-update.path` sees them and starts `xbnc-update.service`, which runs `xbncd apply-update` as root. It trusts nothing in that folder: it copies the file out, checks the signature again with the key from `/etc/xbnc/xbnc.toml` (which xBNC cannot change) or the official one, and refuses equal or older versions.
+3. With a .zip it unpacks it in a folder only root can read and runs its `scripts/update.sh`: a backup, the new program, a restart, and back to the previous version and its database if the new one does not start. With a package it installs it with dpkg or rpm.
+4. The page refreshes by itself with the new version, and *Settings → Updates* shows how the last update went.
+
+A file without a signature, signed with another key or modified is never installed. From the panel xBNC never builds: on a machine that is not x86\_64 or ARM, or if the ready-made program cannot be downloaded, the update stops and you update with `update.sh`. Without a release key the panel explains how to update by hand.
+
+<a id="publishing-releases"></a>
 
 ### Publishing signed releases
 
+A release is published by pushing its tag (`git tag v1.2.3 && git push origin v1.2.3`, with the version of `Cargo.toml` and its section in both CHANGELOGs). The workflow `.github/workflows/release.yml` then builds, from that tag and on GitHub, the programs for x86\_64 and ARM (glibc 2.28), the `.zip` (`packaging/release-zip.sh`), `SHA256SUMS`, a build provenance attestation and the notes in English and Spanish (`packaging/release-notes.sh`), and publishes the release. Started by hand from the *Actions* tab with “packages”, it also builds the .deb and .rpm packages and the container image.
+
 ```sh
-# Once: create the key (the private one is secret; the public one goes in [updates] public_key)
+# Once: create the key. The private one never leaves your machine
+# (or the repository secret XBNC_RELEASE_KEY); the public one is printed.
 xbncd release keygen --out xbnc-release.key
 
-# For each release: sign the packages (writes FILE.sig)
-XBNC_RELEASE_KEY="$(cat xbnc-release.key)" xbncd release sign xbnc_1.0.0_amd64.deb xbnc-1.0.0-1.x86_64.rpm
+# Sign the files of a release that was published without the secret
+gh release download v1.2.3 --pattern "xbnc-*.zip" --pattern "xbncd-linux-*"
+xbncd release sign --key xbnc-release.key xbnc-1.2.3.zip xbncd-linux-x86_64 xbncd-linux-aarch64
+gh release upload v1.2.3 ./*.sig
 
 # Check
-xbncd release verify --public-key "BASE64..." xbnc_1.0.0_amd64.deb
+xbncd release verify --public-key "BASE64..." xbnc-1.2.3.zip
 ```
 
-The repository includes a workflow that builds and signs .deb and .rpm packages and a container image (`.github/workflows/release.yml`). It needs the key as a repository secret (`XBNC_RELEASE_KEY`) and the public key as a variable (`XBNC_RELEASE_PUBLIC_KEY`). xBNC is published as a source .zip (with the ready-made program for x86\_64), so the workflow only runs when it is started by hand from the *Actions* tab.
+With the private key as the repository secret `XBNC_RELEASE_KEY` (and the public one as the variable `XBNC_RELEASE_PUBLIC_KEY`), the workflow signs the release by itself; without it, sign it on your machine as above. The public key of the official releases is built into xBNC; a copy published elsewhere sets its own in `[updates] public_key`.

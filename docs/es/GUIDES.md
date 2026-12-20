@@ -2,7 +2,7 @@
 
 # Guías para principiantes
 
-*Parte de la documentación de xBNC 1.1.7. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.8. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Guías cortas de lo que más se pregunta, en el orden que funciona. Cada una lleva pocos minutos.
 
@@ -152,6 +152,8 @@ Si tu servidor tiene una dirección IPv6, xBNC puede usarla en los dos sentidos:
 6. **Ident por IPv6.** La red pregunta el ident en la dirección de la que llega la conexión, así que con IPv6 pregunta en `2001:db8::1` puerto 113. oidentd responde por IPv4 e IPv6; abre el puerto TCP 113 también para IPv6 (paso 3). Un `/whois` de tu nick muestra `luis@bnc.example.org`.
 
 La red también tiene que aceptar IPv6: si su nombre no tiene registro AAAA, xBNC conecta por IPv4, sea cual sea el bindhost.
+
+**Cuando el bindhost y el servidor no tienen familia en común.** Un bindhost es IPv4 o IPv6. Si con esa familia no se llega al servidor (no tiene dirección de ella, o la rechaza), xBNC prueba las direcciones del servidor de la otra familia desde la dirección habitual de la máquina, y lo dice en los clientes («conectado por la otra familia»). El panel lo avisa en *Configuración → Dirección local*. Para conectar solo desde el bindhost, apágalo con el interruptor de ahí o con `/msg *status bindfallback off` (administradores); `bindfallback` solo muestra cómo está.
 
 <a id="guide-cannot-connect"></a>
 

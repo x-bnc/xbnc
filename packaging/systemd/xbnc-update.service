@@ -1,16 +1,20 @@
 # Installs an update queued from the panel. Runs as root because it calls
-# the package manager, but trusts nothing written by the xbnc user: it
-# copies the package out, checks its Ed25519 signature with the public key
-# from /etc/xbnc/xbnc.toml and refuses older versions.
+# the package manager (or, for scripts/install.sh installations, the
+# scripts/update.sh of the release .zip), but trusts nothing written by the
+# xbnc user: it copies the file out, checks its Ed25519 signature with the
+# release key (/etc/xbnc/xbnc.toml or the official one) and refuses older
+# versions. scripts/install.sh installs it with /usr/local/bin/xbncd.
 [Unit]
 Description=Install a signed xBNC update
 After=network-online.target
+Wants=network-online.target
+# At most three runs in five minutes.
+StartLimitIntervalSec=300
+StartLimitBurst=3
 
 [Service]
 Type=oneshot
 Environment=XBNC_CONFIG=/etc/xbnc/xbnc.toml
 ExecStart=/usr/bin/xbncd apply-update
-TimeoutStartSec=600
+TimeoutStartSec=900
 PrivateTmp=yes
-StartLimitIntervalSec=300
-StartLimitBurst=3

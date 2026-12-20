@@ -118,7 +118,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Wait for the server
-        run: for i in $(seq 30); do nc -z 127.0.0.1 6667 && break; sleep 2; done
+        run: for _ in $(seq 30); do nc -z 127.0.0.1 6667 && break; sleep 2; done
       - run: cargo test -p xbncd --test real_ircd -- --ignored --nocapture
         env:
           XBNC_IRCD: 127.0.0.1:6667

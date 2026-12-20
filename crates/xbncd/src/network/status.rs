@@ -58,6 +58,10 @@ impl NetActor {
                     .await;
             }
             "clearbindhost" => self.cmd_bindhost(id, false, None).await,
+            "bindfallback" => {
+                self.cmd_bindfallback(id, args.first().map(String::as_str))
+                    .await
+            }
             "clearuserbindhost" => self.cmd_bindhost(id, true, None).await,
             "nicks" => self.cmd_nicks(id, args.first().map(String::as_str)),
             "topics" => self.cmd_topics(id),

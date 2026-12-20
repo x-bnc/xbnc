@@ -300,6 +300,19 @@ function BindHost({ net, c, reload, onReconnect }: { net: Network; c: NetConnect
   const [saved, setSaved] = useState(false);
   useEffect(() => setValue(c.bind_host), [c.bind_host]);
 
+  const setFallback = async (on: boolean) => {
+    setBusy(true);
+    try {
+      await api.put(`/networks/${net.id}/bind-fallback`, { on });
+      toast.ok(on ? t("The other family will be used when the local address cannot connect.") : t("Only the local address will be used to connect."));
+      reload();
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -334,6 +347,13 @@ function BindHost({ net, c, reload, onReconnect }: { net: Network; c: NetConnect
           used: <strong className="mono">{inUse}</strong>,
         })}
       </div>
+      {c.bind_mismatch && (
+        <Callout kind="warn">
+          {c.bind_fallback
+            ? t("The local address is {local} and the server only has {server} addresses, so xBNC connects over {server} from this server's normal address.", c.bind_mismatch)
+            : t("The local address is {local} and the server only has {server} addresses: this network cannot connect. Change the local address, or turn on the other family below.", c.bind_mismatch)}
+        </Callout>
+      )}
       {c.can_bind ? (
         <form className="stack-sm" onSubmit={save}>
           <div className="row" style={{ alignItems: "flex-end" }}>
@@ -357,6 +377,13 @@ function BindHost({ net, c, reload, onReconnect }: { net: Network; c: NetConnect
             {t("It must be an address of this server, or a name that points to one; xBNC checks it before saving. The same as /msg *status setbindhost.")}{" "}
             <Link to="/users">{t("Default for all of a user's networks: in Users.")}</Link>
           </p>
+          <Switch
+            checked={c.bind_fallback}
+            disabled={busy}
+            onChange={(v) => void setFallback(v)}
+            label={t("Use the other family if the local address cannot connect")}
+            description={t("With a local address of only IPv4 or only IPv6: if no server address of that family answers, xBNC connects over the other family from this server's normal address. Off: only from the local address. The same as /msg *status bindfallback.")}
+          />
           {saved && net.enabled && (
             <div>
               <button type="button" className="btn" onClick={onReconnect}>

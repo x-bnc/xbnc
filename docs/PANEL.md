@@ -1,6 +1,6 @@
 # Web panel, history and notifications
 
-*Part of the xBNC 1.1.7 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.8 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Web panel](#panel)
 - [History and search](#history)
@@ -38,9 +38,11 @@ What you change in *Settings* is stored in the database, applies without restart
 
 What is read at start (ports, certificates, database, secret key, the panel itself and the log level) is changed in `xbnc.toml` and needs `sudo systemctl restart xbnc`. The page says so. Superadministrators also have a button to restart the service.
 
+The sections of *Your account* and *Settings* open and close with a click on their title, so the page shows only what you are looking at. They start closed, and the panel remembers the ones each person leaves open (in that browser). Some show their state next to the title, also when closed (two-step verification, notifications, a new version). *Your account → Notifications* has one section per channel: phone or computer, Telegram, WhatsApp, Discord, e-mail and your own web address. A link to a section opens it, for example `/settings#updates` or `/profile#notify-telegram`.
+
 ### Accessibility and use on the phone
 
-- Keyboard navigation with visible focus; dialogs close with Escape.
+- Keyboard navigation with visible focus; dialogs close with Escape. The titles of the sections that open and close are buttons (Enter or Space) that say whether they are open.
 - Respects the system's “reduce motion”.
 - On narrow screens the side bar opens with the menu button.
 - The theme (light, or dark in black, yellow and grey) follows the system the first time; the moon or sun button changes it and remembers it in that browser.

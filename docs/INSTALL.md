@@ -1,6 +1,6 @@
 # Installation and first steps
 
-*Part of the xBNC 1.1.7 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.8 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Installation](#install)
 - [Step-by-step guide for beginners](#beginner-guide)
@@ -34,20 +34,27 @@ cd xbnc
 sudo ./scripts/install.sh
 ```
 
-That is all. When the clone is exactly a published version (for example `git clone --branch v1.1.7 …`, or `main` right after a release) and has no local changes, the installer downloads the ready-made program of that version from GitHub Releases, checked against its `SHA256SUMS`, and nothing is compiled. Otherwise it builds it on your server: it installs the build tools and Rust, compiles xBNC (several minutes; more on a small VPS) and installs it. If you have never set up a server, follow the [step-by-step guide](#beginner-guide).
+That is all. When the clone is exactly a published version (for example `git clone --branch v1.1.8 …`, or `main` right after a release) and has no local changes, the installer downloads the ready-made program of that version from GitHub Releases, checked against its `SHA256SUMS`, and nothing is compiled. Otherwise it builds it on your server: it installs the build tools and Rust, compiles xBNC (several minutes; more on a small VPS) and installs it. If you have never set up a server, follow the [step-by-step guide](#beginner-guide).
 
 <a id="install-zip"></a>
 
 ### With the .zip of a release
 
-Each stable version published on [GitHub Releases](https://github.com/x-bnc/xbnc/releases) also has a `.zip` with the program already built for 64-bit PCs and servers (x86\_64, the usual on a VPS) and for 64-bit ARM (aarch64: Raspberry Pi 3, 4, 5 and Zero 2 with the 64-bit system, ARM VPS), in `bin/` and checked against `bin/SHA256SUMS`. It works on any distribution from 2019 on (glibc 2.28 or later), and nothing has to be compiled:
+Each stable version published on [GitHub Releases](https://github.com/x-bnc/xbnc/releases) has a `.zip`, and GitHub builds from the version's tag the ready-made program for 64-bit PCs and servers (x86\_64, the usual on a VPS) and for 64-bit ARM (aarch64: Raspberry Pi 3, 4, 5 and Zero 2 with the 64-bit system, ARM VPS). The .zip brings the checksums of those programs in `bin/SHA256SUMS`: the installer downloads the one for your machine from the release and uses it only if it matches. It works on any distribution from 2019 on (glibc 2.28 or later), and nothing has to be compiled:
 
 ```sh
-unzip xbnc-1.1.7.zip && cd xbnc
+unzip xbnc-1.1.8.zip && cd xbnc
 sudo ./scripts/install.sh
 ```
 
 > The .zip only exists when a stable version has been published on Releases. `git clone` always works: on a published version it downloads the same ready-made program, and on any other commit it builds it.
+
+To check that a download comes from the xBNC repository, compare it with the release's `SHA256SUMS` and, with the GitHub CLI, its build attestation (it proves that GitHub built it from the tag):
+
+```sh
+sha256sum -c SHA256SUMS --ignore-missing
+gh attestation verify xbnc-1.1.8.zip --repo x-bnc/xbnc
+```
 
 ### The installer's questions
 
@@ -91,15 +98,16 @@ Open the panel, enter the code and create the first administrator (it will be a 
 ### What the installer does
 
 1. Asks the questions above and, if you use a domain, checks that its DNS points to this machine and tells you which ports to open on your router.
-2. Finds the program: the ready-made one for this machine in `bin/` (only in the .zip of a release, and only if it is of the version being installed), checked against `bin/SHA256SUMS`; a build of this same code already made here; the ready-made one of the release downloaded from GitHub (a clean clone of a published version); or it builds it (see below).
+2. Finds the program: with the .zip of a release, the ready-made one for this machine, downloaded from that release and used only if it matches `bin/SHA256SUMS` of the .zip (it is kept in `/var/cache/xbnc`); a build of this same code already made here; the ready-made one of the release downloaded from GitHub (a clean clone of a published version); or it builds it (see below).
 3. Installs what it needs with the system's package manager: `ca-certificates` and `openssl`, plus `certbot` with Let's Encrypt and `nginx` with `--nginx`.
 4. Creates the unprivileged system user `xbnc` and the folders with their permissions.
 5. Installs the binary in `/usr/local/bin/xbncd` and the documentation in `/usr/local/share/doc/xbnc`.
-6. Creates the certificate: self-signed for 10 years, for the IP (or the domain) and the machine's other addresses, or from Let's Encrypt with automatic renewal. Each renewal copies the new certificate, restarts xBNC and reloads Nginx if it is used.
-7. Writes `/etc/xbnc/xbnc.toml` with the version in its header, and creates the database and the secret key.
-8. With `--nginx`, configures Nginx: redirection from port 80, the panel on 443, WebSockets and uploads of plugins and backups.
-9. Opens the ports in ufw or firewalld: the IRC port, the panel port when it is a separate one, the DCC range (50000-50100) and 80 and 443 when they are needed. With ufw, port 6667 is only opened to private networks.
-10. Installs the systemd service with isolation measures (`ProtectSystem=strict`, `NoNewPrivileges`, no capabilities, a system call filter) and starts it. It starts by itself at every boot and is restarted if it fails.
+6. Installs the service and the helper that lets the panel install new versions (`xbnc-update.path` and `xbnc-update.service`, see [Updating from the panel](ADMINISTRATION.md#updates)).
+7. Creates the certificate: self-signed for 10 years, for the IP (or the domain) and the machine's other addresses, or from Let's Encrypt with automatic renewal. Each renewal copies the new certificate, restarts xBNC and reloads Nginx if it is used.
+8. Writes `/etc/xbnc/xbnc.toml` with the version in its header, and creates the database and the secret key.
+9. With `--nginx`, configures Nginx: redirection from port 80, the panel on 443, WebSockets and uploads of plugins and backups.
+10. Opens the ports in ufw or firewalld: the IRC port, the panel port when it is a separate one, the DCC range (50000-50100) and 80 and 443 when they are needed. With ufw, port 6667 is only opened to private networks.
+11. Installs the systemd service with isolation measures (`ProtectSystem=strict`, `NoNewPrivileges`, no capabilities, a system call filter) and starts it. It starts by itself at every boot and is restarted if it fails.
 
 ### Installer options
 
@@ -330,7 +338,9 @@ unzip ~/xbnc-NEW-VERSION.zip && cd xbnc
 sudo ./scripts/update.sh
 ```
 
-`update.sh` takes the new program the same way as the installer (the one that matches the code: the ready-made one, a build of this same code, or it builds it again when the code is newer; `--build` forces building), checks it and the configuration, makes a backup, stops the service, swaps the binary and starts it. If it does not start, it goes back to the previous binary **and** to the database from before the update (a new binary may have upgraded the schema, and an old one refuses to open a newer schema). Nothing is ever updated on its own. With `--binary PATH` it installs another binary, and with `--no-ident` it leaves the idents (oidentd) as they are.
+`update.sh` takes the new program the same way as the installer (the one that matches the code: the ready-made one, a build of this same code, or it builds it again when the code is newer; `--build` forces building), checks it and the configuration, makes a backup, stops the service, swaps the binary and starts it. If it does not start, it goes back to the previous binary **and** to the database from before the update (a new binary may have upgraded the schema, and an old one refuses to open a newer schema). Nothing is ever updated on its own. With `--binary PATH` it installs another binary, and with `--no-ident` it leaves the idents (oidentd) as they are. It also installs (or refreshes) the helper that lets the panel install the next versions by itself.
+
+From 1.1.8 on there is an easier way: *Settings → Updates → Update now* (see [Updating from the panel](ADMINISTRATION.md#updates)). The panel also shows the right command for how xBNC was installed, and the administrators get a notice when a new version is published.
 
 If you also want to redo the configuration (for example, to move to a domain), run `sudo ./scripts/install.sh --reconfigure` afterwards.
 
@@ -525,7 +535,8 @@ The `scripts/` folder of the code has everything needed to install and look afte
 | `restore.sh` | Restores a backup made with backup.sh. Before replacing anything it keeps the current database and key as `*.pre-restore-DATE`. | `sudo ./scripts/restore.sh FILE [--with-config] [--yes]`<br>`--with-config` also restores `/etc/xbnc`. |
 | `uninstall.sh` | Removes the service and the program. By default it keeps the configuration and the data, in case you install again. | `sudo ./scripts/uninstall.sh`<br>`--purge` also deletes the configuration, the data and the xbnc user, after asking you to type `delete` (`--purge --yes` does not ask). The backups in /var/backups/xbnc are kept. |
 | `prereqs.sh` | Installs what is needed to build: the C compiler, make, pkg-config, curl and Rust. The installer and update.sh run it by themselves when they have to build. | `./scripts/prereqs.sh --check` only says what is missing.<br>`sudo ./scripts/prereqs.sh` installs it. |
-| `binary.sh` | Finds the program to install (the ready-made one in `bin/` of the .zip) or builds it, and checks the memory and disk first. It is part of install.sh and update.sh. | It is not run by hand. |
+| `binary.sh` | Finds the program to install (the ready-made one of the release, checked against `bin/SHA256SUMS` of the .zip) or builds it, and checks the memory and disk first. It is part of install.sh and update.sh. | It is not run by hand. |
+| `update-helper.sh` | Installs the helper that lets the panel install new versions (`xbnc-update.path` and `xbnc-update.service`). It is part of install.sh and update.sh. | It is not run by hand. |
 | `i18n.sh` | Loads the installer texts from the language files in `locales/`, so the scripts speak your language. It is part of the other scripts. | It is not run by hand. |
 
 > Backups contain the secret key and the configuration with credentials. Do not share them and do not leave them in a public folder.

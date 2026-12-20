@@ -4,6 +4,7 @@ import { api, errorText, uploadRaw, type Settings } from "../lib/api";
 import { useToast } from "../lib/toast";
 import { bytes, formatDate } from "../lib/format";
 import { Callout, Confirm, Field, Switch } from "./ui";
+import { Fold } from "./Fold";
 import { t } from "../lib/i18n";
 
 interface Backup {
@@ -107,22 +108,16 @@ export function Backups({ onSettings }: { onSettings?: (s: Settings) => void }) 
 
   if (data.postgres) {
     return (
-      <section className="panel stack-sm">
-        <h2>
-          <Archive size={20} aria-hidden /> {t("Backups")}
-        </h2>
+      <Fold id="backups" icon={<Archive size={20} />} title={t("Backups")} className="stack-sm">
         <Callout>{t("This server keeps its data in PostgreSQL: back up with pg_dump or your database tools. Keep the encryption key (secret_key_file) too.")}</Callout>
-      </section>
+      </Fold>
     );
   }
 
   return (
-    <section className="panel stack-sm">
+    <Fold id="backups" icon={<Archive size={20} />} title={t("Backups")} className="stack-sm">
       <div className="panel-head">
         <div>
-          <h2>
-            <Archive size={20} aria-hidden /> {t("Backups")}
-          </h2>
           <p>{t("Each backup holds the database, the encryption key and the plugins. It contains every password: keep it somewhere safe.")}</p>
         </div>
         <button className="btn" onClick={create} disabled={busy !== null}>
@@ -218,6 +213,6 @@ export function Backups({ onSettings }: { onSettings?: (s: Settings) => void }) 
             : t("The backup from {date} is deleted from the server.", { date: formatDate(confirm.b.created_at) })}
         </Confirm>
       )}
-    </section>
+    </Fold>
   );
 }

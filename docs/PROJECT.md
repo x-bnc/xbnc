@@ -1,6 +1,6 @@
 # Project
 
-*Part of the xBNC 1.1.7 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.8 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [What's new](#changelog)
 - [Roadmap](#roadmap)
@@ -13,25 +13,33 @@
 
 ## What's new
 
-xBNC 1.1.7, published on 16 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.8, published on 18 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
 
-A security release: it fixes the points of an outside review of 1.1.6. Updating from 1.1.6 needs nothing special; read *Changed* if a user who is not an administrator connects a network to this machine or its local network.
+Connections to IRC servers that try every address, updates from the panel for installations made with `install.sh`, releases built by GitHub with a provenance attestation, and *Your account* and *Settings* in sections that open and close. Updating from 1.1.7 needs nothing special: run `update.sh` as always, and from then on the panel can install the next versions by itself.
 
-### Security
+### Fixed
 
-- **Wrong two-step codes have their own limit per account** (10 by default) that no address skips, known or not, and a password login over IRC on an account with two-step verification no longer clears the address's failures: alternating IRC logins and panel attempts can no longer guess the code. If the account cannot be read, the administration commands over IRC are refused instead of allowed.
-- **Connections to internal addresses only for administrators.** A network, a backup server or a certificate check pointing to this machine or its local network (127.0.0.1, 10.x, 192.168.x, fe80::, fc00::…) is refused for users who are not administrators, so xBNC cannot be used to reach internal services. It is checked when saving (panel, API and `*status addnetwork` / `addserver`) and again when connecting, after resolving the name. IPv6 addresses that carry an IPv4 address (NAT64, 6to4, Teredo, `::a.b.c.d`) are checked by that address, and 198.18.0.0/15 and 240.0.0.0/4 count as internal too. `[limits] private_networks = true` in `xbnc.toml` allows it for everyone.
-- **Sign-in limits.** IPv6 addresses are counted by their /64 block, and each account has its own limit (10 times the per-IP one), so attempts spread over many addresses also stop. The account limit only stops addresses that have not signed in to the account in the last 30 days: failing on purpose cannot lock its owner out, client certificates are never affected, and the attempts it refuses do not count against the address. Wrong two-step codes count for the IP and for the account. *Security → Blocked IPs* shows IPv6 blocks as `/64` and unblocks them.
-- **Two-step codes work only once** and are compared in constant time.
-- **Administration commands over IRC with two-step verification.** IRC has no second step, so on an account with two-step verification the administration commands of `*status`, and adding servers at internal addresses, need a sign-in with a client certificate (CertFP or SASL EXTERNAL); with a password alone they answer that the panel must be used. The panel chat counts as a full sign-in. Signing in with OpenID Connect does not ask for xBNC's own code: require the second step in the provider.
-- **OpenID Connect.** The provider's e-mail is only used when it is marked as verified; `link_existing` only links an account of exactly the same user name (never one taken from the e-mail) and never a moderator or an administrator; the provider's keys are read again at most once a minute.
-- **Logs and raw capture.** `IDENTIFY`, `LOGIN`, `AUTH`, `REGISTER` and `VERIFY`, and messages to the short names of services (`NS`, `CS`, `MS`, `HS`, `OS`, `BS`…), are masked at every level and in a network's raw capture.
-- **Dependencies.** `serde_json` and related crates updated to versions without security advisories; the automatic checks run `cargo audit` on every change. The panel's build tool (vite 8.4.4) is updated too: its advisory only affected the development server (`npm run dev`) open to the network, never the panel users get.
+- **A server with several addresses no longer fails because of the first one.** Before, one 30-second limit covered the whole connection: when the first address of a server did not answer, the time ran out there and the others were never tried. Now each address (up to 8) has its own 10-second limit, with 45 seconds in all, and the next one is tried when one fails.
+- **The connection error says what happened with each address**, for example `irc.example.org: 2001:db8::5: no answer in 10 s; 192.0.2.5: connection refused`, instead of only the last system error.
+- **A local address (bindhost) of one family no longer leaves a network without connection.** If the server cannot be reached from an IPv6 bindhost (or an IPv4 one), xBNC tries its addresses of the other family from the usual address of the machine, and says so in the clients. An administrator can turn it off per network with `/msg *status bindfallback off` or in the panel.
+- *Settings → Updates* showed the command of a new installation to installations made with `install.sh`; it now shows the update command for how xBNC was installed (`update.sh`, the package manager or Docker).
+- The limit of three runs in five minutes of `xbnc-update.service` was in the wrong section of the unit, and systemd ignored it.
+
+### Added
+
+- `/msg *status bindfallback [on|off]` and, in *Networks → network → Configuration → Local address*, a warning when the local address and the server have no family in common, and a switch to use the other family or not.
+- **Notice of a new version** to the administrators, once per version: a `*status` notice in their IRC clients, the alert webhook and their own notifications (phone, Telegram, WhatsApp, Discord, e-mail or web address).
+- **Update now** in *Settings → Updates* also for installations made with `scripts/install.sh`: xBNC downloads the release .zip, checks its Ed25519 signature, and a root helper (`xbnc-update.path` and `xbnc-update.service`, installed by `install.sh` and `update.sh`) checks it again and runs its `scripts/update.sh`, with a backup and going back by itself if the new version does not start. Only releases signed with the release key are installed; the key of the official releases comes inside xBNC.
+- The release notes in *Settings → Updates* are formatted (headings, lists, code and links), in the language of the panel, and without the installation instructions.
+- *Your account* and *Settings* are organised in sections that open and close: they start closed, each person's open sections are remembered in their browser, a link such as `/settings#updates` opens its section, and they work with the keyboard and screen readers. The notifications have one section per channel: phone or computer, Telegram, WhatsApp, Discord, e-mail and your own web address.
+- `packaging/release-zip.sh` and `packaging/release-notes.sh`, used by the release workflow and runnable by hand.
 
 ### Changed
 
-- The C SDK's `Makefile` builds the official plugins byte for byte as they ship in the catalogue, so anyone can check that they come from their source.
-- A user who is not an administrator and has a network pointing to this machine or its local network can no longer connect it. An administrator can connect it, or turn on `[limits] private_networks = true`.
+- **Releases are built by GitHub from the tag** (`.github/workflows/release.yml`, on every `vX.Y.Z` tag): the programs for x86\_64 and ARM (glibc 2.28), the .zip, `SHA256SUMS` and a build provenance attestation (`gh attestation verify xbnc-1.1.8.zip --repo x-bnc/xbnc`), signed when the release key is set. The same tag always gives the same .zip.
+- The .zip no longer brings the programs: `bin/SHA256SUMS` holds their checksums, and the installer and `update.sh` download the one for the machine from the release and use it only if it matches (it is kept in `/var/cache/xbnc`). On other machines, or if it cannot be downloaded, they build it as before.
+- The release notes on GitHub are in English and Spanish and explain how to install, how to update from an earlier version and how to check the download.
+- `uninstall.sh` also removes the update helper.
 
 <a id="roadmap"></a>
 

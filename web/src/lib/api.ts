@@ -153,6 +153,10 @@ export interface NetConnection {
   max_fingerprints: number;
   bind_host: string;
   user_bind_host: string;
+  /** Connect over the other IP family when the local address cannot (`bindfallback`). */
+  bind_fallback: boolean;
+  /** The local address and the main server have no IP family in common. */
+  bind_mismatch: { local: string; server: string } | null;
   local_address: string | null;
   can_bind: boolean;
 }

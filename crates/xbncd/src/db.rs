@@ -762,6 +762,11 @@ pub struct NetOptions {
     /// Local address for the connection to the network ("" = automatic).
     #[serde(default)]
     pub bind_host: String,
+    /// Only ever connect from the bind host: when its family (IPv4 or IPv6)
+    /// cannot reach the server, do not try the other one from this server's
+    /// normal address. Off by default.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bind_only: bool,
     /// SHA-256 fingerprints (lowercase hex) of server certificates accepted
     /// even if they do not validate (self-signed, expired...).
     #[serde(default)]

@@ -109,6 +109,7 @@ pub(super) const COMMANDS: &[Cmd] = &[
     cmd!("clearbindhost", [], Servers, Admin),
     cmd!("setuserbindhost", [], Servers, Admin),
     cmd!("clearuserbindhost", [], Servers, Admin),
+    cmd!("bindfallback", [], Servers, Admin),
     cmd!("channels", ["listchans"], Channels, User),
     cmd!("nicks", ["listnicks"], Channels, User),
     cmd!("topics", [], Channels, User),
@@ -1025,6 +1026,16 @@ impl NetActor {
             .unwrap_or_else(|| "—".into());
         let t = tr!(self, "st.local_address_this_network_your", net, usr, used);
         self.reply_status(id, &t);
+        // With a local address, whether the other family may be used.
+        if !o.bind_host.is_empty() || !user.is_empty() {
+            let k = if o.bind_only {
+                "st.bind_fallback_is_off"
+            } else {
+                "st.bind_fallback_is_on"
+            };
+            let t = self.t(k, &[]);
+            self.reply_status(id, &t);
+        }
     }
 
     pub(super) async fn cmd_bindhost(&mut self, id: ClientId, user: bool, value: Option<&str>) {
@@ -1090,6 +1101,54 @@ impl NetActor {
         } else {
             tr!(self, "st.local_address_saved_it_applies", ip)
         };
+        self.reply_status(id, &t);
+    }
+
+    /// Whether a network with a bind host of one family (IPv4 or IPv6)
+    /// may connect over the other one, from this server's normal address,
+    /// when its own family cannot reach the server.
+    pub(super) async fn cmd_bindfallback(&mut self, id: ClientId, value: Option<&str>) {
+        let mut o = self.load_opts().await;
+        let on = match value.map(|v| v.to_ascii_lowercase()) {
+            None => {
+                let k = if o.bind_only {
+                    "st.bind_fallback_is_off"
+                } else {
+                    "st.bind_fallback_is_on"
+                };
+                let t = self.t(k, &[]);
+                self.reply_status(id, &t);
+                return;
+            }
+            Some(v) if matches!(v.as_str(), "on" | "yes" | "true" | "1") => true,
+            Some(v) if matches!(v.as_str(), "off" | "no" | "false" | "0") => false,
+            Some(_) => {
+                self.usage(id, find("bindfallback").expect("command"));
+                return;
+            }
+        };
+        o.bind_only = !on;
+        if !self.save_opts(o).await {
+            return;
+        }
+        let owner = self.owner.clone();
+        let detail = format!(
+            "{}/{} {}",
+            self.owner,
+            self.net.name,
+            if on { "on" } else { "off" }
+        );
+        let _ = self
+            .ctx
+            .db
+            .call(move |c| db::audit(c, &owner, "network.bind_fallback", &detail))
+            .await;
+        let k = if on {
+            "st.bind_fallback_is_on"
+        } else {
+            "st.bind_fallback_is_off"
+        };
+        let t = self.t(k, &[]);
         self.reply_status(id, &t);
     }
 

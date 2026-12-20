@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Megaphone } from "lucide-react";
+import { Megaphone, ScrollText } from "lucide-react";
 import { api, errorText } from "../lib/api";
 import { useMe } from "../lib/session";
 import { useToast } from "../lib/toast";
 import { Callout } from "./ui";
+import { Fold } from "./Fold";
 import { t } from "../lib/i18n";
 
 /** `*status broadcast`: a notice to every connected user (administrators). */
@@ -29,10 +30,9 @@ export function Broadcast() {
   };
 
   return (
-    <section className="panel stack-sm">
+    <Fold id="notice" icon={<Megaphone size={20} />} title={t("Notice to every user")} className="stack-sm">
       <div className="panel-head">
         <div>
-          <h2>{t("Notice to every user")}</h2>
           <p>{t("A message from xBNC in the IRC clients of everyone connected now, for example before maintenance. The same as /msg *status broadcast.")}</p>
         </div>
       </div>
@@ -45,7 +45,7 @@ export function Broadcast() {
           <Megaphone size={17} />{" "}{t("Send notice")}
         </button>
       </form>
-    </section>
+    </Fold>
   );
 }
 
@@ -92,10 +92,9 @@ export function Motd() {
   };
 
   return (
-    <section className="panel stack-sm">
+    <Fold id="motd" icon={<ScrollText size={20} />} title={t("Message of the day")} className="stack-sm">
       <div className="panel-head">
         <div>
-          <h2>{t("Message of the day")}</h2>
           <p>{t("What IRC clients show when they connect to xBNC. Empty: none. The same as /msg *status setmotd and clearmotd.")}</p>
         </div>
       </div>
@@ -118,6 +117,6 @@ export function Motd() {
           </button>
         </div>
       </form>
-    </section>
+    </Fold>
   );
 }

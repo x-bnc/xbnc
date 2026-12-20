@@ -7,7 +7,10 @@
 #   2. with --build, it builds it (step 6);
 #   3. the ready-made binary for this machine in bin/ (the .zip of a
 #      release; checked against bin/SHA256SUMS), unless target/release/xbncd
-#      was built here afterwards from the same code;
+#      was built here afterwards from the same code. Since 1.1.8 the .zip
+#      brings only bin/SHA256SUMS: GitHub builds the binaries from the
+#      release tag, and the one for this machine is downloaded from the
+#      release and must match the checksum written in the .zip;
 #   4. target/release/xbncd, if it was built and no source file is newer
 #      (after "git pull" the changed files are newer, so it is rebuilt);
 #   5. a git clone exactly on a release tag (vX.Y.Z, without local changes)
@@ -27,6 +30,10 @@ ready_made_binary() { # prints the path of a verified ready-made binary, or noth
     esac
     file="$SRC_DIR/bin/xbncd-linux-$arch"
     sums="$SRC_DIR/bin/SHA256SUMS"
+    if [[ ! -e "$file" && -f "$sums" ]]; then
+        pinned_release_binary "$arch"
+        return 0
+    fi
     [[ -f "$file" && -f "$sums" ]] || return 0
     if ! (cd "$SRC_DIR/bin" && grep " xbncd-linux-$arch\$" SHA256SUMS | sha256sum -c --quiet - >/dev/null 2>&1); then
         note 4 bin_the_ready_made_binary_does "$file" >&2
@@ -49,8 +56,50 @@ ready_made_binary() { # prints the path of a verified ready-made binary, or noth
     echo "$file"
 }
 
+# The checksum bin/SHA256SUMS gives for FILE NAME, or nothing.
+pinned_sum() {
+    awk -v n="$1" '$2 == n || $2 == "*" n { print $1; exit }' "$SRC_DIR/bin/SHA256SUMS"
+}
+
+# The .zip lists the binary in bin/SHA256SUMS but does not bring it: it is
+# downloaded from the GitHub release of this version and used only if its
+# SHA-256 is the one written in the .zip and it says it is this version.
+pinned_release_binary() { # pinned_release_binary ARCH: prints the path, or nothing
+    local arch="$1" name="xbncd-linux-$1" want ver slug cache tmp
+    want="$(pinned_sum "$name")"
+    [[ "$want" =~ ^[0-9a-f]{64}$ ]] || return 0
+    ver="$(source_version)"
+    [[ -n "$ver" ]] || return 0
+    cache="${XBNC_BINARY_CACHE:-/var/cache/xbnc}/xbncd-$ver-linux-$arch"
+    if [[ -f "$cache" && "$(sha256sum "$cache" | cut -d' ' -f1)" == "$want" ]]; then
+        echo "$cache"
+        return 0
+    fi
+    command -v curl >/dev/null || command -v wget >/dev/null || { note 4 bin_the_release_binary_could_not "$ver" >&2; return 0; }
+    slug="${XBNC_RELEASE_REPOSITORY:-$(release_slug)}"
+    slug="${slug:-x-bnc/xbnc}"
+    note 4 bin_downloading_the_release_binary "$ver" "$slug" >&2
+    tmp="$(mktemp -d)"
+    if fetch "https://github.com/$slug/releases/download/v$ver/$name" "$tmp/$name"         && [[ "$(sha256sum "$tmp/$name" | cut -d' ' -f1)" == "$want" ]]; then
+        chmod 0755 "$tmp/$name"
+        if [[ "$("$tmp/$name" --version 2>/dev/null)" == *" $ver"* ]]; then
+            install -d -m 0755 "${cache%/*}"
+            install -m 0755 "$tmp/$name" "$cache"
+            rm -rf "$tmp"
+            echo "$cache"
+            return 0
+        fi
+        note 4 bin_the_ready_made_binary_does_2 >&2
+    fi
+    rm -rf "$tmp"
+    note 4 bin_the_release_binary_could_not "$ver" >&2
+    return 0
+}
+
 build_from_source() {
     local owner home cargo mem_kb swap_kb free_kb
+    # Updates started from the panel never build: they need the ready-made binary.
+    [[ "${XBNC_UNATTENDED:-0}" != 1 ]] || die bin_no_build_from_the_panel
     step bin_preparing_to_build_from_the
     bash "$SRC_DIR/scripts/prereqs.sh" --language "$LANGUAGE" || die bin_build_requirements_are_missing
     owner="$(stat -c %U "$SRC_DIR")"

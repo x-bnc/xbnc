@@ -33,6 +33,12 @@ fn yes() -> bool {
 /// `[updates]` names another repository or URL, or `check = false`.
 pub const OFFICIAL_REPOSITORY: &str = "x-bnc/xbnc";
 
+/// Public half of the key that signs the official releases (`xbncd release
+/// keygen`; the private half never leaves the publisher). Used when the
+/// updates come from the official repository and `[updates] public_key` is
+/// not set.
+pub const OFFICIAL_RELEASE_KEY: &str = "FlQ07dR3AK9HDWDVbTMLXBN8jj37xaHYVm+14JPwcNs=";
+
 impl Default for UpdatesConfig {
     fn default() -> Self {
         UpdatesConfig {
@@ -76,6 +82,20 @@ impl UpdatesConfig {
             }
         }
         Ok(())
+    }
+
+    /// The key that must have signed a release before the panel installs it:
+    /// `public_key`, or the official one for the official repository.
+    pub fn release_key(&self) -> Option<String> {
+        if let Some(k) = &self.public_key {
+            return Some(k.trim().to_string());
+        }
+        let official = self.url.is_none()
+            && self
+                .repository
+                .as_deref()
+                .is_none_or(|r| r.eq_ignore_ascii_case(OFFICIAL_REPOSITORY));
+        official.then(|| OFFICIAL_RELEASE_KEY.to_string())
     }
 
     /// Where to look, when checking is on and a source is configured.
@@ -222,6 +242,52 @@ pub async fn check_now(ctx: &Arc<crate::server::Ctx>) -> UpdateState {
                 parse_release_full(&r.body)
             }),
     };
+    let st = record(ctx, result, source.is_some());
+    // A newer version: tell the administrators, once per version.
+    if let Some(latest) = st
+        .latest
+        .clone()
+        .filter(|l| is_newer(l, crate::network::VERSION))
+    {
+        let url = st.url.clone().unwrap_or_else(|| "https://xbnc.org".into());
+        announce_once(ctx, &latest, url).await;
+    }
+    st
+}
+
+/// The setting that remembers the last version announced.
+const ANNOUNCED: &str = "updates.announced_version";
+
+/// Tells the administrators about `latest` through `*status`, the alert
+/// webhook and their notifications, unless it was already announced.
+async fn announce_once(ctx: &Arc<crate::server::Ctx>, latest: &str, url: String) {
+    let v = latest.to_string();
+    let first = ctx
+        .db
+        .call(move |c| {
+            let last = crate::db::get_setting(c, ANNOUNCED)?;
+            if !should_announce(last.as_deref(), &v, crate::network::VERSION) {
+                return Ok(false);
+            }
+            crate::db::set_setting(c, ANNOUNCED, &v)?;
+            Ok(true)
+        })
+        .await
+        .unwrap_or(false);
+    if first {
+        crate::alerts::update_event(ctx, latest, &url).await;
+        crate::notify::update_notice(ctx, latest.to_string(), url);
+    }
+}
+
+/// Whether `latest` deserves a notice: newer than the running version and
+/// not the one announced last.
+fn should_announce(last: Option<&str>, latest: &str, current: &str) -> bool {
+    is_newer(latest, current) && last != Some(latest)
+}
+
+fn record(ctx: &Arc<crate::server::Ctx>, result: Result<Release>, configured: bool) -> UpdateState {
+    let source = configured.then_some(());
     let mut st = ctx.updates.state.lock().expect("updates lock");
     st.checked_at = Some(crate::db::now_ms());
     match result {
@@ -291,23 +357,60 @@ pub fn package_kind() -> Option<&'static str> {
     }
 }
 
-/// Why the panel cannot update by itself (None when it can).
-pub fn one_click_blocker(ctx: &crate::server::Ctx) -> Option<&'static str> {
-    if ctx.config.updates.public_key.is_none() {
-        return Some("no_key");
+/// How this copy of xBNC was installed, for the update instructions:
+/// "deb" or "rpm" (a package), "script" (`scripts/install.sh`, binary in
+/// /usr/local/bin), "docker" (a container) or "other" (built by hand).
+pub fn install_kind() -> &'static str {
+    if let Some(k) = package_kind() {
+        return k;
     }
-    if package_kind().is_none() {
-        return Some("not_package");
+    if std::path::Path::new("/.dockerenv").exists() {
+        return "docker";
     }
-    None
+    let exe = std::env::current_exe().ok();
+    if exe.as_deref() == Some(std::path::Path::new("/usr/local/bin/xbncd")) {
+        return "script";
+    }
+    "other"
 }
 
-/// Picks the package for this system from the release files.
+/// The unit that starts the root helper, as `scripts/install.sh` installs it.
+const SCRIPT_HELPER_UNIT: &str = "/etc/systemd/system/xbnc-update.path";
+
+/// Why the panel cannot update by itself (None when it can): "no_key" (no
+/// release key), "not_package" (not installed from a package nor with
+/// `scripts/install.sh` on x86_64 or ARM) or "no_helper" (installed with
+/// `scripts/install.sh` before the panel could update it: `update.sh` once
+/// installs the helper).
+pub fn one_click_blocker(ctx: &crate::server::Ctx) -> Option<&'static str> {
+    if ctx.config.updates.release_key().is_none() {
+        return Some("no_key");
+    }
+    match install_kind() {
+        "deb" | "rpm" => None,
+        "script" if !cfg!(any(target_arch = "x86_64", target_arch = "aarch64")) => {
+            Some("not_package")
+        }
+        "script" if !std::path::Path::new(SCRIPT_HELPER_UNIT).exists() => Some("no_helper"),
+        "script" => None,
+        _ => Some("not_package"),
+    }
+}
+
+/// Picks the file to install from the release files: the package for this
+/// system, or for "script" the release .zip (`xbnc-X.Y.Z.zip`, applied
+/// with its `scripts/update.sh`). With its signature.
 pub fn pick_package(
     files: &[(String, String)],
     kind: &str,
     version: &str,
 ) -> Option<(String, String, String)> {
+    if kind == "script" {
+        let want = format!("xbnc-{version}.zip");
+        let (name, url) = files.iter().find(|(n, _)| *n == want)?;
+        let sig = files.iter().find(|(n, _)| *n == format!("{name}.sig"))?;
+        return Some((name.clone(), url.clone(), sig.1.clone()));
+    }
     // The package for the architecture this binary was built for.
     let (deb, rpm) = if cfg!(target_arch = "aarch64") {
         ("_arm64.deb", ".aarch64.rpm")
@@ -329,10 +432,10 @@ pub fn pick_package(
 /// helper (`xbncd apply-update`, started by the `xbnc-update.path` unit).
 pub async fn queue_install(ctx: &Arc<crate::server::Ctx>, by: &str) -> Result<String> {
     if let Some(b) = one_click_blocker(ctx) {
-        bail!(if b == "no_key" {
-            "updates.public_key is not set"
-        } else {
-            "xBNC was not installed from a package"
+        bail!(match b {
+            "no_key" => "there is no release key: set updates.public_key",
+            "no_helper" => "the update helper is not installed: run scripts/update.sh once",
+            _ => "xBNC was not installed from a package or with scripts/install.sh",
         });
     }
     let st = ctx.updates.state();
@@ -340,7 +443,7 @@ pub async fn queue_install(ctx: &Arc<crate::server::Ctx>, by: &str) -> Result<St
     if !is_newer(&latest, crate::network::VERSION) {
         bail!("there is no newer version");
     }
-    let kind = package_kind().context("unknown package format")?;
+    let kind = install_kind();
     let (name, url, sig_url) = pick_package(&st.packages, kind, &latest)
         .context("the release has no signed package for this system")?;
     let tls = ctx.tls_client.clone();
@@ -353,7 +456,7 @@ pub async fn queue_install(ctx: &Arc<crate::server::Ctx>, by: &str) -> Result<St
     .await?;
     let sig = crate::http::download(&sig_url, tls, 4096, Duration::from_secs(30)).await?;
     let sig = String::from_utf8(sig).context("invalid signature file")?;
-    let key = ctx.config.updates.public_key.clone().unwrap_or_default();
+    let key = ctx.config.updates.release_key().unwrap_or_default();
     crate::release::verify(&key, &name, &data, &sig)?;
     let dir = spool_dir(ctx);
     let (n2, by2) = (name.clone(), by.to_string());
@@ -420,9 +523,8 @@ fn apply_pending_in(cfg: &crate::config::Config, work: &std::path::Path) -> Resu
     }
     let key = cfg
         .updates
-        .public_key
-        .clone()
-        .context("updates.public_key is not set")?;
+        .release_key()
+        .context("there is no release key: set updates.public_key")?;
     let _ = std::fs::remove_dir_all(work);
     std::fs::create_dir_all(work)?;
     #[cfg(unix)]
@@ -443,30 +545,88 @@ fn apply_pending_in(cfg: &crate::config::Config, work: &std::path::Path) -> Resu
             crate::network::VERSION
         );
     }
-    let (prog, args): (&str, Vec<&str>) = if name.ends_with(".deb") {
-        ("dpkg", vec!["-i"])
+    let out = if name.ends_with(".zip") {
+        apply_zip(&pkg, work)
     } else {
-        ("rpm", vec!["-U"])
+        let (prog, args): (&str, Vec<&str>) = if name.ends_with(".deb") {
+            ("dpkg", vec!["-i"])
+        } else {
+            ("rpm", vec!["-U"])
+        };
+        std::process::Command::new(prog)
+            .args(&args)
+            .arg(&pkg)
+            .output()
+            .with_context(|| format!("cannot run {prog}"))
+            .map(|o| (o.status.success(), prog, o.stderr))
     };
-    let out = std::process::Command::new(prog)
-        .args(&args)
-        .arg(&pkg)
-        .output()
-        .with_context(|| format!("cannot run {prog}"))?;
     let _ = std::fs::remove_dir_all(work);
+    let (ok, prog, stderr) = out?;
     for f in [name.clone(), format!("{name}.sig")] {
         let _ = std::fs::remove_file(spool.join(f));
     }
-    if !out.status.success() {
+    if !ok {
         bail!(
             "{prog} failed: {}",
-            String::from_utf8_lossy(&out.stderr)
-                .chars()
-                .take(500)
-                .collect::<String>()
+            tail(&String::from_utf8_lossy(&stderr), 500)
         );
     }
     Ok(version)
+}
+
+/// Installs a verified release .zip the way an administrator would: unzips
+/// it in the root-only work folder and runs its `scripts/update.sh`, which
+/// takes a backup, swaps the binary, restarts xBNC and goes back to the
+/// previous binary and database if the new one does not start.
+fn apply_zip(
+    zip: &std::path::Path,
+    work: &std::path::Path,
+) -> Result<(bool, &'static str, Vec<u8>)> {
+    let dir = work.join("src");
+    let out = std::process::Command::new("unzip")
+        .arg("-q")
+        .arg(zip)
+        .arg("-d")
+        .arg(&dir)
+        .output()
+        .context("cannot run unzip")?;
+    if !out.status.success() {
+        return Ok((false, "unzip", out.stderr));
+    }
+    let script = dir.join("xbnc/scripts/update.sh");
+    if !std::fs::symlink_metadata(&script).is_ok_and(|m| m.is_file()) {
+        bail!("the release .zip has no xbnc/scripts/update.sh");
+    }
+    // Idents were set up when xBNC was installed; the panel does not touch them.
+    let out = std::process::Command::new("bash")
+        .arg(&script)
+        .arg("--no-ident")
+        .current_dir(dir.join("xbnc"))
+        .env("XBNC_UNATTENDED", "1")
+        .output()
+        .context("cannot run update.sh")?;
+    // Its output goes to the journal of xbnc-update.service.
+    print!("{}", String::from_utf8_lossy(&out.stdout));
+    eprint!("{}", String::from_utf8_lossy(&out.stderr));
+    let mut why = out.stderr;
+    if why.iter().all(u8::is_ascii_whitespace) {
+        why = out.stdout;
+    }
+    Ok((out.status.success(), "update.sh", why))
+}
+
+/// The end of a program's output for the panel: its last three lines (where
+/// update.sh, dpkg and rpm say what went wrong and what they did about it),
+/// at most `max` characters. The whole output is in the journal.
+fn tail(s: &str, max: usize) -> String {
+    let lines: Vec<&str> = s.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let t = lines[lines.len().saturating_sub(3)..].join("\n");
+    let n = t.chars().count();
+    if n <= max {
+        t
+    } else {
+        t.chars().skip(n - max).collect()
+    }
 }
 
 /// Reads a regular file without following a symbolic link, up to `max` bytes.
@@ -515,6 +675,15 @@ pub fn write_nofollow(path: &std::path::Path, data: &[u8], mode: u32) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_version_is_announced_once() {
+        assert!(should_announce(None, "1.1.9", "1.1.8"));
+        assert!(!should_announce(Some("1.1.9"), "1.1.9", "1.1.8"));
+        assert!(should_announce(Some("1.1.9"), "1.2.0", "1.1.8"));
+        assert!(!should_announce(None, "1.1.8", "1.1.8"));
+        assert!(!should_announce(None, "1.1.7", "1.1.8"));
+    }
 
     #[test]
     fn versions() {
@@ -593,10 +762,23 @@ mod tests {
             {"name":"xbnc_9.0.0_amd64.deb","browser_download_url":"https://h/x.deb"},
             {"name":"xbnc_9.0.0_amd64.deb.sig","browser_download_url":"https://h/x.deb.sig"},
             {"name":"xbnc-9.0.0-1.x86_64.rpm","browser_download_url":"https://h/x.rpm"},
+            {"name":"xbnc-9.0.0.zip","browser_download_url":"https://h/x.zip"},
+            {"name":"xbnc-9.0.0.zip.sig","browser_download_url":"https://h/x.zip.sig"},
             {"name":"../evil.deb","browser_download_url":"https://h/e"},
             {"name":"plain.deb","browser_download_url":"http://h/p"}]}"#;
         let (_, _, _, files) = parse_release_full(body).unwrap();
-        assert_eq!(files.len(), 3);
+        assert_eq!(files.len(), 5);
+        // Installed with scripts/install.sh: the signed release .zip.
+        assert_eq!(
+            pick_package(&files, "script", "9.0.0"),
+            Some((
+                "xbnc-9.0.0.zip".to_string(),
+                "https://h/x.zip".to_string(),
+                "https://h/x.zip.sig".to_string()
+            ))
+        );
+        assert!(pick_package(&files, "script", "9.0.1").is_none());
+        assert!(pick_package(&files, "docker", "9.0.0").is_none());
         if cfg!(target_arch = "x86_64") {
             let (name, url, sig) = pick_package(&files, "deb", "9.0.0").unwrap();
             assert_eq!(
@@ -621,6 +803,126 @@ mod tests {
         let c: crate::config::Config = toml::from_str(&toml).unwrap();
         c.validate().unwrap();
         c
+    }
+
+    #[test]
+    fn the_end_of_a_failed_update() {
+        let out = "web panel ready\n\nINFO xBNC stopped\nConfiguration OK\nbroken\nBack to 1.1.9 with the database from before the update.\n";
+        assert_eq!(
+            tail(out, 500),
+            "Configuration OK\nbroken\nBack to 1.1.9 with the database from before the update."
+        );
+        assert_eq!(tail("one line", 500), "one line");
+        assert_eq!(tail("", 500), "");
+        assert_eq!(tail("abcdef", 3), "def");
+    }
+
+    #[test]
+    fn the_release_key() {
+        let c = |t: &str| -> UpdatesConfig { toml::from_str(t).unwrap() };
+        let k = "PqLqMXbfRHqwhlo+TEdXR5hY3Q1DHu3tkJrGSlXfiI4=";
+        assert_eq!(
+            c(&format!("public_key = \"{k}\"")).release_key().as_deref(),
+            Some(k)
+        );
+        // The official key is a valid Ed25519 public key.
+        let c0 = UpdatesConfig {
+            public_key: Some(OFFICIAL_RELEASE_KEY.to_string()),
+            ..Default::default()
+        };
+        c0.validate().unwrap();
+        let official = Some(OFFICIAL_RELEASE_KEY.to_string());
+        assert_eq!(c("").release_key(), official);
+        assert_eq!(c("repository = \"x-bnc/xbnc\"").release_key(), official);
+        // Another source never gets the official key.
+        assert_eq!(c("repository = \"someone/fork\"").release_key(), None);
+        assert_eq!(
+            c("url = \"https://u.example.org/x.json\"").release_key(),
+            None
+        );
+    }
+
+    /// A signed release .zip is applied with its own scripts/update.sh.
+    #[cfg(unix)]
+    #[test]
+    fn root_helper_applies_a_signed_zip() {
+        if std::process::Command::new("unzip")
+            .arg("-v")
+            .output()
+            .is_err()
+            || std::process::Command::new("zip")
+                .arg("-v")
+                .output()
+                .is_err()
+        {
+            return;
+        }
+        let tmp = tempfile::tempdir().unwrap();
+        let (private, public) = crate::release::keygen().unwrap();
+        let cfg = spool_config(tmp.path(), &public);
+        let spool = tmp.path().join("updates");
+        let work = tmp.path().join("work");
+        std::fs::create_dir_all(&spool).unwrap();
+        let marker = tmp.path().join("ran");
+        let make = |dir: &str, script: &str| -> Vec<u8> {
+            let src = tmp.path().join(dir);
+            std::fs::create_dir_all(src.join("xbnc/scripts")).unwrap();
+            std::fs::write(src.join("xbnc/scripts/update.sh"), script).unwrap();
+            let zip = tmp.path().join(format!("{dir}.zip"));
+            let ok = std::process::Command::new("zip")
+                .args(["-qr", zip.to_str().unwrap(), "xbnc"])
+                .current_dir(&src)
+                .status()
+                .unwrap();
+            assert!(ok.success());
+            std::fs::read(zip).unwrap()
+        };
+        let queue = |name: &str, data: &[u8]| {
+            std::fs::write(spool.join(name), data).unwrap();
+            let sig = crate::release::sign(&private, name, data).unwrap();
+            std::fs::write(spool.join(format!("{name}.sig")), sig).unwrap();
+            std::fs::write(
+                spool.join("pending.json"),
+                format!(r#"{{"package":"{name}"}}"#),
+            )
+            .unwrap();
+        };
+        let good = make(
+            "good",
+            &format!(
+                "[ \"$1\" = --no-ident ] && [ \"$XBNC_UNATTENDED\" = 1 ] && pwd > '{}'\n",
+                marker.display()
+            ),
+        );
+        queue("xbnc-99.0.0.zip", &good);
+        assert_eq!(apply_pending_in(&cfg, &work).unwrap(), "99.0.0");
+        let ran = std::fs::read_to_string(&marker).unwrap();
+        assert!(ran.trim().ends_with("work/src/xbnc"), "{ran}");
+        assert!(!work.exists(), "the work folder is removed");
+        assert!(!spool.join("xbnc-99.0.0.zip").exists());
+
+        // update.sh fails (and has rolled back): its words are the error.
+        let bad = make("bad", "echo 'the service did not start' >&2; exit 1\n");
+        queue("xbnc-99.0.1.zip", &bad);
+        let e = format!("{:#}", apply_pending_in(&cfg, &work).unwrap_err());
+        assert!(
+            e.contains("update.sh failed: the service did not start"),
+            "{e}"
+        );
+
+        // Signed by another key: nothing runs.
+        std::fs::remove_file(&marker).unwrap();
+        let (other, _) = crate::release::keygen().unwrap();
+        std::fs::write(spool.join("xbnc-99.0.2.zip"), &good).unwrap();
+        let sig = crate::release::sign(&other, "xbnc-99.0.2.zip", &good).unwrap();
+        std::fs::write(spool.join("xbnc-99.0.2.zip.sig"), sig).unwrap();
+        std::fs::write(
+            spool.join("pending.json"),
+            r#"{"package":"xbnc-99.0.2.zip"}"#,
+        )
+        .unwrap();
+        assert!(apply_pending_in(&cfg, &work).is_err());
+        assert!(!marker.exists());
     }
 
     #[test]

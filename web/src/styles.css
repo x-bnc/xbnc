@@ -605,6 +605,108 @@ textarea.input {
   gap: 14px;
 }
 
+/* Sections that open and close (components/Fold.tsx). */
+.fold-list,
+.fold-list > form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.fold {
+  padding: 0;
+  /* Opened from a link: not hidden under the phone's top bar. */
+  scroll-margin-top: 80px;
+}
+.fold-title {
+  margin: 0;
+  font-size: var(--t-lg);
+}
+.fold-sub > .fold-title {
+  font-size: var(--t-md);
+}
+.fold-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 16px 22px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fold-head:hover .fold-name {
+  color: var(--accent);
+}
+.fold-head:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.fold-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--ink-2);
+}
+.fold-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fold-summary {
+  flex: none;
+  font-family: var(--font-body);
+  font-size: var(--t-xs);
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.fold-chevron {
+  flex: none;
+  color: var(--ink-3);
+  transition: transform 0.15s ease;
+}
+.fold-open > .fold-title .fold-chevron {
+  transform: rotate(180deg);
+}
+.fold-body {
+  padding: 0 22px 22px;
+}
+/* Closed: wins over the layout classes (stack, stack-sm) of the body. */
+.fold-body[hidden] {
+  display: none !important;
+}
+.fold-body > .panel-head:first-child {
+  margin-top: -4px;
+}
+.fold-body > .panel-head:last-child {
+  margin-bottom: 0;
+}
+/* Sections inside another one: rows with a line between them. */
+.folds {
+  border-bottom: 1px solid var(--line);
+}
+.fold-sub {
+  border-top: 1px solid var(--line);
+}
+.fold-sub > .fold-title .fold-head {
+  padding: 12px 0;
+  border-radius: 0;
+}
+.fold-sub > .fold-body {
+  padding: 0 0 16px;
+}
+@media (max-width: 600px) {
+  .fold-head {
+    padding: 14px 16px;
+  }
+  .fold-body {
+    padding: 0 16px 16px;
+  }
+}
+
 .callout {
   display: flex;
   gap: 12px;
@@ -1692,14 +1794,57 @@ mark {
 }
 
 .update-notes {
-  white-space: pre-wrap;
-  max-height: 240px;
+  max-height: 320px;
   overflow: auto;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
   margin: 0;
-  padding: 10px 12px;
+  padding: 10px 14px;
   border-radius: var(--r-md);
   background: var(--sunken);
+}
+.update-notes > * {
+  margin: 0 0 8px;
+}
+.update-notes > :last-child {
+  margin-bottom: 0;
+}
+.update-notes h2,
+.update-notes h3,
+.update-notes h4,
+.update-notes h5 {
+  font-size: 0.95rem;
+  margin-top: 12px;
+}
+.update-notes h2:first-child,
+.update-notes h3:first-child,
+.update-notes h4:first-child {
+  margin-top: 0;
+}
+.update-notes ul {
+  padding-left: 1.2em;
+}
+.update-notes li + li {
+  margin-top: 4px;
+}
+.update-notes pre {
+  white-space: pre-wrap;
+  font-size: 0.85rem;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+.update-notes hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.update-cmd {
+  white-space: pre-wrap;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  background: var(--sunken);
+  font-size: 0.85rem;
 }
 
 /* ------------------------------------------------------------ chat */
@@ -1976,7 +2121,7 @@ mark {
   padding: 10px 12px;
   border-left: 3px solid var(--accent);
   background: var(--sunken);
-  border-radius: var(--r-sm, 6px);
+  border-radius: var(--r-sm);
 }
 
 /* Network picker (Modules page): wraps, so any number of networks fits. */

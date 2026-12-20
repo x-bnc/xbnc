@@ -645,12 +645,63 @@ pub fn login_notice(
         });
         let push = PushMsg {
             title: title.clone(),
-            url: "/profile".into(),
+            url: "/profile#sessions".into(),
             tag: "login".into(),
         };
         for (channel, r) in send_all(&ctx, user.id, &s, &title, &text, body, &push).await {
             if let Err(e) = r {
                 warn!(user = %user.username, channel, error = %e, "sign-in notice failed");
+            }
+        }
+    });
+}
+
+/// A newer xBNC version, for the administrators with notifications on
+/// (once per version: see `updates::announce_once`).
+pub fn update_notice(ctx: &Arc<Ctx>, version: String, url: String) {
+    let ctx = ctx.clone();
+    tokio::spawn(async move {
+        let c2 = ctx.clone();
+        let admins = ctx
+            .db
+            .call(move |c| {
+                let mut out = Vec::new();
+                for u in db::list_users(c)? {
+                    if u.enabled && (u.role == "superadmin" || u.role == "admin") {
+                        let s = load(&c2, c, u.id)?;
+                        if s.enabled {
+                            out.push((u, s));
+                        }
+                    }
+                }
+                Ok(out)
+            })
+            .await
+            .unwrap_or_default();
+        for (user, s) in admins {
+            if ctx.notify.allow(user.id).is_none() {
+                continue;
+            }
+            let lang = ctx.settings.get().lang_for(&user.language);
+            let tr = |k: &str, a: &[&str]| crate::i18n::tr(lang, k, a);
+            let title = tr("update_notice_title", &[&version]);
+            let text = tr("update_notice", &[&version, crate::network::VERSION, &url]);
+            let body = serde_json::json!({
+                "event": "update",
+                "version": version,
+                "current": crate::network::VERSION,
+                "url": url,
+                "ts": db::now_ms(),
+            });
+            let push = PushMsg {
+                title: title.clone(),
+                url: "/settings#updates".into(),
+                tag: "update".into(),
+            };
+            for (channel, r) in send_all(&ctx, user.id, &s, &title, &text, body, &push).await {
+                if let Err(e) = r {
+                    warn!(user = %user.username, channel, error = %e, "update notice failed");
+                }
             }
         }
     });

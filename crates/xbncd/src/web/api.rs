@@ -1525,6 +1525,7 @@ fn updates_json(st: &AppState, s: crate::updates::UpdateState) -> Value {
         "error": s.error,
         "one_click": crate::updates::one_click_blocker(&st.ctx).is_none(),
         "one_click_blocker": crate::updates::one_click_blocker(&st.ctx),
+        "install_kind": crate::updates::install_kind(),
         "installing": crate::updates::spool_dir(&st.ctx).join("pending.json").exists(),
         "last_result": crate::updates::last_result(&st.ctx),
     })

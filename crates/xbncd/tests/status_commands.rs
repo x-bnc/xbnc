@@ -207,6 +207,14 @@ async fn bind_hosts_must_belong_to_this_machine() {
     assert!(contains(&r, "In use now: 127.0.0.1"), "{r:#?}");
     let r = ask(&mut c, "clearbindhost", "automatically").await;
     assert!(!r.is_empty());
+    // The other family when the local address cannot connect: on by default.
+    ask(&mut c, "bindfallback", "The other family is on").await;
+    ask(&mut c, "bindfallback off", "The other family is off").await;
+    assert!(h.db.with(|c| db::get_net_options(c, 1)).unwrap().bind_only);
+    ask(&mut c, "bindfallback", "The other family is off").await;
+    ask(&mut c, "bindfallback maybe", "Usage:").await;
+    ask(&mut c, "bindfallback ON", "The other family is on").await;
+    assert!(!h.db.with(|c| db::get_net_options(c, 1)).unwrap().bind_only);
     let r = ask(&mut c, "clearuserbindhost", "automatically").await;
     assert!(!r.is_empty());
     let uid =
@@ -358,6 +366,7 @@ async fn ordinary_users_do_not_see_or_run_admin_commands() {
     assert!(!contains(&help, "Administration"), "{help:#?}");
     assert!(!contains(&help, "\x02shutdown\x02"), "{help:#?}");
     assert!(!contains(&help, "\x02setbindhost\x02"), "{help:#?}");
+    assert!(!contains(&help, "\x02bindfallback\x02"), "{help:#?}");
     assert!(contains(&help, "\x02addserver\x02"), "{help:#?}");
     for cmd in [
         "shutdown",

@@ -3,10 +3,11 @@
 # Ubuntu, Fedora, RHEL/Rocky/Alma, Arch, openSUSE…), ready to use:
 # certificate, web panel, IRC ports and firewall included.
 #
-# Nothing has to be installed first. The binary comes ready-made in bin/ for
-# 64-bit PCs and servers (x86_64); on other machines, or with --build, the
-# installer installs what is needed (build tools and Rust, see prereqs.sh)
-# and builds it.
+# Nothing has to be installed first. For 64-bit PCs and servers (x86_64) and
+# ARM (aarch64) the installer downloads the ready-made program of the release
+# and uses it only if it matches bin/SHA256SUMS of the .zip (see binary.sh);
+# on other machines, or with --build, it installs what is needed (build tools
+# and Rust, see prereqs.sh) and builds it.
 #
 #   unzip xbnc-1.0.0.zip && cd xbnc
 #   sudo ./scripts/install.sh                  # by IP address (auto-detected)
@@ -21,6 +22,9 @@
 #   /etc/xbnc/tls/                  TLS certificate    (root:xbnc 0750)
 #   /etc/xbnc/locales/              extra languages    (root:xbnc 0750, see TRANSLATING.md)
 #   /var/lib/xbnc/                  database + secret  (xbnc:xbnc 0700)
+#   /etc/systemd/system/xbnc.service             the service
+#   /etc/systemd/system/xbnc-update.{path,service}  updates from the panel
+#                                   (update-helper.sh)
 #
 # The service runs as the unprivileged system user `xbnc`.
 set -euo pipefail
@@ -793,6 +797,10 @@ open_firewall() {
 step installing_the_systemd_service
 if [[ "$PACKAGED" != 1 ]]; then
     install -m 0644 "$SRC_DIR/packaging/systemd/xbnc.service" /etc/systemd/system/xbnc.service
+    # The panel can install new versions by itself (scripts/update-helper.sh).
+    # shellcheck source=scripts/update-helper.sh
+    . "$SRC_DIR/scripts/update-helper.sh"
+    xbnc_install_update_helper || note 4 upd_helper_failed
 fi
 if [[ ! -d /run/systemd/system ]]; then
     note 4 systemd_is_not_running_container

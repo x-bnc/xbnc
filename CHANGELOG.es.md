@@ -2,6 +2,34 @@
 
 Traducción al español de [CHANGELOG.md](CHANGELOG.md). Las versiones anteriores a la 1.0.0 fueron de desarrollo y no se publicaron; su historial está en `CHANGELOG.md` (en inglés).
 
+## [1.1.8] - 2026-12-18
+
+Conexiones a los servidores IRC que prueban todas las direcciones, actualización desde el panel para las instalaciones hechas con `install.sh`, versiones construidas por GitHub con atestación de procedencia, y *Tu cuenta* y *Ajustes* en apartados que se abren y se cierran. Actualizar desde la 1.1.7 no necesita nada especial: ejecuta `update.sh` como siempre, y a partir de entonces el panel puede instalar por sí mismo las versiones siguientes.
+
+### Corregido
+
+- **Un servidor con varias direcciones ya no falla por culpa de la primera.** Antes, un solo límite de 30 segundos cubría toda la conexión: cuando la primera dirección de un servidor no contestaba, el tiempo se acababa ahí y las demás no se probaban nunca. Ahora cada dirección (hasta 8) tiene su propio límite de 10 segundos, con 45 segundos en total, y si una falla se prueba la siguiente.
+- **El error de conexión dice qué pasó con cada dirección**, por ejemplo `irc.ejemplo.org: 2001:db8::5: no answer in 10 s; 192.0.2.5: connection refused`, en lugar de solo el último error del sistema.
+- **Una dirección local (bindhost) de una sola familia ya no deja una red sin conexión.** Si desde un bindhost IPv6 (o IPv4) no se llega al servidor, xBNC prueba sus direcciones de la otra familia desde la dirección habitual de la máquina, y lo dice en los clientes. Un administrador puede apagarlo por red con `/msg *status bindfallback off` o en el panel.
+- *Ajustes → Actualizaciones* mostraba la orden de una instalación nueva a las instalaciones hechas con `install.sh`; ahora muestra la orden de actualizar según cómo se instaló xBNC (`update.sh`, el gestor de paquetes o Docker).
+- El límite de tres ejecuciones en cinco minutos de `xbnc-update.service` estaba en la sección equivocada de la unidad y systemd lo ignoraba.
+
+### Añadido
+
+- `/msg *status bindfallback [on|off]` y, en *Redes → red → Configuración → Dirección local*, un aviso cuando la dirección local y el servidor no tienen familia en común, y un interruptor para usar o no la otra familia.
+- **Aviso de versión nueva** a los administradores, una vez por versión: un aviso de `*status` en sus clientes IRC, el webhook de alertas y sus propios avisos (móvil, Telegram, WhatsApp, Discord, correo o dirección web).
+- **Actualizar ahora** en *Ajustes → Actualizaciones* también para las instalaciones hechas con `scripts/install.sh`: xBNC descarga el .zip de la versión, comprueba su firma Ed25519, y un ayudante con permisos de root (`xbnc-update.path` y `xbnc-update.service`, que instalan `install.sh` y `update.sh`) la vuelve a comprobar y ejecuta su `scripts/update.sh`, con copia de seguridad y vuelta atrás automática si la versión nueva no arranca. Solo se instalan versiones firmadas con la clave de las versiones; la clave de las versiones oficiales viene dentro de xBNC.
+- Las notas de la versión en *Ajustes → Actualizaciones* se ven con formato (títulos, listas, código y enlaces), en el idioma del panel y sin las instrucciones de instalación.
+- *Tu cuenta* y *Ajustes* se organizan en apartados que se abren y se cierran: empiezan cerrados, se recuerdan los que cada persona deja abiertos en su navegador, un enlace como `/settings#updates` abre su apartado, y funcionan con el teclado y con lectores de pantalla. Los avisos tienen un apartado por canal: móvil u ordenador, Telegram, WhatsApp, Discord, correo y tu propia dirección web.
+- `packaging/release-zip.sh` y `packaging/release-notes.sh`, que usa el flujo de publicación y se pueden ejecutar a mano.
+
+### Cambiado
+
+- **GitHub construye las versiones a partir de la etiqueta** (`.github/workflows/release.yml`, con cada etiqueta `vX.Y.Z`): los programas para x86_64 y ARM (glibc 2.28), el .zip, `SHA256SUMS` y una atestación de procedencia (`gh attestation verify xbnc-1.1.8.zip --repo x-bnc/xbnc`), firmados si está puesta la clave de las versiones. La misma etiqueta da siempre el mismo .zip.
+- El .zip ya no trae los programas: `bin/SHA256SUMS` guarda sus sumas de comprobación, y el instalador y `update.sh` descargan de la versión el de la máquina y solo lo usan si coincide (se guarda en `/var/cache/xbnc`). En otras máquinas, o si no se puede descargar, lo compilan como antes.
+- Las notas de la versión en GitHub están en inglés y en español y explican cómo instalar, cómo actualizar desde una versión anterior y cómo comprobar la descarga.
+- `uninstall.sh` también quita el ayudante de actualización.
+
 ## [1.1.7] - 2026-12-16
 
 Una versión de seguridad: corrige los puntos de una revisión externa de la 1.1.6. Actualizar desde la 1.1.6 no necesita nada especial; lee *Cambiado* si un usuario que no es administrador conecta una red a esta máquina o a su red local.

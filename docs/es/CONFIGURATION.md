@@ -2,7 +2,7 @@
 
 # Configuración (xbnc.toml)
 
-*Parte de la documentación de xBNC 1.1.7. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.8. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 `/etc/xbnc/xbnc.toml` solo guarda ajustes del proceso: usuarios, redes y canales están en la base de datos. El instalador lo crea por ti. Tras editarlo: `sudo xbncd check-config` y `sudo systemctl restart xbnc`. Una clave desconocida es un error, para que una errata no pase desapercibida. Lo de *Ajustes* en el panel tiene prioridad sobre `[history]` y `[limits]`.
 
@@ -121,10 +121,10 @@
 
 | Clave | Por defecto | Qué hace |
 | --- | --- | --- |
-| `check` | true | Comprobar una vez al día si hay versión nueva (y cuando un administrador lo pide). No descarga nada. |
-| `repository` | — | Repositorio de GitHub con las versiones (dueño/nombre). |
+| `check` | true | Comprobar una vez al día si hay versión nueva (y cuando un administrador lo pide), y avisar a los administradores una vez por versión. Por sí solo no descarga nada. |
+| `repository` | x-bnc/xbnc | Repositorio de GitHub con las versiones (dueño/nombre). |
 | `url` | — | O cualquier URL https que responda {{"version", "url", "notes", "packages"}}. |
-| `public_key` | — | Clave pública Ed25519 de las versiones. Con ella, y xBNC instalado desde paquete, un superadministrador puede actualizar desde el panel. |
+| `public_key` | la oficial | Clave pública Ed25519 que tiene que haber firmado una versión para que el panel la instale (instalado con scripts/install.sh o desde paquete). La clave de las versiones oficiales viene dentro de xBNC; ponla solo para versiones publicadas en otro sitio. |
 
 ### \[catalog\] (catálogo remoto de plugins)
 

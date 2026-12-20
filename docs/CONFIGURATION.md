@@ -2,7 +2,7 @@
 
 # Configuration (xbnc.toml)
 
-*Part of the xBNC 1.1.7 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.8 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 `/etc/xbnc/xbnc.toml` only holds process settings: users, networks and channels are in the database. The installer creates it for you. After editing it: `sudo xbncd check-config` and `sudo systemctl restart xbnc`. An unknown key is an error, so that a typo does not go unnoticed. What you set in *Settings* in the panel takes priority over `[history]` and `[limits]`.
 
@@ -121,10 +121,10 @@
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `check` | true | Check once a day whether there is a new version (and when an administrator asks). Downloads nothing. |
-| `repository` | — | GitHub repository with the releases (owner/name). |
+| `check` | true | Check once a day whether there is a new version (and when an administrator asks), and tell the administrators once per version. Downloads nothing by itself. |
+| `repository` | x-bnc/xbnc | GitHub repository with the releases (owner/name). |
 | `url` | — | Or any https URL answering {{"version", "url", "notes", "packages"}}. |
-| `public_key` | — | Ed25519 public key of the releases. With it, and xBNC installed from a package, a superadministrator can update from the panel. |
+| `public_key` | the official one | Ed25519 public key that must have signed a release before the panel installs it (installed with scripts/install.sh or from a package). The key of the official releases comes inside xBNC; set it only for releases published elsewhere. |
 
 ### \[catalog\] (remote plugin catalogue)
 
