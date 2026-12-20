@@ -404,6 +404,9 @@ impl Harness {
             // An install that already went through the 0.8.0 language fix:
             // a language set here is the user's choice.
             db::set_setting(c, xbncd::catalog::LANG_DEFAULTS_FIXED, "1")?;
+            // And through the 1.0.x fix that approved, once, the sites of the
+            // official plugins: here no site is approved unless a test says so.
+            db::set_setting(c, xbncd::catalog::OFFICIAL_HTTP_FIXED, "1")?;
             db::upsert_channel(c, nid, "#test", "#test", None, false)
         })
         .unwrap();

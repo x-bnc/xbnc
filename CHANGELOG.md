@@ -2,7 +2,7 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
-## [1.1.8] - 2026-12-20
+## [1.1.8] - 2026-12-18
 
 Connections to IRC servers that try every address, updates from the panel for installations made with `install.sh`, releases built by GitHub with a provenance attestation, and *Your account* and *Settings* in sections that open and close. Updating from 1.1.7 needs nothing special: run `update.sh` as always, and from then on the panel can install the next versions by itself.
 

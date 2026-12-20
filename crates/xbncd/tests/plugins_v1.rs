@@ -191,6 +191,14 @@ async fn web_plugins_only_reach_approved_sites() {
         ],
     )
     .await;
+    // Nothing approved, so the answers below come from xBNC refusing the
+    // request, also on a machine with Internet access.
+    for id in ["urltitle", "weather", "news"] {
+        let approved =
+            h.db.with(|c| xbncd::db::plugin_http_approved(c, id))
+                .unwrap();
+        assert!(approved.is_empty(), "{id}: {approved:?}");
+    }
     h.ircd
         .send(":bob!b@fake PRIVMSG #test :mira https://www.youtube.com/watch?v=abc");
     h.ircd.send(":bob!b@fake PRIVMSG #test :!tiempo Madrid");
