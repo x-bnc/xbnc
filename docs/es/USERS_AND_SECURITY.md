@@ -2,7 +2,7 @@
 
 # Usuarios, roles y seguridad
 
-*Parte de la documentación de xBNC 1.1.8. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.9. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 ### Roles
 
@@ -77,6 +77,32 @@ Un administrador solo gestiona roles por debajo del suyo; nadie puede cambiarse 
 | Importación | Solo un superadministrador; nunca concede ese rol; la vista previa no devuelve secretos. |
 | Auditoría | Cada acción del panel, de IRC y de la terminal queda registrada con fecha, autor y detalle (Seguridad → Auditoría, o xbncd audit). |
 | Fuzzing | Parser IRC, DCC, importador, búsqueda, manifiestos y ejecución de plugins, cada semana en el CI con los fallos anteriores como regresiones. |
+
+<a id="dnsbl"></a>
+
+### Listas de bloqueo (RBL / DNSBL)
+
+Una lista de bloqueo DNS (también llamada RBL o DNSBL) es una lista pública de direcciones conocidas por ataques, bots, proxies abiertos o spam. Si la activas, xBNC rechaza las entradas desde las direcciones de las listas que elijas, antes de comprobar ninguna contraseña: en el panel (contraseña, passkey, OpenID Connect, tokens de API y enlaces de recuperación) y en IRC. Viene desactivada.
+
+1. En el panel, *Seguridad → Listas de bloqueo (DNSBL)* (administradores), actívala.
+2. Elige las listas: DroneBL (`dnsbl.dronebl.org`) viene puesta, y puedes añadir hasta 20, una zona por línea. Una lista que contesta con varios códigos se puede limitar a algunos: `rbl.ejemplo.org=127.0.0.3,127.0.0.5` solo bloquea esas respuestas.
+3. Añade las excepciones, direcciones o redes que nunca se consultan (hasta 500): `203.0.113.7`, `198.51.100.0/24`, `2001:db8::/32`. Las direcciones locales y privadas nunca se consultan.
+4. Guarda. El botón **Comprobar una dirección** dice si una dirección está en alguna lista, y en cuál.
+
+Cada respuesta se recuerda 60 minutos (de 1 a 1.440), para no preguntar a las listas en cada entrada. Si una lista no contesta en 3 segundos, la entrada sigue adelante: una lista caída nunca deja fuera a tus usuarios. Las entradas rechazadas aparecen en *Seguridad → Intentos de acceso*, con el motivo «DNS blocklist».
+
+<a id="password-attacks"></a>
+
+### Protección contra ataques de contraseña
+
+Siempre está activa y no hay que configurar nada: xBNC cuenta los intentos fallidos y bloquea a quien insiste.
+
+- **Por dirección:** 5 fallos en 10 minutos bloquean la dirección durante 15 minutos, en IRC (PASS y SASL), en el panel y con tokens de API a la vez. Las direcciones IPv6 cuentan por su bloque /64, así que cambiar de dirección dentro de él no vuelve a empezar. Los números se cambian en *Ajustes → Protección del acceso*.
+- **Por cuenta:** muchos fallos contra una cuenta desde muchas direcciones también se detienen, pero solo para las direcciones que no han entrado en esa cuenta en los últimos 30 días: nadie puede dejar fuera a su dueño fallando a propósito.
+- **Códigos de dos pasos:** los códigos incorrectos tienen su propio límite por cuenta; al superarlo, el paso del código se cierra hasta que acaba el bloqueo, y el panel avisa al dueño de que alguien puede conocer la contraseña.
+- **Conexiones:** como mucho 16 conexiones IRC sin identificarse por dirección.
+
+Todos los detalles están en la tabla de arriba (fila Fuerza bruta), y las direcciones bloqueadas aparecen en *Seguridad → IPs bloqueadas*, donde se pueden desbloquear.
 
 ### Recomendaciones
 

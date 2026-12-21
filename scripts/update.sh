@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Updates the installed xbncd binary with automatic rollback.
 #
-#   unzip xbnc-NEW.zip && cd xbnc && sudo ./scripts/update.sh [--binary PATH] [--build]
+#   unzip -o xbnc-NEW.zip && cd xbnc && sudo ./scripts/update.sh [--binary PATH] [--build]
 #   or, in a git clone:  git pull && sudo ./scripts/update.sh
 #
-# The new binary is chosen by binary.sh: the ready-made one in bin/, an
+# The new binary is chosen by binary.sh: the ready-made one in bin/ (the
+# .zip can be unpacked over the folder of the earlier version: if bin/ has
+# an older binary, the right one is downloaded instead of building), an
 # up-to-date local build, the verified release binary for a clean clone on
 # a release tag, or a fresh build (see binary.sh and prereqs.sh). A local
 # build older than the sources is never used: it is rebuilt.

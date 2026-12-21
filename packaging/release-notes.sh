@@ -39,18 +39,18 @@ unzip xbnc-$V.zip && cd xbnc
 sudo ./scripts/install.sh
 \`\`\`
 
-Nothing has to be installed first. On 64-bit PCs and servers (x86_64) and on ARM (aarch64), with glibc 2.28 or later (any distribution from 2019 on), the installer downloads the ready-made program of this release and uses it only if its SHA-256 is the one written in \`bin/SHA256SUMS\` of the .zip. On other machines, or with \`--build\`, it installs what is needed and builds it. The guide: [Installation](https://xbnc.org/wiki/#install).
+Nothing has to be installed first. On 64-bit PCs and servers (x86_64) and on ARM (aarch64), with glibc 2.28 or later (any distribution from 2019 on), the .zip brings the ready-made program in \`bin/\`, built by GitHub from the tag, and the installer uses it after checking it against \`bin/SHA256SUMS\`: nothing is built. On other machines, or with \`--build\`, it installs what is needed and builds it. The guide: [Installation](https://xbnc.org/wiki/#install).
 
 **Updating from an earlier version**
 
 Your configuration, users, networks and history are kept. On the server:
 
 \`\`\`bash
-unzip xbnc-$V.zip && cd xbnc
+unzip -o xbnc-$V.zip && cd xbnc
 sudo ./scripts/update.sh
 \`\`\`
 
-\`update.sh\` makes a backup, installs the new program, restarts xBNC and goes back to the previous version (and its database) if the new one does not start. From 1.1.8 on, installations made with \`install.sh\` can also update from the panel: *Settings → Updates → Update now*. With a DEB or RPM package, install the new package with \`apt\` or \`dnf\`.
+It can be unpacked over the folder of the earlier version (\`-o\` replaces its files without asking). \`update.sh\` makes a backup, installs the ready-made program of \`bin/\` (on x86_64 and ARM nothing is built), restarts xBNC and goes back to the previous version (and its database) if the new one does not start. From 1.1.8 on, installations made with \`install.sh\` can also update from the panel: *Settings → Updates → Update now*. With a DEB or RPM package, install the new package with \`apt\` or \`dnf\`.
 
 **Checking the download**
 
@@ -76,18 +76,18 @@ unzip xbnc-$V.zip && cd xbnc
 sudo ./scripts/install.sh
 \`\`\`
 
-No hay que instalar nada antes. En PC y servidores de 64 bits (x86_64) y en ARM (aarch64), con glibc 2.28 o posterior (cualquier distribución desde 2019), el instalador descarga el programa ya hecho de esta versión y solo lo usa si su SHA-256 es el que trae \`bin/SHA256SUMS\` del .zip. En otras máquinas, o con \`--build\`, instala lo necesario y lo compila. La guía: [Instalación](https://xbnc.org/wiki/es/#install).
+No hay que instalar nada antes. En PC y servidores de 64 bits (x86_64) y en ARM (aarch64), con glibc 2.28 o posterior (cualquier distribución desde 2019), el .zip trae en \`bin/\` el programa ya compilado por GitHub a partir de la etiqueta, y el instalador lo usa después de comprobarlo con \`bin/SHA256SUMS\`: no se compila nada. En otras máquinas, o con \`--build\`, instala lo necesario y lo compila. La guía: [Instalación](https://xbnc.org/wiki/es/#install).
 
 **Actualizar desde una versión anterior**
 
 Se conservan tu configuración, usuarios, redes e historial. En el servidor:
 
 \`\`\`bash
-unzip xbnc-$V.zip && cd xbnc
+unzip -o xbnc-$V.zip && cd xbnc
 sudo ./scripts/update.sh
 \`\`\`
 
-\`update.sh\` hace una copia de seguridad, instala el programa nuevo, reinicia xBNC y vuelve a la versión anterior (y a su base de datos) si la nueva no arranca. Desde la 1.1.8, las instalaciones hechas con \`install.sh\` también se pueden actualizar desde el panel: *Ajustes → Actualizaciones → Actualizar ahora*. Con un paquete DEB o RPM, instala el paquete nuevo con \`apt\` o \`dnf\`.
+Se puede descomprimir encima de la carpeta de la versión anterior (\`-o\` sustituye sus ficheros sin preguntar). \`update.sh\` hace una copia de seguridad, instala el programa ya compilado de \`bin/\` (en x86_64 y ARM no se compila nada), reinicia xBNC y vuelve a la versión anterior (y a su base de datos) si la nueva no arranca. Desde la 1.1.8, las instalaciones hechas con \`install.sh\` también se pueden actualizar desde el panel: *Ajustes → Actualizaciones → Actualizar ahora*. Con un paquete DEB o RPM, instala el paquete nuevo con \`apt\` o \`dnf\`.
 
 **Comprobar la descarga**
 

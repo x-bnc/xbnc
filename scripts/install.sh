@@ -4,8 +4,9 @@
 # certificate, web panel, IRC ports and firewall included.
 #
 # Nothing has to be installed first. For 64-bit PCs and servers (x86_64) and
-# ARM (aarch64) the installer downloads the ready-made program of the release
-# and uses it only if it matches bin/SHA256SUMS of the .zip (see binary.sh);
+# ARM (aarch64) the .zip of a release brings the ready-made program in bin/,
+# built by GitHub from the release tag, and the installer uses it after
+# checking it against bin/SHA256SUMS (see binary.sh);
 # on other machines, or with --build, it installs what is needed (build tools
 # and Rust, see prereqs.sh) and builds it.
 #

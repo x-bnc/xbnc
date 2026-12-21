@@ -154,9 +154,9 @@ export function updateCommand(kind: InstallKind, v: string): string | null {
     case "rpm":
       return `sudo dnf install ./xbnc-${v}-*.rpm`;
     case "script":
-      return `unzip xbnc-${v}.zip && cd xbnc\nsudo ./scripts/update.sh`;
+      return `unzip -o xbnc-${v}.zip && cd xbnc\nsudo ./scripts/update.sh`;
     case "docker":
-      return `unzip xbnc-${v}.zip && cd xbnc\ndocker compose up -d --build`;
+      return `unzip -o xbnc-${v}.zip && cd xbnc\ndocker compose up -d --build`;
     default:
       return null;
   }

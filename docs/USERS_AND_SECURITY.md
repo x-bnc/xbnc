@@ -2,7 +2,7 @@
 
 # Users, roles and security
 
-*Part of the xBNC 1.1.8 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.9 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 ### Roles
 
@@ -77,6 +77,32 @@ An administrator only manages roles below their own; nobody can change their own
 | Import | Superadministrators only; it never grants that role; the preview returns no secrets. |
 | Audit log | Every action of the panel, of IRC and of the command line is recorded with date, author and detail (Security → Audit, or xbncd audit). |
 | Fuzzing | IRC parser, DCC, importer, search, manifests and plugin execution, every week in CI with earlier failures as regressions. |
+
+<a id="dnsbl"></a>
+
+### Blocklists (RBL / DNSBL)
+
+A DNS blocklist (also called RBL or DNSBL) is a public list of addresses known for attacks, bots, open proxies or spam. With it turned on, xBNC refuses sign-ins from the addresses on the lists you choose, before checking any password: in the panel (password, passkey, OpenID Connect, API tokens and reset links) and on IRC. It is off by default.
+
+1. In the panel, *Security → Blocklists (DNSBL)* (administrators), turn it on.
+2. Choose the lists: DroneBL (`dnsbl.dronebl.org`) comes ready, and you can add up to 20, one zone per line. A list that answers with several codes can be limited to some of them: `rbl.example.org=127.0.0.3,127.0.0.5` blocks only those answers.
+3. Add the exceptions, addresses or networks that are never checked (up to 500): `203.0.113.7`, `198.51.100.0/24`, `2001:db8::/32`. Local and private addresses are never checked.
+4. Save. The **Check an address** button says whether an address is listed, and in which list.
+
+Each answer is remembered for 60 minutes (from 1 to 1,440), so the lists are not asked again on every sign-in. If a list does not answer within 3 seconds, the sign-in goes ahead: a broken list never locks your users out. Refused sign-ins appear in *Security → Login attempts*, with the reason “DNS blocklist”.
+
+<a id="password-attacks"></a>
+
+### Protection against password attacks
+
+It is always on and needs nothing: xBNC counts the failed sign-ins and blocks whoever keeps trying.
+
+- **By address:** 5 failures in 10 minutes block the address for 15 minutes, on IRC (PASS and SASL), in the panel and with API tokens at the same time. IPv6 addresses count by their /64 block, so changing address inside it does not start again. The numbers are changed in *Settings → Login protection*.
+- **By account:** many failures against one account from many addresses also stop, but only for addresses that have not signed in to that account in the last 30 days: nobody can lock the owner out by failing on purpose.
+- **Two-step codes:** wrong codes have their own limit per account; after it the code step closes until the block ends, and the panel tells the owner that someone may know the password.
+- **Connections:** at most 16 IRC connections without signing in per address.
+
+Every detail is in the table above (Brute force row), and the blocked addresses are listed in *Security → Blocked IPs*, where they can be unblocked.
 
 ### Recommendations
 

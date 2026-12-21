@@ -1,6 +1,6 @@
 # What xBNC is
 
-*Part of the xBNC 1.1.8 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.9 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [What xBNC is](#intro)
 - [How it works](#how-it-works)
@@ -33,14 +33,16 @@ You install it on a server of your own (a VPS, a Raspberry Pi, a computer at hom
 - **History:** channels and private messages with full-text search, filters, TXT and JSON export, general and per-channel retention, and per-user quotas.
 - **Full IRCv3** with servers and clients ([complete list](IRCV3.md#ircv3)); classic clients see plain old IRC.
 - **Web chat** in the panel, a mentions view and read markers shared between devices.
-- **Notifications** of mentions and private messages by Telegram, Discord, e-mail, a web address of your own or browser and phone push notifications.
+- **Notifications** of mentions and private messages by Telegram, WhatsApp, Discord, e-mail, a web address of your own or browser and phone push notifications.
+- **Connection:** IPv4 and IPv6, your own outgoing address (vhost) per network or per user with the other family when that one cannot reach the server, every address of a server tried in turn, your own ident, and DCC through xBNC without revealing your IP.
 - **24 modules** (services login, automatic away, auto op, FiSH encryption, detached channels, scheduled tasks…) and **18 plugins** already installed (trivia, polls, reminders, weather…).
 - **Multi-user:** five roles, quotas, suspension, audit log, two-step verification, passkeys, OpenID Connect and LDAP.
 - **Data:** SQLite or PostgreSQL, active/standby high availability, backups from the panel or the command line, migration from another bouncer.
 - **Administration:** web panel, REST API with tokens, WebSocket, Prometheus metrics with a Grafana dashboard, alerts in the panel, over IRC and by webhook.
-- **Security:** Argon2id, encrypted credentials, brute-force blocking, CSRF, CSP, an unprivileged service, sandboxed plugins and continuous *fuzzing*.
+- **Security:** [RBL / DNSBL blocklists](USERS_AND_SECURITY.md#security), blocking of password attacks by address (IPv6 by /64) and by account, sign-in with IRC client certificates, Argon2id, encrypted credentials, CSRF, CSP, an unprivileged service, sandboxed plugins and continuous *fuzzing*.
+- **Updates:** releases built by GitHub with checksums, a signature and a provenance attestation, a notice when a new version is out and updating with one click from the panel.
 
-> **Version 1.1.8, stable.** It is the first complete version of xBNC, tested on real networks before being declared stable. What was tested and how to report a problem: [Tested on real networks](TESTING.md#beta).
+> **Version 1.1.9, stable.** Every version is tested on real networks before it is published. What was tested and how to report a problem: [Tested on real networks](TESTING.md#beta).
 
 <a id="how-it-works"></a>
 

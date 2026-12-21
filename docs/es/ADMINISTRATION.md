@@ -1,6 +1,6 @@
 # Administración
 
-*Parte de la documentación de xBNC 1.1.8. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.9. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Línea de comandos](#cli)
 - [Alertas y monitorización](#monitoring)
@@ -210,7 +210,7 @@ Un fichero sin firma, firmado con otra clave o modificado no se instala nunca. D
 
 ### Publicar versiones firmadas
 
-Una versión se publica subiendo su etiqueta (`git tag v1.2.3 && git push origin v1.2.3`, con la versión de `Cargo.toml` y su apartado en los dos CHANGELOG). El flujo `.github/workflows/release.yml` construye entonces, a partir de esa etiqueta y en GitHub, los programas para x86\_64 y ARM (glibc 2.28), el `.zip` (`packaging/release-zip.sh`), `SHA256SUMS`, una atestación de procedencia y las notas en inglés y español (`packaging/release-notes.sh`), y publica la versión. Lanzado a mano desde la pestaña *Actions* con «packages», construye además los paquetes .deb y .rpm y la imagen de contenedor.
+Una versión se publica subiendo su etiqueta (`git tag v1.2.3 && git push origin v1.2.3`, con la versión de `Cargo.toml` y su apartado en los dos CHANGELOG). El flujo `.github/workflows/release.yml` comprueba que CI pasó en el commit de la etiqueta (las pruebas no se repiten) y construye entonces, a partir de esa etiqueta y en GitHub, los programas para x86\_64 y ARM (glibc 2.28) a la vez, el `.zip` con esos programas en `bin/` (`packaging/release-zip.sh`), `SHA256SUMS`, una atestación de procedencia y las notas en inglés y español (`packaging/release-notes.sh`), y publica la versión. Lanzado a mano desde la pestaña *Actions* con «packages», construye además los paquetes .deb y .rpm y la imagen de contenedor.
 
 ```sh
 # Una vez: crear la clave. La privada no sale nunca de tu máquina

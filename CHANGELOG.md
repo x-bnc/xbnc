@@ -2,6 +2,22 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [1.1.9] - 2026-12-21
+
+Updating is fast again: the release .zip brings the ready-made programs, built by GitHub, as up to 1.1.7, so installing and updating never build on x86_64 or ARM, also when the .zip is unpacked over the folder of an earlier version. Releases are also published faster. Updating from 1.1.8: *Settings → Updates → Update now*, or `update.sh` as always.
+
+### Fixed
+
+- **Updating from 1.1.7 to 1.1.8 built xBNC from the source** (installing Rust, which takes very long on a Raspberry Pi) when the new .zip was unpacked over the folder of the earlier one: `bin/` kept the program of 1.1.7, `update.sh` rightly refused it because it did not match the checksums of 1.1.8, and then built instead of downloading the right one. Now the .zip brings the programs again, and if `bin/` ever has one that does not match, the right one is downloaded from the release and checked, instead of building.
+
+### Changed
+
+- The release .zip brings in `bin/` the programs for x86_64 and ARM (glibc 2.28), built by GitHub from the release tag with a provenance attestation, and their checksums, as `bin/SHA256SUMS`.
+- The release workflow builds both programs at the same time, installs `cargo-zigbuild` ready-made (fixed versions and checksums) and does not run the tests again: it only publishes a tag whose commit passed CI.
+- CI also runs on the `release/vX.Y.Z` branches: `xbnc-admin` pushes a version there first and moves it to `main` only when every check passes.
+- The update commands in the release notes and in the panel use `unzip -o`, which replaces the files of the earlier version without asking.
+- Tests: UnrealIRCd 6.2.8 and later need a TLS port and refuse cloak keys with `cloak_none`, so the test configuration was updated; the plugin tests no longer depend on having Internet access.
+
 ## [1.1.8] - 2026-12-18
 
 Connections to IRC servers that try every address, updates from the panel for installations made with `install.sh`, releases built by GitHub with a provenance attestation, and *Your account* and *Settings* in sections that open and close. Updating from 1.1.7 needs nothing special: run `update.sh` as always, and from then on the panel can install the next versions by itself.

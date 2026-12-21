@@ -10,6 +10,7 @@ Website and documentation: **[xbnc.org](https://xbnc.org)** · [Wiki](https://xb
 
 **Bouncer**
 - Permanent connections to several networks per user, with verified TLS, SASL (SCRAM-SHA-256, PLAIN and EXTERNAL), automatic reconnection, backup servers and flood protection. If the server reboots, systemd starts xBNC again and it reconnects by itself.
+- IPv4 and IPv6, with your own outgoing address (vhost) per network or per user; if a server cannot be reached with that family, the other one is used (`/msg *status bindfallback`). Every address of a server gets its turn, and the error says what happened with each one. Each user shows their own ident (oidentd, set up by the installer).
 - Several devices at once: what you write on one appears on the others, and each one gets what it missed exactly once.
 - Use your usual client (mIRC, HexChat, WeeChat, irssi…) with server, port and password. Modern clients also get history (`CHATHISTORY`), read markers and all your networks in a single connection.
 - Full IRCv3 with servers and clients (`multi-prefix`, `extended-join`, `away-notify`, `account-notify`, `chghost`, `setname`…). Clients that do not ask for it receive plain old IRC.
@@ -26,16 +27,20 @@ Website and documentation: **[xbnc.org](https://xbnc.org)** · [Wiki](https://xb
 
 **Web panel**
 - Live dashboard, a wizard to add networks with the well-known ones ready, modules and plugins per network with copying the configuration to other networks.
-- History with full-text search and export, users with five roles and quotas, security, audit log, backups and alerts.
+- History with full-text search and export to TXT or JSON, users with five roles and quotas, security, audit log, backups (made, scheduled and restored from the panel) and alerts in the panel, over IRC and by webhook, with Prometheus metrics and a Grafana dashboard.
+- Updates with one click (*Settings → Updates → Update now*: a backup, the new version and going back by itself if it does not start), and a notice to the administrators when a new version is out.
 - What `/msg *status` configures is also in the panel: backup servers, trusted server certificates, the local address (bind host, an IP or a name), channels on or off, hidden in the clients and their order, the message of the day and a notice to every user.
 - Two-step verification, passkeys, OpenID Connect and LDAP; password reset and invitations by e-mail, with the mail server set from the panel.
 - In English and Spanish, and in any other language with a translation file ([TRANSLATING.md](TRANSLATING.md)); light and dark theme, and comfortable on a phone.
 
 **Security**
-- Argon2id, encrypted credentials and module keys, per-IP brute-force blocking, optional DNS blocklists, CSRF, CSP and `HttpOnly` sessions.
+- **RBL / DNSBL blocklists:** sign-ins from the addresses on the lists you choose (DroneBL and up to 20 more) are refused on IRC and in the panel, with exceptions and a button to check an address (*Security → Blocklists (DNSBL)*).
+- **Password attacks stopped:** blocking by address (IPv6 by /64 block) and by account, shared by IRC, the panel and the API, without letting anyone lock the owner out.
+- Argon2id, encrypted credentials and module keys, CSRF, CSP and `HttpOnly` sessions.
 - IRC clients can sign in with a TLS client certificate (CertFP) instead of a password.
 - The service runs without privileges and passwords never appear in the logs.
 - A written threat model, continuous *fuzzing* and a vulnerability disclosure policy ([SECURITY.md](SECURITY.md)).
+- Releases you can verify: GitHub builds them from the tag, with checksums, an Ed25519 signature and a build provenance attestation (`gh attestation verify xbnc-X.Y.Z.zip --repo x-bnc/xbnc`).
 
 ## Requirements
 
@@ -64,12 +69,13 @@ When the clone is exactly a published version, the installer downloads its ready
 
 New to Linux servers? Follow the **[step-by-step guide for beginners](https://xbnc.org/wiki/#beginner-guide)** ([en español](https://xbnc.org/wiki/es/#beginner-guide)).
 
-**With the .zip of a release:** each stable version on [Releases](https://github.com/x-bnc/xbnc/releases) also has a `.zip` with the program already built for 64-bit PCs and servers (x86_64, glibc 2.28 or later), so nothing has to be compiled: unzip it, go into the `xbnc` folder and run the same `sudo ./scripts/install.sh`. The .zip only exists when a stable version has been published; `git clone` always works.
+**With the .zip of a release:** each stable version on [Releases](https://github.com/x-bnc/xbnc/releases) also has a `.zip` with the program already built by GitHub for 64-bit PCs and servers (x86_64) and for 64-bit ARM such as the Raspberry Pi (aarch64), with glibc 2.28 or later, so nothing has to be compiled: unzip it, go into the `xbnc` folder and run the same `sudo ./scripts/install.sh`. To update, unpack the new one over the same folder (`unzip -o`) and run `sudo ./scripts/update.sh`. The .zip only exists when a stable version has been published; `git clone` always works.
 
 - With a domain and Let's Encrypt, without questions: `sudo ./scripts/install.sh --domain bnc.example.org --letsencrypt you@example.org`
 - With the panel at `https://bnc.example.org` behind Nginx: add `--nginx`.
 - Every option: `./scripts/install.sh --help`. Without a terminal (or with `--non-interactive`) it asks nothing; `--language CODE` chooses the language (English by default).
 - Redoing the configuration (for example, to move from an IP to a domain): `sudo ./scripts/install.sh --reconfigure`.
+- With Docker: `docker compose up -d --build` builds the image from the source. History and settings go in SQLite by default, or in PostgreSQL ([Installation](https://xbnc.org/wiki/#install)).
 
 **Updating** makes a backup first and, if the service does not start, goes back to the previous version. It does not touch users, networks or history.
 
@@ -79,9 +85,13 @@ cd xbnc
 git pull
 sudo ./scripts/update.sh
 
-# Installed with the .zip: unpack the new one in an empty folder, then
+# Installed with the .zip: unpack the new one (over the same folder too:
+# -o replaces its files without asking), then
+cd ~ && unzip -o xbnc-NEW-VERSION.zip && cd xbnc
 sudo ./scripts/update.sh
 ```
+
+From 1.1.8 on it is easier: *Settings → Updates → Update now* in the panel does the same by itself.
 
 After `git pull`, `update.sh` uses the program that matches the new code (it builds it again when needed); `--build` forces building.
 

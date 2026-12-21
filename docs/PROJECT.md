@@ -1,6 +1,6 @@
 # Project
 
-*Part of the xBNC 1.1.8 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.9 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [What's new](#changelog)
 - [Roadmap](#roadmap)
@@ -13,33 +13,21 @@
 
 ## What's new
 
-xBNC 1.1.8, published on 18 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.9, published on 21 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
 
-Connections to IRC servers that try every address, updates from the panel for installations made with `install.sh`, releases built by GitHub with a provenance attestation, and *Your account* and *Settings* in sections that open and close. Updating from 1.1.7 needs nothing special: run `update.sh` as always, and from then on the panel can install the next versions by itself.
+Updating is fast again: the release .zip brings the ready-made programs, built by GitHub, as up to 1.1.7, so installing and updating never build on x86\_64 or ARM, also when the .zip is unpacked over the folder of an earlier version. Releases are also published faster. Updating from 1.1.8: *Settings → Updates → Update now*, or `update.sh` as always.
 
 ### Fixed
 
-- **A server with several addresses no longer fails because of the first one.** Before, one 30-second limit covered the whole connection: when the first address of a server did not answer, the time ran out there and the others were never tried. Now each address (up to 8) has its own 10-second limit, with 45 seconds in all, and the next one is tried when one fails.
-- **The connection error says what happened with each address**, for example `irc.example.org: 2001:db8::5: no answer in 10 s; 192.0.2.5: connection refused`, instead of only the last system error.
-- **A local address (bindhost) of one family no longer leaves a network without connection.** If the server cannot be reached from an IPv6 bindhost (or an IPv4 one), xBNC tries its addresses of the other family from the usual address of the machine, and says so in the clients. An administrator can turn it off per network with `/msg *status bindfallback off` or in the panel.
-- *Settings → Updates* showed the command of a new installation to installations made with `install.sh`; it now shows the update command for how xBNC was installed (`update.sh`, the package manager or Docker).
-- The limit of three runs in five minutes of `xbnc-update.service` was in the wrong section of the unit, and systemd ignored it.
-
-### Added
-
-- `/msg *status bindfallback [on|off]` and, in *Networks → network → Configuration → Local address*, a warning when the local address and the server have no family in common, and a switch to use the other family or not.
-- **Notice of a new version** to the administrators, once per version: a `*status` notice in their IRC clients, the alert webhook and their own notifications (phone, Telegram, WhatsApp, Discord, e-mail or web address).
-- **Update now** in *Settings → Updates* also for installations made with `scripts/install.sh`: xBNC downloads the release .zip, checks its Ed25519 signature, and a root helper (`xbnc-update.path` and `xbnc-update.service`, installed by `install.sh` and `update.sh`) checks it again and runs its `scripts/update.sh`, with a backup and going back by itself if the new version does not start. Only releases signed with the release key are installed; the key of the official releases comes inside xBNC.
-- The release notes in *Settings → Updates* are formatted (headings, lists, code and links), in the language of the panel, and without the installation instructions.
-- *Your account* and *Settings* are organised in sections that open and close: they start closed, each person's open sections are remembered in their browser, a link such as `/settings#updates` opens its section, and they work with the keyboard and screen readers. The notifications have one section per channel: phone or computer, Telegram, WhatsApp, Discord, e-mail and your own web address.
-- `packaging/release-zip.sh` and `packaging/release-notes.sh`, used by the release workflow and runnable by hand.
+- **Updating from 1.1.7 to 1.1.8 built xBNC from the source** (installing Rust, which takes very long on a Raspberry Pi) when the new .zip was unpacked over the folder of the earlier one: `bin/` kept the program of 1.1.7, `update.sh` rightly refused it because it did not match the checksums of 1.1.8, and then built instead of downloading the right one. Now the .zip brings the programs again, and if `bin/` ever has one that does not match, the right one is downloaded from the release and checked, instead of building.
 
 ### Changed
 
-- **Releases are built by GitHub from the tag** (`.github/workflows/release.yml`, on every `vX.Y.Z` tag): the programs for x86\_64 and ARM (glibc 2.28), the .zip, `SHA256SUMS` and a build provenance attestation (`gh attestation verify xbnc-1.1.8.zip --repo x-bnc/xbnc`), signed when the release key is set. The same tag always gives the same .zip.
-- The .zip no longer brings the programs: `bin/SHA256SUMS` holds their checksums, and the installer and `update.sh` download the one for the machine from the release and use it only if it matches (it is kept in `/var/cache/xbnc`). On other machines, or if it cannot be downloaded, they build it as before.
-- The release notes on GitHub are in English and Spanish and explain how to install, how to update from an earlier version and how to check the download.
-- `uninstall.sh` also removes the update helper.
+- The release .zip brings in `bin/` the programs for x86\_64 and ARM (glibc 2.28), built by GitHub from the release tag with a provenance attestation, and their checksums, as `bin/SHA256SUMS`.
+- The release workflow builds both programs at the same time, installs `cargo-zigbuild` ready-made (fixed versions and checksums) and does not run the tests again: it only publishes a tag whose commit passed CI.
+- CI also runs on the `release/vX.Y.Z` branches: `xbnc-admin` pushes a version there first and moves it to `main` only when every check passes.
+- The update commands in the release notes and in the panel use `unzip -o`, which replaces the files of the earlier version without asking.
+- Tests: UnrealIRCd 6.2.8 and later need a TLS port and refuse cloak keys with `cloak_none`, so the test configuration was updated; the plugin tests no longer depend on having Internet access.
 
 <a id="roadmap"></a>
 

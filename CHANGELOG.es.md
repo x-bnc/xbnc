@@ -2,6 +2,22 @@
 
 Traducción al español de [CHANGELOG.md](CHANGELOG.md). Las versiones anteriores a la 1.0.0 fueron de desarrollo y no se publicaron; su historial está en `CHANGELOG.md` (en inglés).
 
+## [1.1.9] - 2026-12-21
+
+Actualizar vuelve a ser rápido: el .zip de la versión trae los programas ya compilados, construidos por GitHub, como hasta la 1.1.7, así que instalar y actualizar nunca compilan en x86_64 ni en ARM, también al descomprimir el .zip encima de la carpeta de una versión anterior. Además, las versiones se publican más rápido. Para actualizar desde la 1.1.8: *Ajustes → Actualizaciones → Actualizar ahora*, o `update.sh` como siempre.
+
+### Corregido
+
+- **Actualizar de la 1.1.7 a la 1.1.8 compilaba xBNC desde el código** (instalando Rust, lo que en una Raspberry Pi tarda muchísimo) cuando el .zip nuevo se descomprimía encima de la carpeta del anterior: `bin/` conservaba el programa de la 1.1.7, `update.sh` lo rechazaba con razón porque no coincidía con las sumas de la 1.1.8, y entonces compilaba en vez de descargar el correcto. Ahora el .zip vuelve a traer los programas, y si alguna vez `bin/` tiene uno que no coincide, se descarga el correcto de la versión y se comprueba, en vez de compilar.
+
+### Cambiado
+
+- El .zip de la versión trae en `bin/` los programas para x86_64 y ARM (glibc 2.28), construidos por GitHub a partir de la etiqueta con atestación de procedencia, y sus sumas de comprobación, en `bin/SHA256SUMS`.
+- El flujo de publicación construye los dos programas a la vez, instala `cargo-zigbuild` ya hecho (versiones y sumas fijas) y no vuelve a pasar las pruebas: solo publica una etiqueta cuyo commit pasó CI.
+- CI también se ejecuta en las ramas `release/vX.Y.Z`: `xbnc-admin` sube allí primero una versión y la pasa a `main` solo cuando todas las comprobaciones pasan.
+- Las órdenes para actualizar de las notas de la versión y del panel usan `unzip -o`, que sustituye los ficheros de la versión anterior sin preguntar.
+- Pruebas: UnrealIRCd 6.2.8 y posteriores necesitan un puerto TLS y rechazan las claves de enmascarado con `cloak_none`, así que se actualizó la configuración de prueba; las pruebas de plugins ya no dependen de tener acceso a internet.
+
 ## [1.1.8] - 2026-12-18
 
 Conexiones a los servidores IRC que prueban todas las direcciones, actualización desde el panel para las instalaciones hechas con `install.sh`, versiones construidas por GitHub con atestación de procedencia, y *Tu cuenta* y *Ajustes* en apartados que se abren y se cierran. Actualizar desde la 1.1.7 no necesita nada especial: ejecuta `update.sh` como siempre, y a partir de entonces el panel puede instalar por sí mismo las versiones siguientes.

@@ -2,7 +2,7 @@
 
 # Common problems
 
-*Part of the xBNC 1.1.8 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.9 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 Always start with the log and with `*status`: `sudo journalctl -u xbnc -n 100 --no-pager` and, from your client, `/msg *status status`.
 
@@ -12,8 +12,8 @@ Always start with the log and with `*status`: `sudo journalctl -u xbnc -n 100 --
 | --- | --- | --- |
 | “The build failed” and “SIGKILL” or “Killed” in the output | The machine ran out of memory while building (it needs about 2 GB, swap included). | Add swap and run the installer again: sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile |
 | “The ready-made binary does not run on this system” | The system is older than 2019 (glibc older than 2.28). | Nothing to do: the installer builds it by itself. It takes a few minutes. |
-| “Rust could not be installed” | The server cannot reach https://sh.rustup.rs (firewall or proxy). | Allow HTTPS to sh.rustup.rs and static.rust-lang.org, or install Rust by hand and run the installer again. With the .zip of a release, on x86\_64 and ARM, this step is not needed: the ready-made program is downloaded. |
-| “The ready-made program of version … could not be downloaded or checked” | The machine cannot reach github.com (firewall or proxy), or the download does not match bin/SHA256SUMS of the .zip. | Allow HTTPS to github.com and \*.githubusercontent.com and run it again; otherwise the installer builds it. A download that does not match is never used. |
+| “Rust could not be installed” | The server cannot reach https://sh.rustup.rs (firewall or proxy). | Allow HTTPS to sh.rustup.rs and static.rust-lang.org, or install Rust by hand and run the installer again. With the .zip of a release, on x86\_64 and ARM, this step is not needed: the .zip brings the ready-made program. |
+| “The ready-made program of version … could not be downloaded or checked” | bin/ of the folder has no program that matches bin/SHA256SUMS (the .zip of 1.1.8 brought only the checksums, or an older one is left in the folder), and the machine cannot reach github.com (firewall or proxy), or the download does not match. | Allow HTTPS to github.com and \*.githubusercontent.com and run it again; otherwise the installer builds it. A download that does not match is never used. |
 | “about 3 GB of free space are needed” | Not enough disk to build. | Free space, or put the xbnc folder on a disk with more room. |
 | “systemd is required” | The system does not use systemd (Alpine, containers). | Use Docker (see Docker in Installation) or a distribution with systemd. |
 | The service keeps restarting and the log says “cannot listen on 0.0.0.0:PORT” … “Address already in use” | Another program already uses that port (for example an IRC server on the same machine using 6667). The installer checks every port, including 6667 without SSL, but the other program may have started later. | See which program uses it: sudo ss -ltnp \| grep PORT. Then change the port, for example sudo ./scripts/install.sh --reconfigure --plain-port 6668 (or --plain-port off), or stop the other program. |

@@ -86,10 +86,10 @@ test("code blocks keep their lines", () => {
 });
 
 test("the update command matches the installation", () => {
-  assert.equal(updateCommand("script", "1.1.8"), "unzip xbnc-1.1.8.zip && cd xbnc\nsudo ./scripts/update.sh");
+  assert.equal(updateCommand("script", "1.1.8"), "unzip -o xbnc-1.1.8.zip && cd xbnc\nsudo ./scripts/update.sh");
   assert.equal(updateCommand("deb", "1.1.8"), "sudo apt install ./xbnc_1.1.8_*.deb");
   assert.equal(updateCommand("rpm", "1.1.8"), "sudo dnf install ./xbnc-1.1.8-*.rpm");
-  assert.equal(updateCommand("docker", "1.1.8"), "unzip xbnc-1.1.8.zip && cd xbnc\ndocker compose up -d --build");
+  assert.equal(updateCommand("docker", "1.1.8"), "unzip -o xbnc-1.1.8.zip && cd xbnc\ndocker compose up -d --build");
   assert.equal(updateCommand("other", "1.1.8"), null);
 });
 

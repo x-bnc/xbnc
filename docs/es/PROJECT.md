@@ -1,6 +1,6 @@
 # Proyecto
 
-*Parte de la documentación de xBNC 1.1.8. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.9. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Novedades](#changelog)
 - [Hoja de ruta](#roadmap)
@@ -13,33 +13,21 @@
 
 ## Novedades
 
-xBNC 1.1.8, publicada el 18 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.9, publicada el 21 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
 
-Conexiones a los servidores IRC que prueban todas las direcciones, actualización desde el panel para las instalaciones hechas con `install.sh`, versiones construidas por GitHub con atestación de procedencia, y *Tu cuenta* y *Ajustes* en apartados que se abren y se cierran. Actualizar desde la 1.1.7 no necesita nada especial: ejecuta `update.sh` como siempre, y a partir de entonces el panel puede instalar por sí mismo las versiones siguientes.
+Actualizar vuelve a ser rápido: el .zip de la versión trae los programas ya compilados, construidos por GitHub, como hasta la 1.1.7, así que instalar y actualizar nunca compilan en x86\_64 ni en ARM, también al descomprimir el .zip encima de la carpeta de una versión anterior. Además, las versiones se publican más rápido. Para actualizar desde la 1.1.8: *Ajustes → Actualizaciones → Actualizar ahora*, o `update.sh` como siempre.
 
 ### Corregido
 
-- **Un servidor con varias direcciones ya no falla por culpa de la primera.** Antes, un solo límite de 30 segundos cubría toda la conexión: cuando la primera dirección de un servidor no contestaba, el tiempo se acababa ahí y las demás no se probaban nunca. Ahora cada dirección (hasta 8) tiene su propio límite de 10 segundos, con 45 segundos en total, y si una falla se prueba la siguiente.
-- **El error de conexión dice qué pasó con cada dirección**, por ejemplo `irc.ejemplo.org: 2001:db8::5: no answer in 10 s; 192.0.2.5: connection refused`, en lugar de solo el último error del sistema.
-- **Una dirección local (bindhost) de una sola familia ya no deja una red sin conexión.** Si desde un bindhost IPv6 (o IPv4) no se llega al servidor, xBNC prueba sus direcciones de la otra familia desde la dirección habitual de la máquina, y lo dice en los clientes. Un administrador puede apagarlo por red con `/msg *status bindfallback off` o en el panel.
-- *Ajustes → Actualizaciones* mostraba la orden de una instalación nueva a las instalaciones hechas con `install.sh`; ahora muestra la orden de actualizar según cómo se instaló xBNC (`update.sh`, el gestor de paquetes o Docker).
-- El límite de tres ejecuciones en cinco minutos de `xbnc-update.service` estaba en la sección equivocada de la unidad y systemd lo ignoraba.
-
-### Añadido
-
-- `/msg *status bindfallback [on|off]` y, en *Redes → red → Configuración → Dirección local*, un aviso cuando la dirección local y el servidor no tienen familia en común, y un interruptor para usar o no la otra familia.
-- **Aviso de versión nueva** a los administradores, una vez por versión: un aviso de `*status` en sus clientes IRC, el webhook de alertas y sus propios avisos (móvil, Telegram, WhatsApp, Discord, correo o dirección web).
-- **Actualizar ahora** en *Ajustes → Actualizaciones* también para las instalaciones hechas con `scripts/install.sh`: xBNC descarga el .zip de la versión, comprueba su firma Ed25519, y un ayudante con permisos de root (`xbnc-update.path` y `xbnc-update.service`, que instalan `install.sh` y `update.sh`) la vuelve a comprobar y ejecuta su `scripts/update.sh`, con copia de seguridad y vuelta atrás automática si la versión nueva no arranca. Solo se instalan versiones firmadas con la clave de las versiones; la clave de las versiones oficiales viene dentro de xBNC.
-- Las notas de la versión en *Ajustes → Actualizaciones* se ven con formato (títulos, listas, código y enlaces), en el idioma del panel y sin las instrucciones de instalación.
-- *Tu cuenta* y *Ajustes* se organizan en apartados que se abren y se cierran: empiezan cerrados, se recuerdan los que cada persona deja abiertos en su navegador, un enlace como `/settings#updates` abre su apartado, y funcionan con el teclado y con lectores de pantalla. Los avisos tienen un apartado por canal: móvil u ordenador, Telegram, WhatsApp, Discord, correo y tu propia dirección web.
-- `packaging/release-zip.sh` y `packaging/release-notes.sh`, que usa el flujo de publicación y se pueden ejecutar a mano.
+- **Actualizar de la 1.1.7 a la 1.1.8 compilaba xBNC desde el código** (instalando Rust, lo que en una Raspberry Pi tarda muchísimo) cuando el .zip nuevo se descomprimía encima de la carpeta del anterior: `bin/` conservaba el programa de la 1.1.7, `update.sh` lo rechazaba con razón porque no coincidía con las sumas de la 1.1.8, y entonces compilaba en vez de descargar el correcto. Ahora el .zip vuelve a traer los programas, y si alguna vez `bin/` tiene uno que no coincide, se descarga el correcto de la versión y se comprueba, en vez de compilar.
 
 ### Cambiado
 
-- **GitHub construye las versiones a partir de la etiqueta** (`.github/workflows/release.yml`, con cada etiqueta `vX.Y.Z`): los programas para x86\_64 y ARM (glibc 2.28), el .zip, `SHA256SUMS` y una atestación de procedencia (`gh attestation verify xbnc-1.1.8.zip --repo x-bnc/xbnc`), firmados si está puesta la clave de las versiones. La misma etiqueta da siempre el mismo .zip.
-- El .zip ya no trae los programas: `bin/SHA256SUMS` guarda sus sumas de comprobación, y el instalador y `update.sh` descargan de la versión el de la máquina y solo lo usan si coincide (se guarda en `/var/cache/xbnc`). En otras máquinas, o si no se puede descargar, lo compilan como antes.
-- Las notas de la versión en GitHub están en inglés y en español y explican cómo instalar, cómo actualizar desde una versión anterior y cómo comprobar la descarga.
-- `uninstall.sh` también quita el ayudante de actualización.
+- El .zip de la versión trae en `bin/` los programas para x86\_64 y ARM (glibc 2.28), construidos por GitHub a partir de la etiqueta con atestación de procedencia, y sus sumas de comprobación, en `bin/SHA256SUMS`.
+- El flujo de publicación construye los dos programas a la vez, instala `cargo-zigbuild` ya hecho (versiones y sumas fijas) y no vuelve a pasar las pruebas: solo publica una etiqueta cuyo commit pasó CI.
+- CI también se ejecuta en las ramas `release/vX.Y.Z`: `xbnc-admin` sube allí primero una versión y la pasa a `main` solo cuando todas las comprobaciones pasan.
+- Las órdenes para actualizar de las notas de la versión y del panel usan `unzip -o`, que sustituye los ficheros de la versión anterior sin preguntar.
+- Pruebas: UnrealIRCd 6.2.8 y posteriores necesitan un puerto TLS y rechazan las claves de enmascarado con `cloak_none`, así que se actualizó la configuración de prueba; las pruebas de plugins ya no dependen de tener acceso a internet.
 
 <a id="roadmap"></a>
 

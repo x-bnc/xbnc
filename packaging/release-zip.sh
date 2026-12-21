@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 # Builds the release .zip from a git tag:
 #
-#   packaging/release-zip.sh v1.1.8 DIR
+#   packaging/release-zip.sh v1.1.9 DIR
 #
 # DIR holds the programs built from that tag (xbncd-linux-x86_64 and
-# xbncd-linux-aarch64); the .zip is written there as xbnc-1.1.8.zip.
+# xbncd-linux-aarch64); the .zip is written there as xbnc-1.1.9.zip.
 #
-# The .zip has the files of the tag (git archive) in a folder "xbnc" and
-# bin/SHA256SUMS with the checksums of the programs, but not the programs:
-# the installer downloads the one for the machine from the release and uses
-# it only if it matches that checksum (scripts/binary.sh). File dates are the
-# date of the tag's commit, so the same tag always gives the same .zip.
+# The .zip has the files of the tag (git archive) in a folder "xbnc" and, in
+# bin/, the two programs and SHA256SUMS with their checksums. The installer
+# and update.sh use the program for the machine straight from bin/, after
+# checking it against SHA256SUMS (scripts/binary.sh): installing or updating
+# never builds on x86_64 or ARM, also when the .zip is unpacked over the
+# folder of an older version. File dates are the date of the tag's commit,
+# so the same tag always gives the same .zip.
 # Used by .github/workflows/release.yml.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -32,7 +34,10 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/xbnc"
 "${g[@]}" archive --format=tar "$TAG" | tar -x -C "$work/xbnc"
 mkdir -p "$work/xbnc/bin"
-(cd "$DIR" && sha256sum xbncd-linux-x86_64 xbncd-linux-aarch64) > "$work/xbnc/bin/SHA256SUMS"
+for a in x86_64 aarch64; do
+    install -m 0755 "$DIR/xbncd-linux-$a" "$work/xbnc/bin/xbncd-linux-$a"
+done
+(cd "$work/xbnc/bin" && sha256sum xbncd-linux-x86_64 xbncd-linux-aarch64) > "$work/xbnc/bin/SHA256SUMS"
 
 # Same permissions, dates and order every time.
 chmod -R u+rwX,go+rX,go-w "$work/xbnc"

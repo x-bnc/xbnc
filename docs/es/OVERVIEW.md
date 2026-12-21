@@ -1,6 +1,6 @@
 # Qué es xBNC
 
-*Parte de la documentación de xBNC 1.1.8. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.9. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Qué es xBNC](#intro)
 - [Cómo funciona](#how-it-works)
@@ -33,14 +33,16 @@ Se instala en un servidor propio (un VPS, una Raspberry Pi, un ordenador de casa
 - **Historial:** canales y privados con búsqueda de texto completo, filtros, exportación en TXT y JSON, retención general y por canal, y cuotas por usuario.
 - **IRCv3 completo** con los servidores y con los clientes ([lista completa](IRCV3.md#ircv3)); los clientes clásicos ven el IRC de siempre.
 - **Chat web** en el panel, vista de menciones y marcadores de lectura compartidos entre dispositivos.
-- **Avisos** de menciones y privados por Telegram, Discord, correo, una dirección web propia o notificaciones push del navegador y el móvil.
+- **Avisos** de menciones y privados por Telegram, WhatsApp, Discord, correo, una dirección web propia o notificaciones push del navegador y el móvil.
+- **Conexión:** IPv4 e IPv6, tu propia dirección de salida (vhost) por red o por usuario con la otra familia cuando con ella no se llega al servidor, todas las direcciones de un servidor probadas por turno, tu propio ident, y DCC a través de xBNC sin revelar tu IP.
 - **24 módulos** (login en servicios, ausente automático, op automático, cifrado FiSH, canales desacoplados, tareas programadas…) y **18 plugins** ya instalados (trivial, encuestas, recordatorios, el tiempo…).
 - **Multiusuario:** cinco roles, cuotas, suspensión, auditoría, verificación en dos pasos, passkeys, OpenID Connect y LDAP.
 - **Datos:** SQLite o PostgreSQL, alta disponibilidad activo/en espera, copias de seguridad desde el panel o la terminal, migración desde otro bouncer.
 - **Administración:** panel web, API REST con tokens, WebSocket, métricas para Prometheus con panel de Grafana, alertas por panel, IRC y webhook.
-- **Seguridad:** Argon2id, credenciales cifradas, bloqueo de fuerza bruta, CSRF, CSP, servicio sin privilegios, plugins aislados y *fuzzing* continuo.
+- **Seguridad:** [listas de bloqueo RBL / DNSBL](USERS_AND_SECURITY.md#security), bloqueo de ataques de contraseña por dirección (IPv6 por /64) y por cuenta, entrada con certificados de cliente IRC, Argon2id, credenciales cifradas, CSRF, CSP, servicio sin privilegios, plugins aislados y *fuzzing* continuo.
+- **Actualizaciones:** versiones construidas por GitHub con sumas, firma y atestación de procedencia, aviso cuando sale una versión nueva y actualizar con un clic desde el panel.
 
-> **Versión 1.1.8, estable.** Es la primera versión completa de xBNC, probada en redes reales antes de declararla estable. Qué se ha probado y cómo avisar de un problema: [Probado en redes reales](TESTING.md#beta).
+> **Versión 1.1.9, estable.** Cada versión se prueba en redes reales antes de publicarla. Qué se ha probado y cómo avisar de un problema: [Probado en redes reales](TESTING.md#beta).
 
 <a id="how-it-works"></a>
 

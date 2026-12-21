@@ -1,6 +1,6 @@
 # Administration
 
-*Part of the xBNC 1.1.8 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.9 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Command line](#cli)
 - [Alerts and monitoring](#monitoring)
@@ -211,7 +211,7 @@ A file without a signature, signed with another key or modified is never install
 
 ### Publishing signed releases
 
-A release is published by pushing its tag (`git tag v1.2.3 && git push origin v1.2.3`, with the version of `Cargo.toml` and its section in both CHANGELOGs). The workflow `.github/workflows/release.yml` then builds, from that tag and on GitHub, the programs for x86\_64 and ARM (glibc 2.28), the `.zip` (`packaging/release-zip.sh`), `SHA256SUMS`, a build provenance attestation and the notes in English and Spanish (`packaging/release-notes.sh`), and publishes the release. Started by hand from the *Actions* tab with “packages”, it also builds the .deb and .rpm packages and the container image.
+A release is published by pushing its tag (`git tag v1.2.3 && git push origin v1.2.3`, with the version of `Cargo.toml` and its section in both CHANGELOGs). The workflow `.github/workflows/release.yml` checks that CI passed on the tag's commit (the tests are not run again) and then builds, from that tag and on GitHub, the programs for x86\_64 and ARM (glibc 2.28) at the same time, the `.zip` with those programs in `bin/` (`packaging/release-zip.sh`), `SHA256SUMS`, a build provenance attestation and the notes in English and Spanish (`packaging/release-notes.sh`), and publishes the release. Started by hand from the *Actions* tab with “packages”, it also builds the .deb and .rpm packages and the container image.
 
 ```sh
 # Once: create the key. The private one never leaves your machine

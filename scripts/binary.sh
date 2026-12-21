@@ -6,11 +6,13 @@
 #   1. --binary PATH, if given;
 #   2. with --build, it builds it (step 6);
 #   3. the ready-made binary for this machine in bin/ (the .zip of a
-#      release; checked against bin/SHA256SUMS), unless target/release/xbncd
-#      was built here afterwards from the same code. Since 1.1.8 the .zip
-#      brings only bin/SHA256SUMS: GitHub builds the binaries from the
-#      release tag, and the one for this machine is downloaded from the
-#      release and must match the checksum written in the .zip;
+#      release, built by GitHub from the release tag; checked against
+#      bin/SHA256SUMS), unless target/release/xbncd was built here
+#      afterwards from the same code. If bin/ has no binary that matches
+#      bin/SHA256SUMS (the .zip of 1.1.8 brought only the checksums, or an
+#      older binary is left from a .zip unpacked in the same folder), the
+#      right one is downloaded from the GitHub release of this version and
+#      used only if it matches: it never builds because of that;
 #   4. target/release/xbncd, if it was built and no source file is newer
 #      (after "git pull" the changed files are newer, so it is rebuilt);
 #   5. a git clone exactly on a release tag (vX.Y.Z, without local changes)
@@ -37,6 +39,9 @@ ready_made_binary() { # prints the path of a verified ready-made binary, or noth
     [[ -f "$file" && -f "$sums" ]] || return 0
     if ! (cd "$SRC_DIR/bin" && grep " xbncd-linux-$arch\$" SHA256SUMS | sha256sum -c --quiet - >/dev/null 2>&1); then
         note 4 bin_the_ready_made_binary_does "$file" >&2
+        # Usually a program left by an older .zip unpacked in the same
+        # folder: the right one is downloaded instead of building.
+        pinned_release_binary "$arch"
         return 0
     fi
     chmod 0755 "$file" 2>/dev/null || true
@@ -61,7 +66,8 @@ pinned_sum() {
     awk -v n="$1" '$2 == n || $2 == "*" n { print $1; exit }' "$SRC_DIR/bin/SHA256SUMS"
 }
 
-# The .zip lists the binary in bin/SHA256SUMS but does not bring it: it is
+# bin/SHA256SUMS lists the binary but bin/ has no binary that matches it
+# (the .zip of 1.1.8, or an older binary left in the folder): it is
 # downloaded from the GitHub release of this version and used only if its
 # SHA-256 is the one written in the .zip and it says it is this version.
 pinned_release_binary() { # pinned_release_binary ARCH: prints the path, or nothing
