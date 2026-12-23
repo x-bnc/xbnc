@@ -5,6 +5,10 @@ on:
     - cron: "17 3 * * 1"   # weekly
   workflow_dispatch:
 
+# Read-only token: fuzzing only reads the code and uploads crash files.
+permissions:
+  contents: read
+
 jobs:
   fuzz:
     name: cargo fuzz (${{ matrix.target }})
@@ -14,8 +18,8 @@ jobs:
       matrix:
         target: [irc_message, dcc, import_config, plugin_manifest, search_query, plugin_runtime]
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@nightly
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@433b34784f5b975f1a98afdfcd8723899f9db394 # nightly
       - run: cargo install cargo-fuzz --locked
       - name: Regressions found earlier still pass
         run: |
@@ -23,7 +27,7 @@ jobs:
             cd fuzz && cargo fuzz run ${{ matrix.target }} regressions/${{ matrix.target }}/* -- -runs=0
           fi
       - name: Corpus kept between runs
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: fuzz/corpus/${{ matrix.target }}
           key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
@@ -33,7 +37,7 @@ jobs:
       - name: Fuzz for 20 minutes
         run: cd fuzz && cargo fuzz run ${{ matrix.target }} corpus/${{ matrix.target }} -- -max_total_time=1200 -rss_limit_mb=2048 -timeout=10
       - if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: crash-${{ matrix.target }}
           path: fuzz/artifacts/

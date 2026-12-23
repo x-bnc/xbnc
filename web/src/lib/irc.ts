@@ -1,26 +1,37 @@
 /** A parsed IRC line (enough for the panel chat). */
 export interface IrcMsg {
-  tags: Record<string, string>;
+  /** IRCv3 message tags. A Map: their names come from the server. */
+  tags: Map<string, string>;
   prefix: string;
   nick: string;
   command: string;
   params: string[];
 }
 
+const TAG_ESCAPES = new Map([
+  [":", ";"],
+  ["s", " "],
+  ["\\", "\\"],
+  ["r", "\r"],
+  ["n", "\n"],
+]);
+
 function unescapeTag(v: string): string {
-  return v.replace(/\\(.)/g, (_, c: string) => ({ ":": ";", s: " ", "\\": "\\", r: "\r", n: "\n" })[c] ?? c);
+  return v.replace(/\\(.)/g, (_, c: string) => TAG_ESCAPES.get(c) ?? c);
 }
 
 export function parseIrc(line: string): IrcMsg | null {
   let rest = line;
-  const tags: Record<string, string> = {};
+  // The tags come from the IRC server: kept in a Map, so no name (not even
+  // "__proto__") can change how the panel's objects behave.
+  const tags = new Map<string, string>();
   if (rest.startsWith("@")) {
     const sp = rest.indexOf(" ");
     if (sp < 0) return null;
     for (const kv of rest.slice(1, sp).split(";")) {
       const eq = kv.indexOf("=");
-      if (eq < 0) tags[kv] = "";
-      else tags[kv.slice(0, eq)] = unescapeTag(kv.slice(eq + 1));
+      const key = eq < 0 ? kv : kv.slice(0, eq);
+      if (key) tags.set(key, eq < 0 ? "" : unescapeTag(kv.slice(eq + 1)));
     }
     rest = rest.slice(sp + 1);
   }

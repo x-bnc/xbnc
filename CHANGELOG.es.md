@@ -2,6 +2,24 @@
 
 Traducción al español de [CHANGELOG.md](CHANGELOG.md). Las versiones anteriores a la 1.0.0 fueron de desarrollo y no se publicaron; su historial está en `CHANGELOG.md` (en inglés).
 
+## [1.1.10] - 2026-12-23
+
+«Actualizar ahora» del panel ya funciona al actualizar desde la 1.1.8 o la 1.1.9 en Ubuntu, Debian y cualquier otro sistema, y un refuerzo de seguridad tras revisar uno por uno los 106 avisos abiertos del análisis de código de GitHub (CodeQL). Ninguno era una clave expuesta ni un fallo aprovechable contra un xBNC instalado; las mejoras reales están abajo, y el resto se cerraron en GitHub como falsos positivos, cada uno con su motivo escrito.
+
+### Corregido
+
+- **«Actualizar ahora» del panel fallaba en Ubuntu y Debian** con «El binario preparado no funciona en este sistema»: el panel descomprime la versión en `/run`, que estos sistemas montan con `noexec`, así que el programa de `bin/` no se podía ejecutar allí (ni tampoco `scripts/backup.sh`). Ahora el programa comprobado se copia a `/var/cache/xbnc` y se ejecuta desde allí, las descargas también van allí en vez de a `/tmp`, y `update.sh` ejecuta sus scripts auxiliares con `bash`. Probado en un montaje `noexec` real, con pruebas de regresión. Hasta esta versión, actualiza desde la 1.1.8 con `scripts/update.sh` como siempre (no le afecta).
+- **Un arranque fallido durante una actualización ahora siempre vuelve atrás** a la versión anterior y su base de datos: si el propio `systemctl start` fallaba, `update.sh` se detenía a medias con xBNC parado. Probado de principio a fin, también desde el panel.
+- **Instalar y actualizar se prueban de principio a fin en CI antes de publicar cada versión** (`testenv/e2e/run.sh`, en la rama `release/vX.Y.Z`): *Actualizar ahora* desde las dos últimas versiones publicadas con `/run` montado con `noexec`, la vuelta atrás cuando el programa nuevo no arranca, `unzip -o` encima de una carpeta anterior y una instalación limpia, con el `.zip` real. Con la 1.1.9 estas pruebas fallan exactamente como el problema que se vio.
+
+### Seguridad
+
+- **Las acciones de GitHub se fijan a su commit exacto** (con la versión en un comentario) en todos los flujos, en vez de una etiqueta que se puede mover como `@v7`: una etiqueta comprometida o movida de una acción de terceros ya no puede ejecutar código en las pruebas ni en la construcción de las versiones. Dependabot las mantiene al día.
+- **Los flujos de CI y fuzzing reciben un token de solo lectura** (`permissions: contents: read`); solo los trabajos que necesitan más lo piden, como ya hacía el flujo de publicación.
+- **Panel: las etiquetas IRCv3 que manda el servidor se guardan en un `Map`**, así que ningún nombre de etiqueta (ni siquiera `__proto__`) puede cambiar cómo se comportan los objetos del panel, mande lo que mande un servidor IRC. Con prueba de regresión.
+- **CodeQL ya no analiza el código de pruebas, el fuzzing ni los ejemplos** (`.github/codeql/codeql-config.yml`), que usan claves fijas a propósito; el código del programa se sigue analizando entero con las consultas security-extended.
+- **CodeQL también se ejecuta en la rama de publicación**, así que `xbnc-admin` (1.3.0) se niega a publicar una versión mientras CodeQL, Dependabot o el escaneo de secretos tengan un aviso abierto para ese código.
+
 ## [1.1.9] - 2026-12-21
 
 Actualizar vuelve a ser rápido: el .zip de la versión trae los programas ya compilados, construidos por GitHub, como hasta la 1.1.7, así que instalar y actualizar nunca compilan en x86_64 ni en ARM, también al descomprimir el .zip encima de la carpeta de una versión anterior. Además, las versiones se publican más rápido. Para actualizar desde la 1.1.8: *Ajustes → Actualizaciones → Actualizar ahora*, o `update.sh` como siempre.

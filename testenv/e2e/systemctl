@@ -1,0 +1,39 @@
+#!/bin/bash
+# Stand-in for systemctl in the end-to-end tests (testenv/e2e/run.sh): it
+# runs xbncd as the xbnc user in the background, as xbnc.service would, so
+# the tests behave the same on any machine (with or without systemd).
+# E2E_FAIL_VERSION=X.Y.Z: xbncd of that version "does not start".
+S="${E2E_STATE:?}"; mkdir -p "$S"
+pidf="$S/xbnc.pid"
+alive() { [[ -f "$pidf" ]] && kill -0 "$(cat "$pidf")" 2>/dev/null; }
+stop() { if alive; then kill "$(cat "$pidf")"; for _ in $(seq 50); do alive || break; sleep 0.1; done; fi; rm -f "$pidf"; }
+start() {
+    stop
+    local v; v="$(/usr/local/bin/xbncd --version 2>/dev/null | awk '{print $2}')"
+    # Type=simple: "start" succeeds once ExecStartPre passes, even if the
+    # program then dies; E2E_FAIL_HARD=1 makes "start" itself fail.
+    if [[ -n "${E2E_FAIL_VERSION:-}" && "$v" == "$E2E_FAIL_VERSION" ]]; then
+        echo "shim: $v does not start" >>"$S/log"
+        [[ "${E2E_FAIL_HARD:-0}" == 1 ]] && return 1
+        return 0
+    fi
+    XBNC_CONFIG=/etc/xbnc/xbnc.toml /usr/local/bin/xbncd check-config >>"$S/log" 2>&1 || return 1
+    cd / || return 1
+    setsid su -s /bin/sh xbnc -c 'XBNC_CONFIG=/etc/xbnc/xbnc.toml exec /usr/local/bin/xbncd run' >>"$S/daemon.log" 2>&1 < /dev/null &
+    echo $! >"$pidf"; sleep 2
+    # su forks: keep the pid of xbncd itself
+    local p; p="$(pgrep -u xbnc -n -x xbncd || true)"; [[ -n "$p" ]] && echo "$p" >"$pidf"
+    alive
+}
+args=("$@"); cmd=""; unit=""
+for a in "${args[@]}"; do case "$a" in -*) ;; *) if [[ -z "$cmd" ]]; then cmd="$a"; elif [[ -z "$unit" ]]; then unit="$a"; fi ;; esac; done
+echo "systemctl $*" >>"$S/log"
+case "$cmd:$unit" in
+    is-active:xbnc|is-active:xbnc.service) alive ;;
+    start:xbnc|restart:xbnc|start:xbnc.service|restart:xbnc.service) start ;;
+    stop:xbnc|stop:xbnc.service) stop ;;
+    enable:xbnc|enable:xbnc.service) [[ " $* " == *" --now "* ]] && { alive || start; }; true ;;
+    list-unit-files:xbnc.service) echo "xbnc.service enabled enabled" ;;
+    list-unit-files:*|list-sockets:*) true ;;
+    *) true ;;
+esac

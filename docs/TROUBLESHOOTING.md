@@ -2,7 +2,7 @@
 
 # Common problems
 
-*Part of the xBNC 1.1.9 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.10 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 Always start with the log and with `*status`: `sudo journalctl -u xbnc -n 100 --no-pager` and, from your client, `/msg *status status`.
 
@@ -11,6 +11,7 @@ Always start with the log and with `*status`: `sudo journalctl -u xbnc -n 100 --
 | Symptom | Likely cause | Solution |
 | --- | --- | --- |
 | “The build failed” and “SIGKILL” or “Killed” in the output | The machine ran out of memory while building (it needs about 2 GB, swap included). | Add swap and run the installer again: sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile |
+| “The last update from the panel failed: … The ready-made binary does not run on this system” (from 1.1.8 to 1.1.9) | Ubuntu, Debian and others mount /run with noexec, and the panel of 1.1.8 unpacks the release there. Nothing was changed: xBNC keeps running the earlier version. | Update with sudo ./scripts/update.sh as usual, or to 1.1.10 or later with Update now, which copies the checked program to /var/cache/xbnc and runs it from there. |
 | “The ready-made binary does not run on this system” | The system is older than 2019 (glibc older than 2.28). | Nothing to do: the installer builds it by itself. It takes a few minutes. |
 | “Rust could not be installed” | The server cannot reach https://sh.rustup.rs (firewall or proxy). | Allow HTTPS to sh.rustup.rs and static.rust-lang.org, or install Rust by hand and run the installer again. With the .zip of a release, on x86\_64 and ARM, this step is not needed: the .zip brings the ready-made program. |
 | “The ready-made program of version … could not be downloaded or checked” | bin/ of the folder has no program that matches bin/SHA256SUMS (the .zip of 1.1.8 brought only the checksums, or an older one is left in the folder), and the machine cannot reach github.com (firewall or proxy), or the download does not match. | Allow HTTPS to github.com and \*.githubusercontent.com and run it again; otherwise the installer builds it. A download that does not match is never used. |

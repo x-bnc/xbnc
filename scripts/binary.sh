@@ -46,8 +46,14 @@ ready_made_binary() { # prints the path of a verified ready-made binary, or noth
     fi
     chmod 0755 "$file" 2>/dev/null || true
     if ! "$file" --version >/dev/null 2>&1; then
-        note 4 bin_the_ready_made_binary_does_2 >&2
-        return 0
+        # The folder may not allow running programs (noexec), as /run on
+        # Ubuntu and Debian, where updates from the panel unpack the .zip:
+        # the checked binary is then copied to the cache and run from there.
+        file="$(runnable_copy "$file" "$arch")"
+        if [[ -z "$file" ]]; then
+            note 4 bin_the_ready_made_binary_does_2 >&2
+            return 0
+        fi
     fi
     # A bin/ left from another version (an old .zip folder updated with git)
     # must never replace the code being installed with an older program.
@@ -59,6 +65,44 @@ ready_made_binary() { # prints the path of a verified ready-made binary, or noth
         return 0
     fi
     echo "$file"
+}
+
+# True if DIR is on a filesystem mounted noexec (findmnt, or /proc/mounts).
+is_noexec() { # is_noexec DIR
+    local opts
+    if command -v findmnt >/dev/null; then
+        opts="$(findmnt -no OPTIONS -T "$1" 2>/dev/null | head -n1)"
+    fi
+    if [[ -z "${opts:-}" ]]; then
+        # The longest mount point that contains DIR.
+        opts="$(awk -v d="$(cd "$1" 2>/dev/null && pwd -P)" '
+            { m = $2; gsub(/\\040/, " ", m)
+              if ((d == m || index(d, (m == "/" ? "/" : m "/")) == 1) && length(m) >= best) { best = length(m); o = $4 } }
+            END { print o }' /proc/mounts 2>/dev/null)"
+    fi
+    [[ ",${opts:-}," == *,noexec,* ]]
+}
+
+# FILE is a binary already checked against its SHA256SUMS that cannot run
+# where it is. Only if its folder is on a filesystem mounted noexec, it is
+# copied to the binary cache (owned by root) and the copy is printed if it
+# runs there; otherwise nothing is printed, as before.
+runnable_copy() { # runnable_copy FILE ARCH
+    local file="$1" arch="$2" ver cache dir
+    is_noexec "${file%/*}" || return 0
+    ver="$(source_version)"
+    [[ -n "$ver" ]] || return 0
+    dir="${XBNC_BINARY_CACHE:-/var/cache/xbnc}"
+    cache="$dir/xbncd-$ver-linux-$arch"
+    install -d -m 0755 "$dir" 2>/dev/null || return 0
+    note 4 bin_the_folder_does_not_allow "${file%/*}" "$dir" >&2
+    install -m 0755 "$file" "$cache.new" 2>/dev/null || return 0
+    if cmp -s "$file" "$cache.new" && "$cache.new" --version >/dev/null 2>&1; then
+        mv -f "$cache.new" "$cache"
+        echo "$cache"
+    else
+        rm -f "$cache.new"
+    fi
 }
 
 # The checksum bin/SHA256SUMS gives for FILE NAME, or nothing.
@@ -85,7 +129,10 @@ pinned_release_binary() { # pinned_release_binary ARCH: prints the path, or noth
     slug="${XBNC_RELEASE_REPOSITORY:-$(release_slug)}"
     slug="${slug:-x-bnc/xbnc}"
     note 4 bin_downloading_the_release_binary "$ver" "$slug" >&2
-    tmp="$(mktemp -d)"
+    # Downloaded next to the cache, not in /tmp, which may not allow running
+    # programs (noexec).
+    install -d -m 0755 "${cache%/*}" 2>/dev/null || true
+    tmp="$(mktemp -d "${cache%/*}/.download.XXXXXX" 2>/dev/null || mktemp -d)"
     if fetch "https://github.com/$slug/releases/download/v$ver/$name" "$tmp/$name"         && [[ "$(sha256sum "$tmp/$name" | cut -d' ' -f1)" == "$want" ]]; then
         chmod 0755 "$tmp/$name"
         if [[ "$("$tmp/$name" --version 2>/dev/null)" == *" $ver"* ]]; then
@@ -195,7 +242,8 @@ release_binary() { # prints the path of the checked ready-made binary of this re
     fi
     base="https://github.com/$slug/releases/download/v$ver"
     note 4 bin_downloading_the_release_binary "$ver" "$slug" >&2
-    tmp="$(mktemp -d)"
+    install -d -m 0755 "${cache%/*}" 2>/dev/null || true
+    tmp="$(mktemp -d "${cache%/*}/.download.XXXXXX" 2>/dev/null || mktemp -d)"
     if fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS"; then
         if grep -q " $name\$" "$tmp/SHA256SUMS"; then
             # The binary is a release asset (1.1.0 and later). If it does not

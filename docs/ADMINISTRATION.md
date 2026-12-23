@@ -1,6 +1,6 @@
 # Administration
 
-*Part of the xBNC 1.1.9 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.10 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Command line](#cli)
 - [Alerts and monitoring](#monitoring)
@@ -207,11 +207,15 @@ A superadministrator can install a new version with *Settings → Updates → Up
 
 A file without a signature, signed with another key or modified is never installed. From the panel xBNC never builds: on a machine that is not x86\_64 or ARM, or if the ready-made program cannot be downloaded, the update stops and you update with `update.sh`. Without a release key the panel explains how to update by hand.
 
+Ubuntu, Debian and other systems mount `/run` with `noexec` (programs cannot be run from it). From 1.1.10 the checked program is then copied to `/var/cache/xbnc` and run from there, and `update.sh` runs its helper scripts through `bash`. Going from 1.1.8 to 1.1.9 with the button failed on those systems (“The ready-made binary does not run on this system”) without changing anything: update to 1.1.9 with `update.sh`, or straight to 1.1.10 with the button.
+
 <a id="publishing-releases"></a>
 
 ### Publishing signed releases
 
 A release is published by pushing its tag (`git tag v1.2.3 && git push origin v1.2.3`, with the version of `Cargo.toml` and its section in both CHANGELOGs). The workflow `.github/workflows/release.yml` checks that CI passed on the tag's commit (the tests are not run again) and then builds, from that tag and on GitHub, the programs for x86\_64 and ARM (glibc 2.28) at the same time, the `.zip` with those programs in `bin/` (`packaging/release-zip.sh`), `SHA256SUMS`, a build provenance attestation and the notes in English and Spanish (`packaging/release-notes.sh`), and publishes the release. Started by hand from the *Actions* tab with “packages”, it also builds the .deb and .rpm packages and the container image.
+
+Before a version reaches `main` and its tag, `xbnc-admin` pushes it to a `release/vX.Y.Z` branch and waits for CI and for the CodeQL security analysis of that exact code. It publishes nothing while GitHub reports an open security alert (CodeQL, Dependabot or secret scanning); a false positive is closed on GitHub with its written reason. Every action of the workflows is pinned to its exact commit, and the CI and fuzzing workflows only get a read-only token.
 
 ```sh
 # Once: create the key. The private one never leaves your machine

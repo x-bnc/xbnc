@@ -358,8 +358,10 @@ function ChatNetwork({
   };
 
   const handle = useCallback((msg: IrcMsg) => {
-    const ts = msg.tags.time ? Date.parse(msg.tags.time) : Date.now();
-    const id = msg.tags.msgid?.startsWith("x") ? Number(msg.tags.msgid.slice(1)) : undefined;
+    const time = msg.tags.get("time");
+    const msgid = msg.tags.get("msgid");
+    const ts = time ? Date.parse(time) : Date.now();
+    const id = msgid?.startsWith("x") ? Number(msgid.slice(1)) : undefined;
     const myNick = nickRef.current;
     const self = fold(msg.nick) === fold(myNick);
     const p = msg.params;

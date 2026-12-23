@@ -7,6 +7,7 @@ import {
   banMask,
   channelPowers,
   inputToLine,
+  parseIrc,
   parseIsupport,
   safeNick,
   splitMember,
@@ -101,6 +102,20 @@ test("any command goes to the network, as in a client", () => {
   assert.deepEqual(l("hello"), { line: "PRIVMSG #xbnc :hello" });
   assert.deepEqual(l("/me waves"), { line: "PRIVMSG #xbnc :\x01ACTION waves\x01" });
   assert.deepEqual(l("/op bob"), { line: "MODE #xbnc +o bob" });
+});
+
+test("tags from the server cannot touch object prototypes", () => {
+  const m = parseIrc("@__proto__=x;constructor=y;prototype=z;time=2026-12-21T10:00:00.000Z;msgid=x7;+draft/reply=x1;a=b\\sc\\:d :alice!a@h PRIVMSG #xbnc :hola");
+  assert.ok(m);
+  assert.ok(m.tags instanceof Map, "tags are a Map");
+  assert.equal(m.tags.get("time"), "2026-12-21T10:00:00.000Z");
+  assert.equal(m.tags.get("msgid"), "x7");
+  assert.equal(m.tags.get("+draft/reply"), "x1");
+  assert.equal(m.tags.get("__proto__"), "x");
+  assert.equal(m.tags.get("a"), "b c;d", "escapes are undone");
+  assert.equal(({} as Record<string, unknown>).x, undefined, "Object.prototype is untouched");
+  assert.equal(Object.getPrototypeOf({}), Object.prototype);
+  assert.equal(parseIrc(":bob!b@h PRIVMSG #xbnc :hi")?.tags.size, 0);
 });
 
 console.log(`${n} passed, 0 failed`);

@@ -1,6 +1,6 @@
 # Qué es xBNC
 
-*Parte de la documentación de xBNC 1.1.9. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.10. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Qué es xBNC](#intro)
 - [Cómo funciona](#how-it-works)
@@ -42,7 +42,7 @@ Se instala en un servidor propio (un VPS, una Raspberry Pi, un ordenador de casa
 - **Seguridad:** [listas de bloqueo RBL / DNSBL](USERS_AND_SECURITY.md#security), bloqueo de ataques de contraseña por dirección (IPv6 por /64) y por cuenta, entrada con certificados de cliente IRC, Argon2id, credenciales cifradas, CSRF, CSP, servicio sin privilegios, plugins aislados y *fuzzing* continuo.
 - **Actualizaciones:** versiones construidas por GitHub con sumas, firma y atestación de procedencia, aviso cuando sale una versión nueva y actualizar con un clic desde el panel.
 
-> **Versión 1.1.9, estable.** Cada versión se prueba en redes reales antes de publicarla. Qué se ha probado y cómo avisar de un problema: [Probado en redes reales](TESTING.md#beta).
+> **Versión 1.1.10, estable.** Cada versión se prueba en redes reales antes de publicarla. Qué se ha probado y cómo avisar de un problema: [Probado en redes reales](TESTING.md#beta).
 
 <a id="how-it-works"></a>
 

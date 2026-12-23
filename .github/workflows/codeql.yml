@@ -2,7 +2,9 @@ name: CodeQL
 
 on:
   push:
-    branches: [main]
+    # release/vX.Y.Z: xbnc-admin publishes a version only when CodeQL has
+    # analysed that exact code and no security alert is open.
+    branches: [main, "release/**"]
   pull_request:
   schedule:
     - cron: "41 4 * * 2"   # weekly
@@ -24,12 +26,13 @@ jobs:
       matrix:
         language: [rust, javascript-typescript, actions]
     steps:
-      - uses: actions/checkout@v7
-      - uses: github/codeql-action/init@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: github/codeql-action/init@6c5e0c29fc5fd9142d11e4ec66d615dd8aeeb0fc # v3
         with:
           languages: ${{ matrix.language }}
           build-mode: none
           queries: security-extended
-      - uses: github/codeql-action/analyze@v3
+          config-file: ./.github/codeql/codeql-config.yml
+      - uses: github/codeql-action/analyze@6c5e0c29fc5fd9142d11e4ec66d615dd8aeeb0fc # v3
         with:
           category: /language:${{ matrix.language }}

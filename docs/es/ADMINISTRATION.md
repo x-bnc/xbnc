@@ -1,6 +1,6 @@
 # Administración
 
-*Parte de la documentación de xBNC 1.1.9. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.10. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Línea de comandos](#cli)
 - [Alertas y monitorización](#monitoring)
@@ -206,11 +206,15 @@ Un superadministrador puede instalar una versión nueva con *Ajustes → Actuali
 
 Un fichero sin firma, firmado con otra clave o modificado no se instala nunca. Desde el panel xBNC nunca compila: en una máquina que no es x86\_64 ni ARM, o si no se puede descargar el programa ya compilado, la actualización se detiene y se actualiza con `update.sh`. Sin clave de las versiones, el panel explica cómo actualizar a mano.
 
+Ubuntu, Debian y otros sistemas montan `/run` con `noexec` (no se pueden ejecutar programas desde ahí). Desde la 1.1.10 el programa comprobado se copia entonces a `/var/cache/xbnc` y se ejecuta desde allí, y `update.sh` ejecuta sus scripts auxiliares con `bash`. Pasar de la 1.1.8 a la 1.1.9 con el botón fallaba en esos sistemas («El binario preparado no funciona en este sistema») sin cambiar nada: actualiza a la 1.1.9 con `update.sh`, o directamente a la 1.1.10 con el botón.
+
 <a id="publishing-releases"></a>
 
 ### Publicar versiones firmadas
 
 Una versión se publica subiendo su etiqueta (`git tag v1.2.3 && git push origin v1.2.3`, con la versión de `Cargo.toml` y su apartado en los dos CHANGELOG). El flujo `.github/workflows/release.yml` comprueba que CI pasó en el commit de la etiqueta (las pruebas no se repiten) y construye entonces, a partir de esa etiqueta y en GitHub, los programas para x86\_64 y ARM (glibc 2.28) a la vez, el `.zip` con esos programas en `bin/` (`packaging/release-zip.sh`), `SHA256SUMS`, una atestación de procedencia y las notas en inglés y español (`packaging/release-notes.sh`), y publica la versión. Lanzado a mano desde la pestaña *Actions* con «packages», construye además los paquetes .deb y .rpm y la imagen de contenedor.
+
+Antes de que una versión llegue a `main` y a su etiqueta, `xbnc-admin` la sube a una rama `release/vX.Y.Z` y espera a CI y al análisis de seguridad de CodeQL de ese mismo código. No publica nada mientras GitHub tenga un aviso de seguridad abierto (CodeQL, Dependabot o escaneo de secretos); un falso positivo se cierra en GitHub con su motivo escrito. Todas las acciones de los flujos están fijadas a su commit exacto, y los flujos de CI y fuzzing solo reciben un token de lectura.
 
 ```sh
 # Una vez: crear la clave. La privada no sale nunca de tu máquina

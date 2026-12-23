@@ -53,6 +53,8 @@ choose() { # choose SRC FORCE
         # shellcheck source=/dev/null
         . "$1/scripts/binary.sh"
         fetch() { local f="$REL/${1##*/}"; [[ -f "$f" ]] && cp "$f" "$2"; }
+        # A real noexec mount needs root: NOEXEC=1 makes bin/ count as one.
+        if [[ "${NOEXEC:-0}" == 1 ]]; then is_noexec() { [[ "$1" == */bin ]]; }; fi
         build_from_source() { BINARY="BUILT"; }
         xbnc_get_binary "$2"
         case "$BINARY" in
@@ -94,6 +96,30 @@ mkdir -p "$s/bin"; fake_bin "$s/bin/xbncd-linux-$arch" 9.9.8; (cd "$s/bin" && sh
 expect "a ready-made binary of another version (old bin/) is not used" build "$(choose "$s" 0)"
 fake_bin "$s/bin/xbncd-linux-$arch" 9.9.91; (cd "$s/bin" && sha256sum "xbncd-linux-$arch" >SHA256SUMS)
 expect "the version must match as a whole (9.9.91 is not 9.9.9)" build "$(choose "$s" 0)"
+
+# Updates from the panel unpack the .zip in /run, which Ubuntu and Debian
+# mount noexec: the binary there cannot run. Simulated with a binary that
+# refuses to run from bin/ and NOEXEC=1 (a real noexec mount needs root).
+s="$(new_src c3)"
+mkdir -p "$s/bin"
+# shellcheck disable=SC2016  # $0 is for the fake binary
+printf '#!/bin/sh\ncase "$0" in */bin/*) exit 126 ;; esac\necho "xbncd 9.9.9"\n' >"$s/bin/xbncd-linux-$arch"
+chmod 0755 "$s/bin/xbncd-linux-$arch"; (cd "$s/bin" && sha256sum "xbncd-linux-$arch" >SHA256SUMS)
+expect "noexec folder: the checked binary is copied to the cache and used" download "$(NOEXEC=1 choose "$s" 0)"
+expect "a folder that allows running programs: nothing is copied, as before" build "$(choose "$s" 0)"
+printf '#!/bin/sh\nexit 126\n' >"$s/bin/xbncd-linux-$arch"; (cd "$s/bin" && sha256sum "xbncd-linux-$arch" >SHA256SUMS)
+expect "a binary that runs nowhere is not used" build "$(NOEXEC=1 choose "$s" 0)"
+
+# The same with a real noexec mount, when the tests run as root (CI runs
+# them with sudo).
+if [[ $EUID -eq 0 ]] && mkdir -p "$T/noexec" && mount -t tmpfs -o noexec,size=16m tmpfs "$T/noexec" 2>/dev/null; then
+    s="$T/noexec/src"; cp -r "$(new_src c4)" "$s"
+    mkdir -p "$s/bin"; fake_bin "$s/bin/xbncd-linux-$arch" 9.9.9; (cd "$s/bin" && sha256sum "xbncd-linux-$arch" >SHA256SUMS)
+    expect "real noexec mount: the checked binary is copied to the cache and used" download "$(choose "$s" 0)"
+    umount "$T/noexec"
+else
+    echo "  skip real noexec mount (needs root)"
+fi
 
 s="$(new_src d)"; git_tag "$s"; make_release asset
 expect "git clone on the release tag downloads the release binary" download "$(choose "$s" 0)"

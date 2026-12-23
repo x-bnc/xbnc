@@ -40,7 +40,7 @@ Website and documentation: **[xbnc.org](https://xbnc.org)** · [Wiki](https://xb
 - IRC clients can sign in with a TLS client certificate (CertFP) instead of a password.
 - The service runs without privileges and passwords never appear in the logs.
 - A written threat model, continuous *fuzzing* and a vulnerability disclosure policy ([SECURITY.md](SECURITY.md)).
-- Releases you can verify: GitHub builds them from the tag, with checksums, an Ed25519 signature and a build provenance attestation (`gh attestation verify xbnc-X.Y.Z.zip --repo x-bnc/xbnc`).
+- Releases you can verify: GitHub builds them from the tag, with checksums, an Ed25519 signature and a build provenance attestation (`gh attestation verify xbnc-X.Y.Z.zip --repo x-bnc/xbnc`). A version is only published after CI and the CodeQL security analysis of that exact code pass with no open security alert, and every GitHub Actions step is pinned to its exact commit.
 
 ## Requirements
 

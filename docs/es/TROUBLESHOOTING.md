@@ -2,7 +2,7 @@
 
 # Problemas frecuentes
 
-*Parte de la documentación de xBNC 1.1.9. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.10. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 Empieza siempre por el registro y por `*status`: `sudo journalctl -u xbnc -n 100 --no-pager` y, desde tu cliente, `/msg *status status`.
 
@@ -11,6 +11,7 @@ Empieza siempre por el registro y por `*status`: `sudo journalctl -u xbnc -n 100
 | Síntoma | Causa probable | Solución |
 | --- | --- | --- |
 | «La compilación ha fallado» y «SIGKILL» o «Killed» en la salida | La máquina se quedó sin memoria al compilar (necesita unos 2 GB, contando la swap). | Añade swap y vuelve a ejecutar el instalador: sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile |
+| «La última actualización desde el panel falló: … El binario preparado no funciona en este sistema» (de la 1.1.8 a la 1.1.9) | Ubuntu, Debian y otros montan /run con noexec, y el panel de la 1.1.8 descomprime ahí la versión. No se cambió nada: xBNC sigue con la versión anterior. | Actualiza con sudo ./scripts/update.sh como siempre, o a la 1.1.10 o posterior con Actualizar ahora, que copia el programa comprobado a /var/cache/xbnc y lo ejecuta desde allí. |
 | «El binario preparado no funciona en este sistema» | El sistema es anterior a 2019 (glibc anterior a 2.28). | No hay que hacer nada: el instalador lo compila solo. Tarda unos minutos. |
 | «No se pudo instalar Rust» | El servidor no llega a https://sh.rustup.rs (cortafuegos o proxy). | Permite HTTPS hacia sh.rustup.rs y static.rust-lang.org, o instala Rust a mano y vuelve a ejecutar el instalador. Con el .zip de una versión, en x86\_64 y ARM, este paso no hace falta: el .zip trae el programa ya compilado. |
 | «No se pudo descargar o comprobar el programa ya compilado de la versión …» | bin/ de la carpeta no tiene ningún programa que coincida con bin/SHA256SUMS (el .zip de la 1.1.8 solo traía las sumas, o quedó uno antiguo en la carpeta), y la máquina no llega a github.com (cortafuegos o proxy), o la descarga no coincide. | Permite HTTPS hacia github.com y \*.githubusercontent.com y vuelve a ejecutarlo; si no, el instalador lo compila. Una descarga que no coincide no se usa nunca. |

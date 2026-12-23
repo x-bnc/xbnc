@@ -1,6 +1,6 @@
 # Project
 
-*Part of the xBNC 1.1.9 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.10 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [What's new](#changelog)
 - [Roadmap](#roadmap)
@@ -13,21 +13,23 @@
 
 ## What's new
 
-xBNC 1.1.9, published on 21 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.10, published on 23 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
 
-Updating is fast again: the release .zip brings the ready-made programs, built by GitHub, as up to 1.1.7, so installing and updating never build on x86\_64 or ARM, also when the .zip is unpacked over the folder of an earlier version. Releases are also published faster. Updating from 1.1.8: *Settings → Updates → Update now*, or `update.sh` as always.
+"Update now" in the panel now works when updating from 1.1.8 or 1.1.9 on Ubuntu, Debian and every other system, and a security hardening after a full review of the 106 open GitHub code-scanning (CodeQL) alerts. None was a leaked key or a flaw that could be used against an installed xBNC; the real improvements are below, and the rest were closed on GitHub as false positives, each with its written reason.
 
 ### Fixed
 
-- **Updating from 1.1.7 to 1.1.8 built xBNC from the source** (installing Rust, which takes very long on a Raspberry Pi) when the new .zip was unpacked over the folder of the earlier one: `bin/` kept the program of 1.1.7, `update.sh` rightly refused it because it did not match the checksums of 1.1.8, and then built instead of downloading the right one. Now the .zip brings the programs again, and if `bin/` ever has one that does not match, the right one is downloaded from the release and checked, instead of building.
+- **"Update now" in the panel failed on Ubuntu and Debian** with "The ready-made binary does not run on this system": the panel unpacks the release in `/run`, which these systems mount `noexec`, so the program in `bin/` could not run there (and neither could `scripts/backup.sh`). Now the checked program is copied to `/var/cache/xbnc` and run from there, downloads also go there instead of `/tmp`, and `update.sh` runs its helper scripts through `bash`. Tested on a real `noexec` mount, with regression tests. Until this version, update from 1.1.8 with `scripts/update.sh` as always (it is not affected).
+- **A failed start during an update now always goes back** to the previous version and its database: if `systemctl start` itself failed, `update.sh` stopped half done with xBNC stopped. Tested end to end, also from the panel.
+- **Installing and updating are tested end to end in CI before every version is published** (`testenv/e2e/run.sh`, on the `release/vX.Y.Z` branch): *Update now* from the last two published versions with `/run` mounted `noexec`, going back when the new program does not start, `unzip -o` over an older folder and a fresh install, with the real `.zip`. With 1.1.9 these tests fail exactly as the reported problem did.
 
-### Changed
+### Security
 
-- The release .zip brings in `bin/` the programs for x86\_64 and ARM (glibc 2.28), built by GitHub from the release tag with a provenance attestation, and their checksums, as `bin/SHA256SUMS`.
-- The release workflow builds both programs at the same time, installs `cargo-zigbuild` ready-made (fixed versions and checksums) and does not run the tests again: it only publishes a tag whose commit passed CI.
-- CI also runs on the `release/vX.Y.Z` branches: `xbnc-admin` pushes a version there first and moves it to `main` only when every check passes.
-- The update commands in the release notes and in the panel use `unzip -o`, which replaces the files of the earlier version without asking.
-- Tests: UnrealIRCd 6.2.8 and later need a TLS port and refuse cloak keys with `cloak_none`, so the test configuration was updated; the plugin tests no longer depend on having Internet access.
+- **GitHub Actions are pinned to their exact commit** (with the version in a comment) in every workflow, instead of a movable tag such as `@v7`: a compromised or moved tag of a third-party action can no longer run code in the checks or in the release builds. Dependabot keeps them up to date.
+- **The CI and fuzzing workflows get a read-only token** (`permissions: contents: read`); only the jobs that need more ask for it, as the release workflow already did.
+- **Panel: IRCv3 message tags from the server are kept in a `Map`**, so no tag name (not even `__proto__`) can change how the panel's objects behave, whatever an IRC server sends. With a regression test.
+- **CodeQL no longer analyses test code, fuzz targets and examples** (`.github/codeql/codeql-config.yml`), which use fixed keys on purpose; the program's code is still analysed in full with the security-extended queries.
+- **CodeQL also runs on the release branch**, so `xbnc-admin` (1.3.0) refuses to publish a version while CodeQL, Dependabot or secret scanning report an open alert for that code.
 
 <a id="roadmap"></a>
 
@@ -35,7 +37,6 @@ Updating is fast again: the release .zip brings the ready-made programs, built b
 
 What comes next, in no fixed order. It can change with what people ask for: propose ideas or vote for them in the [issues](https://github.com/x-bnc/xbnc/issues).
 
-- **The official signed plugin catalogue switched on**, so plugin fixes and new plugins reach every server without waiting for a new version of xBNC.
 - **More notification channels**: ntfy, Gotify and Pushover.
 - **Panel chat**: link and image previews (optional, with size limits), the typing indicator and multi-line messages (IRCv3).
 - **SOCKS5 and Tor proxy** per network.

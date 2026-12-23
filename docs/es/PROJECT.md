@@ -1,6 +1,6 @@
 # Proyecto
 
-*Parte de la documentación de xBNC 1.1.9. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.10. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Novedades](#changelog)
 - [Hoja de ruta](#roadmap)
@@ -13,21 +13,23 @@
 
 ## Novedades
 
-xBNC 1.1.9, publicada el 21 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.10, publicada el 23 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
 
-Actualizar vuelve a ser rápido: el .zip de la versión trae los programas ya compilados, construidos por GitHub, como hasta la 1.1.7, así que instalar y actualizar nunca compilan en x86\_64 ni en ARM, también al descomprimir el .zip encima de la carpeta de una versión anterior. Además, las versiones se publican más rápido. Para actualizar desde la 1.1.8: *Ajustes → Actualizaciones → Actualizar ahora*, o `update.sh` como siempre.
+«Actualizar ahora» del panel ya funciona al actualizar desde la 1.1.8 o la 1.1.9 en Ubuntu, Debian y cualquier otro sistema, y un refuerzo de seguridad tras revisar uno por uno los 106 avisos abiertos del análisis de código de GitHub (CodeQL). Ninguno era una clave expuesta ni un fallo aprovechable contra un xBNC instalado; las mejoras reales están abajo, y el resto se cerraron en GitHub como falsos positivos, cada uno con su motivo escrito.
 
 ### Corregido
 
-- **Actualizar de la 1.1.7 a la 1.1.8 compilaba xBNC desde el código** (instalando Rust, lo que en una Raspberry Pi tarda muchísimo) cuando el .zip nuevo se descomprimía encima de la carpeta del anterior: `bin/` conservaba el programa de la 1.1.7, `update.sh` lo rechazaba con razón porque no coincidía con las sumas de la 1.1.8, y entonces compilaba en vez de descargar el correcto. Ahora el .zip vuelve a traer los programas, y si alguna vez `bin/` tiene uno que no coincide, se descarga el correcto de la versión y se comprueba, en vez de compilar.
+- **«Actualizar ahora» del panel fallaba en Ubuntu y Debian** con «El binario preparado no funciona en este sistema»: el panel descomprime la versión en `/run`, que estos sistemas montan con `noexec`, así que el programa de `bin/` no se podía ejecutar allí (ni tampoco `scripts/backup.sh`). Ahora el programa comprobado se copia a `/var/cache/xbnc` y se ejecuta desde allí, las descargas también van allí en vez de a `/tmp`, y `update.sh` ejecuta sus scripts auxiliares con `bash`. Probado en un montaje `noexec` real, con pruebas de regresión. Hasta esta versión, actualiza desde la 1.1.8 con `scripts/update.sh` como siempre (no le afecta).
+- **Un arranque fallido durante una actualización ahora siempre vuelve atrás** a la versión anterior y su base de datos: si el propio `systemctl start` fallaba, `update.sh` se detenía a medias con xBNC parado. Probado de principio a fin, también desde el panel.
+- **Instalar y actualizar se prueban de principio a fin en CI antes de publicar cada versión** (`testenv/e2e/run.sh`, en la rama `release/vX.Y.Z`): *Actualizar ahora* desde las dos últimas versiones publicadas con `/run` montado con `noexec`, la vuelta atrás cuando el programa nuevo no arranca, `unzip -o` encima de una carpeta anterior y una instalación limpia, con el `.zip` real. Con la 1.1.9 estas pruebas fallan exactamente como el problema que se vio.
 
-### Cambiado
+### Seguridad
 
-- El .zip de la versión trae en `bin/` los programas para x86\_64 y ARM (glibc 2.28), construidos por GitHub a partir de la etiqueta con atestación de procedencia, y sus sumas de comprobación, en `bin/SHA256SUMS`.
-- El flujo de publicación construye los dos programas a la vez, instala `cargo-zigbuild` ya hecho (versiones y sumas fijas) y no vuelve a pasar las pruebas: solo publica una etiqueta cuyo commit pasó CI.
-- CI también se ejecuta en las ramas `release/vX.Y.Z`: `xbnc-admin` sube allí primero una versión y la pasa a `main` solo cuando todas las comprobaciones pasan.
-- Las órdenes para actualizar de las notas de la versión y del panel usan `unzip -o`, que sustituye los ficheros de la versión anterior sin preguntar.
-- Pruebas: UnrealIRCd 6.2.8 y posteriores necesitan un puerto TLS y rechazan las claves de enmascarado con `cloak_none`, así que se actualizó la configuración de prueba; las pruebas de plugins ya no dependen de tener acceso a internet.
+- **Las acciones de GitHub se fijan a su commit exacto** (con la versión en un comentario) en todos los flujos, en vez de una etiqueta que se puede mover como `@v7`: una etiqueta comprometida o movida de una acción de terceros ya no puede ejecutar código en las pruebas ni en la construcción de las versiones. Dependabot las mantiene al día.
+- **Los flujos de CI y fuzzing reciben un token de solo lectura** (`permissions: contents: read`); solo los trabajos que necesitan más lo piden, como ya hacía el flujo de publicación.
+- **Panel: las etiquetas IRCv3 que manda el servidor se guardan en un `Map`**, así que ningún nombre de etiqueta (ni siquiera `__proto__`) puede cambiar cómo se comportan los objetos del panel, mande lo que mande un servidor IRC. Con prueba de regresión.
+- **CodeQL ya no analiza el código de pruebas, el fuzzing ni los ejemplos** (`.github/codeql/codeql-config.yml`), que usan claves fijas a propósito; el código del programa se sigue analizando entero con las consultas security-extended.
+- **CodeQL también se ejecuta en la rama de publicación**, así que `xbnc-admin` (1.3.0) se niega a publicar una versión mientras CodeQL, Dependabot o el escaneo de secretos tengan un aviso abierto para ese código.
 
 <a id="roadmap"></a>
 
@@ -35,7 +37,6 @@ Actualizar vuelve a ser rápido: el .zip de la versión trae los programas ya co
 
 Lo que viene, sin un orden fijo. Puede cambiar según lo que pida la gente: propón ideas o vota las que ya hay en las [issues](https://github.com/x-bnc/xbnc/issues).
 
-- **El catálogo oficial firmado de plugins activado**, para que los arreglos de plugins y los plugins nuevos lleguen a todos los servidores sin esperar a una nueva versión de xBNC.
 - **Más canales de avisos**: ntfy, Gotify y Pushover.
 - **Chat del panel**: vista previa de enlaces e imágenes (opcional, con límites de tamaño), el indicador de «escribiendo» y mensajes de varias líneas (IRCv3).
 - **Proxy SOCKS5 y Tor** por red.

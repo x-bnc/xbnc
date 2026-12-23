@@ -59,7 +59,9 @@ say upd_new "$NEW_VERSION"
 XBNC_CONFIG=/etc/xbnc/xbnc.toml "$BINARY" check-config
 
 step upd_backup
-BACKUP_OUT="$("$SRC_DIR/scripts/backup.sh")"
+# Run through bash: the unpacked .zip may be in a folder that does not
+# allow running programs (noexec), as /run for updates from the panel.
+BACKUP_OUT="$(bash "$SRC_DIR/scripts/backup.sh")"
 echo "$BACKUP_OUT"
 ARCHIVE="$(echo "$BACKUP_OUT" | sed -n 's/^Backup written: //p')"
 
@@ -75,7 +77,9 @@ for f in "$SRC_DIR"/locales/*.json; do
     [[ "$code" == en || "$code" == es ]] && continue
     [[ -f "/etc/xbnc/locales/$code.json" ]] && install -m 0640 -o root -g xbnc "$f" "/etc/xbnc/locales/$code.json"
 done
-systemctl start xbnc
+# A start that fails must still go back to the previous version below,
+# never stop the update half done (set -e) with xBNC stopped.
+systemctl start xbnc || true
 sleep 3
 if systemctl is-active --quiet xbnc; then
     say upd_complete "$NEW_VERSION"
@@ -96,6 +100,6 @@ echo "!! $(t upd_rolling_back)" >&2
 journalctl -u xbnc -n 20 --no-pager >&2 || true
 systemctl stop xbnc || true
 install -m 0755 /usr/local/bin/xbncd.prev /usr/local/bin/xbncd
-"$SRC_DIR/scripts/restore.sh" "$ARCHIVE" --yes
+bash "$SRC_DIR/scripts/restore.sh" "$ARCHIVE" --yes
 say upd_rolled_back "$OLD_VERSION" >&2
 exit 1

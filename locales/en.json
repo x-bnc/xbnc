@@ -2208,6 +2208,7 @@
     "pre_the_system_s_rust_is": "The system's Rust ({0}) is too old: installing Rust with rustup for {1}",
     "bin_the_ready_made_binary_does": "The ready-made binary {0} does not match bin/SHA256SUMS: not used.",
     "bin_the_ready_made_binary_does_2": "The ready-made binary does not run on this system (glibc older than 2.28?): it will be built.",
+    "bin_the_folder_does_not_allow": "The folder {0} does not allow running programs (noexec): the checked binary is copied to {1} and run from there.",
     "bin_the_ready_made_binary_is_for": "The ready-made binary in bin/ is not for version {0}: it is not used.",
     "bin_warning_this_machine_has_less": "Warning: this machine has less than 2 GB of memory (swap included) and the build may fail.",
     "bin_if_it_fails_add_swap": "If it fails, add swap and run the installer again:",

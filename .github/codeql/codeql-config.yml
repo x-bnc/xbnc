@@ -1,0 +1,16 @@
+# CodeQL settings for xBNC.
+#
+# Test code, fuzz targets and examples are not part of the installed program.
+# They use fixed keys and passwords on purpose (some are the official test
+# vectors of RFC 7677, RFC 8291 and others), so analysing them only produces
+# "hard-coded cryptographic value" warnings that are not real problems.
+# The program's own code (crates/xbncd/src, web/src, scripts, workflows)
+# is still analysed in full with the security-extended queries.
+name: xBNC CodeQL config
+
+paths-ignore:
+  - crates/xbncd/tests
+  - crates/xbncd/examples
+  - fuzz
+  - web/scripts
+  - testenv
