@@ -28,6 +28,10 @@ pub struct FakeIrcd {
     /// Address of each connection the bouncer opened, in order.
     #[allow(dead_code)]
     pub peers: Arc<std::sync::Mutex<Vec<SocketAddr>>>,
+    /// Nicks the server answers with 433 (already in use).
+    pub taken: Arc<std::sync::Mutex<Vec<String>>>,
+    /// The next connections do not offer message-tags (as older servers).
+    pub no_tags: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl FakeIrcd {
@@ -39,13 +43,24 @@ impl FakeIrcd {
         let inj_rx = Arc::new(Mutex::new(inj_rx));
         let peers = Arc::new(std::sync::Mutex::new(Vec::new()));
         let seen = peers.clone();
+        let taken = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let in_use = taken.clone();
+        let no_tags = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let plain = no_tags.clone();
         tokio::spawn(async move {
             loop {
                 let Ok((sock, peer)) = listener.accept().await else {
                     return;
                 };
                 seen.lock().unwrap().push(peer);
-                serve_fake(sock, rec_tx.clone(), inj_rx.clone()).await;
+                serve_fake(
+                    sock,
+                    rec_tx.clone(),
+                    inj_rx.clone(),
+                    in_use.clone(),
+                    plain.load(std::sync::atomic::Ordering::SeqCst),
+                )
+                .await;
             }
         });
         FakeIrcd {
@@ -54,6 +69,8 @@ impl FakeIrcd {
             received: rec_rx,
             inject: inj_tx,
             peers,
+            taken,
+            no_tags,
         }
     }
 
@@ -84,6 +101,8 @@ async fn serve_fake(
     sock: TcpStream,
     rec: mpsc::UnboundedSender<String>,
     inject: Arc<Mutex<mpsc::UnboundedReceiver<String>>>,
+    taken: Arc<std::sync::Mutex<Vec<String>>>,
+    no_tags: bool,
 ) {
     let (r, mut w) = sock.into_split();
     let mut reader = BufReader::new(r);
@@ -106,21 +125,35 @@ async fn serve_fake(
                 match parts[0] {
                     "CAP" if parts.get(1) == Some(&"LS") => {
                         cap_open = true;
-                        out.push(":fake CAP * LS :server-time message-tags".into());
+                        if no_tags {
+                            out.push(":fake CAP * LS :server-time".into());
+                        } else {
+                            out.push(":fake CAP * LS :server-time message-tags".into());
+                        }
                     }
                     "CAP" if parts.get(1) == Some(&"REQ") => {
                         let caps = l.split_once(':').map(|x| x.1).unwrap_or("");
                         out.push(format!(":fake CAP * ACK :{caps}"));
                     }
                     "CAP" if parts.get(1) == Some(&"END") => cap_open = false,
-                    "NICK" => nick = parts[1].trim_start_matches(':').to_string(),
+                    "NICK" => {
+                        let want = parts[1].trim_start_matches(':').to_string();
+                        if taken.lock().unwrap().contains(&want) {
+                            let cur = if nick.is_empty() { "*" } else { nick.as_str() };
+                            out.push(format!(":fake 433 {cur} {want} :Nickname is already in use"));
+                        } else {
+                            nick = want;
+                        }
+                    }
                     "USER" => user = true,
                     "PING" => out.push(format!(":fake PONG fake {}", parts.get(1).unwrap_or(&""))),
                     "JOIN" => {
                         for c in parts[1].split(',') {
                             out.push(format!(":{nick}!u@fake JOIN {c}"));
+                            let kind = if c.starts_with("#secret") { "@" } else { "=" };
                             out.push(format!(":fake 332 {nick} {c} :Test topic"));
-                            out.push(format!(":fake 353 {nick} = {c} :@{nick} +bob carol"));
+                            out.push(format!(":fake 333 {nick} {c} bob!b@fake 1700000000"));
+                            out.push(format!(":fake 353 {nick} {kind} {c} :@{nick} +bob carol"));
                             out.push(format!(":fake 366 {nick} {c} :End of /NAMES list."));
                         }
                     }
@@ -130,8 +163,13 @@ async fn serve_fake(
                 if !registered && !nick.is_empty() && user && !cap_open {
                     registered = true;
                     out.push(format!(":fake 001 {nick} :Welcome to FakeNet {nick}"));
-                    out.push(format!(":fake 005 {nick} CASEMAPPING=rfc1459 CHANTYPES=# PREFIX=(ov)@+ NETWORK=FakeNet :are supported"));
+                    out.push(format!(":fake 002 {nick} :Your host is fake, running version fakeircd-2.10.12"));
+                    out.push(format!(":fake 003 {nick} :This server was created Mon Jan 1 2024"));
+                    out.push(format!(":fake 004 {nick} fake fakeircd-2.10.12 iowx biklmnopstv bklov"));
+                    out.push(format!(":fake 005 {nick} CASEMAPPING=rfc1459 CHANTYPES=# PREFIX=(ov)@+ NETWORK=FakeNet CHATHISTORY=100 :are supported"));
+                    out.push(format!(":fake 251 {nick} :There are 3 users and 0 invisible on 1 servers"));
                     out.push(format!(":fake 422 {nick} :MOTD File is missing"));
+                    out.push(format!(":{nick} MODE {nick} :+i"));
                 }
                 for o in out {
                     if w.write_all(format!("{o}\r\n").as_bytes()).await.is_err() { return; }

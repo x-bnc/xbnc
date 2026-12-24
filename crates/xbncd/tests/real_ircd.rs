@@ -24,30 +24,51 @@ fn suffix() -> String {
 
 /// A plain IRC client talking to the real server directly.
 async fn direct(host: &str, port: u16, nick: &str) -> Client {
+    direct_greeting(host, port, nick, &[" 001 "]).await.0
+}
+
+/// Registers directly on the real server and reads until a line containing
+/// one of `until`; returns the lines read. Some servers refuse connections from an
+/// address that just connected (connection throttling, as in Hybrid): then
+/// it waits and tries again.
+async fn direct_greeting(
+    host: &str,
+    port: u16,
+    nick: &str,
+    until: &[&str],
+) -> (Client, Vec<String>) {
     let addr: SocketAddr = tokio::net::lookup_host((host, port))
         .await
         .unwrap()
         .next()
         .unwrap();
-    let mut c = Client::connect(addr).await;
-    c.send(&format!("NICK {nick}")).await;
-    c.send(&format!("USER {nick} 0 * :{nick}")).await;
-    // Answer the server's PING during registration (some servers send one).
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(15);
-    loop {
-        let l = tokio::time::timeout_at(deadline, c.lines.next_line())
-            .await
-            .expect("registration timed out")
-            .unwrap()
-            .unwrap();
-        if let Some(rest) = l.strip_prefix("PING ") {
-            c.send(&format!("PONG {rest}")).await;
+    for _ in 0..6 {
+        let mut c = Client::connect(addr).await;
+        c.send(&format!("NICK {nick}")).await;
+        c.send(&format!("USER {nick} 0 * :{nick}")).await;
+        // Answer the server's PING during registration (some servers send one).
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(15);
+        let mut seen = Vec::new();
+        loop {
+            let l = tokio::time::timeout_at(deadline, c.lines.next_line())
+                .await
+                .expect("registration timed out");
+            let Ok(Some(l)) = l else { break };
+            if let Some(rest) = l.strip_prefix("PING ") {
+                c.send(&format!("PONG {rest}")).await;
+            }
+            if l.starts_with("ERROR") {
+                break;
+            }
+            let done = until.iter().any(|u| l.contains(u));
+            seen.push(l);
+            if done {
+                return (c, seen);
+            }
         }
-        if l.contains(" 001 ") {
-            break;
-        }
+        tokio::time::sleep(Duration::from_secs(5)).await;
     }
-    c
+    panic!("the server did not accept a direct connection");
 }
 
 async fn start_bouncer(
@@ -189,4 +210,98 @@ async fn bouncer_against_a_real_server() {
         whois.iter().any(|l| l.contains(" 311 ")),
         "alice left the network: {whois:#?}"
     );
+}
+
+/// Splits a raw line into (source, command, params) for comparisons.
+fn parts(l: &str) -> (String, String, Vec<String>) {
+    let m = xbnc_proto::Message::parse(l).unwrap();
+    (
+        m.prefix.clone().unwrap_or_default(),
+        m.command.clone(),
+        m.params.clone(),
+    )
+}
+
+/// A client of the bouncer gets the same greeting as a direct client of the
+/// same server (server name, version, modes, ISUPPORT), and TAGMSG from a
+/// client never comes back as "421 Unknown command", whether the server
+/// supports it or not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs a real IRC server: set XBNC_IRCD=host:port"]
+async fn clients_see_the_network_as_if_connected_directly() {
+    let Some((host, port)) = ircd() else {
+        eprintln!("XBNC_IRCD not set; skipping");
+        return;
+    };
+    let s = suffix();
+    let (alice, bob_nick, chan) = (format!("ya{s}"), format!("yb{s}"), format!("#xbnc-dev{s}"));
+    let (_dir, running) = start_bouncer(&host, port, &alice, &chan).await;
+    let addr = running.local_addrs[0];
+    tokio::time::sleep(Duration::from_secs(3)).await;
+
+    // What a direct client gets.
+    let mut bob = direct(&host, port, &bob_nick).await;
+    let (_c, direct_lines) =
+        direct_greeting(&host, port, &format!("yc{s}"), &[" 376 ", " 422 "]).await;
+    let pick = |lines: &[String], n: &str| {
+        lines
+            .iter()
+            .map(|l| parts(l))
+            .find(|(_, c, _)| c == n)
+            .unwrap_or_else(|| panic!("no {n} in {lines:#?}"))
+    };
+
+    let mut laptop = Client::connect(addr).await;
+    laptop.send("CAP LS 302").await;
+    laptop.send("CAP REQ :message-tags").await;
+    laptop
+        .send(&format!("PASS alice/real@laptop:{PASSWORD}"))
+        .await;
+    laptop.send(&format!("NICK {alice}")).await;
+    laptop.send("USER alice 0 * :Alice").await;
+    laptop.read_until(" ACK ").await;
+    laptop.send("CAP END").await;
+    let ours = laptop.read_until(&format!("366 {alice} {chan}")).await;
+
+    for n in ["001", "002", "003", "004"] {
+        let (dsrc, _, dp) = pick(&direct_lines, n);
+        let (bsrc, _, bp) = pick(&ours, n);
+        assert_eq!(bsrc, dsrc, "{n}: source");
+        if n == "004" {
+            assert_eq!(bp[1..], dp[1..], "004: server, version and modes");
+        }
+        if n == "002" || n == "003" {
+            assert_eq!(bp[1..], dp[1..], "{n}");
+        }
+    }
+    // Every ISUPPORT token of the server reaches the client.
+    let tokens = |lines: &[String]| -> Vec<String> {
+        lines
+            .iter()
+            .map(|l| parts(l))
+            .filter(|(_, c, _)| c == "005")
+            .flat_map(|(_, _, p)| p[1..p.len() - 1].to_vec())
+            .collect()
+    };
+    let ours_t = tokens(&ours);
+    for t in tokens(&direct_lines) {
+        assert!(ours_t.contains(&t), "005 token {t} missing: {ours_t:#?}");
+    }
+    assert!(
+        ours.iter()
+            .any(|l| l.contains("NOTICE") && l.contains("xBNC v")),
+        "{ours:#?}"
+    );
+
+    // TAGMSG (mIRC sends typing notifications) never comes back as 421.
+    laptop.send(&format!("@+typing=active TAGMSG {chan}")).await;
+    laptop
+        .send(&format!("PRIVMSG {chan} :after the typing notice"))
+        .await;
+    bob.send(&format!("JOIN {chan}")).await;
+    bob.read_until(&format!("366 {bob_nick} {chan}")).await;
+    laptop.send(&format!("PRIVMSG {chan} :hello bob")).await;
+    bob.read_until("hello bob").await;
+    let back = laptop.drain(Duration::from_secs(2)).await;
+    assert!(!back.iter().any(|l| l.contains(" 421 ")), "{back:#?}");
 }

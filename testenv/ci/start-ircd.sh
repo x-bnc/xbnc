@@ -2,7 +2,7 @@
 # Builds or installs an IRC server and starts it on 127.0.0.1:6667 for the
 # real-IRCd tests (tests/real_ircd.rs). Used by the CI; works on Ubuntu.
 #
-#   testenv/ci/start-ircd.sh unrealircd|solanum
+#   testenv/ci/start-ircd.sh unrealircd|solanum|ircu|hybrid|ngircd
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 case "${1:-}" in
@@ -37,8 +37,34 @@ case "${1:-}" in
         cp "$HERE/solanum.conf" "$HOME/solanum/etc/ircd.conf"
         "$HOME/solanum/bin/solanum"
         ;;
+    ircu)
+        # The Undernet server, 2.10.12.13: no CAP at all, as on Undernet.
+        sudo apt-get install -y build-essential flex bison >/dev/null
+        src="$(mktemp -d)"
+        git clone -q --depth 1 --branch u2_10_12_13 https://github.com/UndernetIRC/ircu2 "$src"
+        (cd "$src" && ./configure --prefix="$HOME/ircu" --with-maxcon=1000 >/dev/null \
+            && make >/dev/null && make install >/dev/null)
+        mkdir -p "$HOME/ircu/run"
+        cp "$HERE/ircu.conf" "$HOME/ircu/run/ircd.conf"
+        echo "ircu test server" > "$HOME/ircu/run/ircd.motd"
+        "$HOME/ircu/bin/ircd" -d "$HOME/ircu/run" -f "$HOME/ircu/run/ircd.conf"
+        ;;
+    hybrid)
+        # The packaged server starts on install; it only needs its connection
+        # throttle off (the tests connect several times from one address).
+        sudo apt-get install -y ircd-hybrid >/dev/null
+        sudo sed -i 's/^\(\s*throttle_time\s*=\s*\).*/\10;/; s/^\(\s*throttle_count\s*=\s*\).*/\11000;/' \
+            /etc/ircd-hybrid/ircd.conf
+        sudo systemctl restart ircd-hybrid
+        ;;
+    ngircd)
+        sudo apt-get install -y ngircd >/dev/null
+        sudo systemctl stop ngircd || true
+        sudo install -m 0644 "$HERE/ngircd.conf" /etc/ngircd/ngircd.conf
+        sudo systemctl start ngircd
+        ;;
     *)
-        echo "usage: $0 unrealircd|solanum" >&2
+        echo "usage: $0 unrealircd|solanum|ircu|hybrid|ngircd" >&2
         exit 2 ;;
 esac
 for _ in $(seq 60); do

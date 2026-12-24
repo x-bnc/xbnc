@@ -1,6 +1,6 @@
 # Qué es xBNC
 
-*Parte de la documentación de xBNC 1.1.10. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.11. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Qué es xBNC](#intro)
 - [Cómo funciona](#how-it-works)
@@ -42,7 +42,7 @@ Se instala en un servidor propio (un VPS, una Raspberry Pi, un ordenador de casa
 - **Seguridad:** [listas de bloqueo RBL / DNSBL](USERS_AND_SECURITY.md#security), bloqueo de ataques de contraseña por dirección (IPv6 por /64) y por cuenta, entrada con certificados de cliente IRC, Argon2id, credenciales cifradas, CSRF, CSP, servicio sin privilegios, plugins aislados y *fuzzing* continuo.
 - **Actualizaciones:** versiones construidas por GitHub con sumas, firma y atestación de procedencia, aviso cuando sale una versión nueva y actualizar con un clic desde el panel.
 
-> **Versión 1.1.10, estable.** Cada versión se prueba en redes reales antes de publicarla. Qué se ha probado y cómo avisar de un problema: [Probado en redes reales](TESTING.md#beta).
+> **Versión 1.1.11, estable.** Cada versión se prueba en redes reales antes de publicarla. Qué se ha probado y cómo avisar de un problema: [Probado en redes reales](TESTING.md#beta).
 
 <a id="how-it-works"></a>
 
@@ -69,13 +69,41 @@ Tu cliente IRC ya no se conecta a la red, sino a xBNC. xBNC mantiene **una conex
 
 ### Qué recibes al conectar
 
-1. La bienvenida de xBNC con los parámetros (ISUPPORT) de la red real.
-2. El MOTD de la red (salvo que actives [Ocultar el MOTD](MODULES.md#mod-block_motd)), seguido del nombre y la versión de xBNC.
+1. La bienvenida de la propia red, igual que con una conexión directa: el nombre y la versión del servidor (001 a 004), sus parámetros (ISUPPORT) y su recuento de usuarios (LUSERS).
+2. El MOTD de la red (salvo que actives [Ocultar el MOTD](MODULES.md#mod-block_motd)) y tus modos de usuario, seguidos de un aviso de `*status` con el nombre y la versión de xBNC.
 3. Los canales en los que estás, con su tema y su lista de usuarios.
 4. Los mensajes que este dispositivo no ha visto. Si el cliente no admite `server-time`, cada mensaje lleva delante la fecha y la hora entre corchetes.
 5. Si te perdiste privados o menciones, un resumen de `*status` (módulo [Ausente automático](MODULES.md#mod-away)).
 6. Si la red está desconectada, un aviso de `*status` con el motivo.
 7. El mensaje del día de este servidor, si un superadministrador lo ha puesto (`/msg *status setmotd`).
+
+### Compatibilidad con los clientes IRC
+
+xBNC se presenta a cada cliente como el servidor de la red, siguiendo la [documentación moderna de IRC](https://modern.ircdocs.horse/), así que funciona con cualquier cliente IRC. Cada cliente recibe solo las capacidades IRCv3 que pidió: lo que no pidió se convierte a la forma clásica o no se envía, como hace un servidor.
+
+| Cliente | Comprobado a través de xBNC |
+| --- | --- |
+| mIRC | `$server` y la versión del servidor (002 y 004) son los de la red, la medida del lag (PING y PONG) y sus avisos de «escribiendo» (`TAGMSG`) nunca reciben `421 Unknown command`. mIRC solo funciona en Windows: la prueba envía exactamente lo que envía él. |
+| irssi | Entrada, canales con su tema y sus usuarios, mensajes en los dos sentidos y ninguna respuesta de error. |
+| WeeChat | Lo mismo, con todas las capacidades que pide (`message-tags`, `echo-message`, `batch`, `userhost-in-names`…). |
+| HexChat | Lo mismo, con su entrada por contraseña de servidor. |
+| EPIC5 (la familia de BitchX) | Lo mismo, con el usuario en el nombre de usuario y solo la contraseña (`USER usuario/red@dispositivo`, `PASS contraseña`), para los clientes cuya línea de servidor usa `:` como separador. |
+
+Los demás clientes (Textual, KVIrc, Konversation, Quassel, Goguma, The Lounge…) no forman parte de estas pruebas, pero siguen el mismo estándar. Sobre las capacidades:
+
+| Capacidad | Qué hace xBNC |
+| --- | --- |
+| `server-time` | La hora de cada mensaje, también en la reproducción. Sin ella, los mensajes reproducidos llevan delante la fecha y la hora entre corchetes. |
+| `message-tags` | Las etiquetas de los mensajes. `TAGMSG` («escribiendo», reacciones) llega a la red con sus etiquetas si la red tiene `message-tags`, y los otros clientes del usuario lo ven; en redes sin ella se descarta sin avisar. Los clientes sin `message-tags` nunca reciben `TAGMSG`. |
+| `echo-message` | El cliente recibe de vuelta lo que envió, con la hora y el identificador del mensaje. |
+| `batch`, `draft/chathistory`, `draft/event-playback` | El historial llega por lotes cuando se pide, desde el historial de xBNC. |
+| `multi-prefix`, `userhost-in-names` | Todos los prefijos y `nick!usuario@host` en la lista de usuarios; sin ellas, solo el prefijo más alto y el nick. |
+| `extended-join`, `away-notify`, `account-notify`, `account-tag`, `chghost`, `invite-notify`, `setname` | Solo para los clientes que pidieron cada una; los demás reciben los mensajes clásicos. |
+| `sasl` | Entrada con SASL PLAIN, o con un certificado de cliente (EXTERNAL) cuando el cliente presenta uno, en lugar de la contraseña de servidor. |
+| `draft/read-marker` | Marcas de leído compartidas entre los dispositivos del usuario. |
+| `soju.im/bouncer-networks` | Clientes que listan y eligen las redes ellos mismos (Goguma, gamja). |
+
+Probado con los servidores Ergo, InspIRCd, UnrealIRCd, Solanum, ircu (Undernet, sin CAP), Hybrid, ngIRCd y miniircd (ver [Entorno de pruebas](TESTING.md#test-environment)).
 
 ### Historial sin duplicados
 

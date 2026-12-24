@@ -14,7 +14,7 @@ use xbncd::db;
 async fn attach_restores_channel_state() {
     let h = Harness::start().await;
     let (_c, lines) = Client::login(h.addr, "alice/fake@laptop").await;
-    assert!(contains(&lines, ":xbnc 001 alice "), "{lines:#?}");
+    assert!(contains(&lines, ":fake 001 alice "), "{lines:#?}");
     assert!(
         contains(&lines, "NETWORK=FakeNet"),
         "upstream ISUPPORT is relayed: {lines:#?}"
@@ -29,6 +29,91 @@ async fn attach_restores_channel_state() {
         names.contains("@alice") && names.contains("+bob") && names.contains("carol"),
         "{names}"
     );
+}
+
+/// A client that attaches gets the network's own greeting, as if it were
+/// connected directly: scripts read the server name and version from it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn attach_replays_the_network_greeting() {
+    let h = Harness::start().await;
+    let (_c, lines) = Client::login(h.addr, "alice/fake@laptop").await;
+    let pos = |needle: &str| {
+        lines
+            .iter()
+            .position(|l| l.starts_with(needle))
+            .unwrap_or_else(|| panic!("{needle:?} missing: {lines:#?}"))
+    };
+    let order = [
+        pos(":fake 001 alice :Welcome to FakeNet"),
+        pos(":fake 002 alice :Your host is fake, running version fakeircd-2.10.12"),
+        pos(":fake 003 alice :This server was created"),
+        pos(":fake 004 alice fake fakeircd-2.10.12 iowx biklmnopstv bklov"),
+        pos(":fake 005 alice "),
+        pos(":fake 251 alice :There are 3 users"),
+        pos(":fake 422 alice "),
+        pos(":fake 221 alice +i"),
+    ];
+    assert!(order.windows(2).all(|w| w[0] < w[1]), "{lines:#?}");
+    assert!(!contains(&lines, "running xBNC"), "{lines:#?}");
+    assert!(
+        contains(&lines, "NOTICE alice :xBNC v"),
+        "xBNC still says who it is: {lines:#?}"
+    );
+    assert!(
+        contains(&lines, ":fake 333 alice #test bob!b@fake 1700000000"),
+        "{lines:#?}"
+    );
+    assert!(contains(&lines, ":fake 353 alice = #test :"), "{lines:#?}");
+}
+
+/// RPL_NAMREPLY keeps the channel type, and userhost-in-names clients get
+/// full masks; user modes follow MODE changes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn attach_keeps_channel_type_masks_and_user_modes() {
+    let mut h = Harness::start().await;
+    let (mut c, _) = Client::login(h.addr, "alice/fake@laptop").await;
+    c.send("JOIN #secret").await;
+    h.ircd.expect("JOIN #secret").await;
+    c.read_until(" 366 alice #secret").await;
+    h.ircd.send(":dave!d@host.example JOIN #test");
+    h.ircd.send(":alice MODE alice :+x-i");
+    c.read_until("MODE alice").await;
+    c.send("QUIT").await;
+    drop(c);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    let mut c = Client::connect(h.addr).await;
+    c.send("CAP LS 302").await;
+    c.send("CAP REQ :userhost-in-names multi-prefix").await;
+    c.send(&format!("PASS alice/fake@laptop:{PASSWORD}")).await;
+    c.send("NICK alice").await;
+    c.send("USER alice 0 * :Alice").await;
+    c.read_until(" ACK ").await;
+    c.send("CAP END").await;
+    let lines = c.read_until(" 366 alice #test").await;
+    assert!(contains(&lines, ":fake 221 alice +x"), "{lines:#?}");
+    assert!(
+        contains(&lines, ":fake 353 alice @ #secret :"),
+        "{lines:#?}"
+    );
+    let names = lines
+        .iter()
+        .find(|l| l.contains(" 353 alice = #test "))
+        .expect("NAMES for #test");
+    assert!(names.contains("dave!d@host.example"), "{names}");
+}
+
+/// After a reconnection with another nick (ours was taken), clients still
+/// attached are told with NICK, so they use the one the network gave.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn attached_clients_follow_the_nick_after_reconnecting() {
+    let h = Harness::start().await;
+    let (mut c, _) = Client::login(h.addr, "alice/fake@laptop").await;
+    h.ircd.taken.lock().unwrap().push("alice".into());
+    h.ircd.send("__CLOSE__");
+    c.read_until("Reconnecting in").await;
+    let lines = c.read_until(":alice NICK alice_").await;
+    assert!(!lines.is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -138,6 +223,14 @@ async fn chathistory_and_capabilities() {
     c.send("CAP END").await;
     let burst = c.read_until(" 366 ").await;
     assert!(contains(&burst, "CHATHISTORY=500"), "{burst:#?}");
+    // The network's own CHATHISTORY (100) is replaced, not listed as well.
+    let tokens: Vec<&str> = burst
+        .iter()
+        .filter(|l| l.contains(" 005 "))
+        .flat_map(|l| l.split(' '))
+        .filter(|t| t.starts_with("CHATHISTORY="))
+        .collect();
+    assert_eq!(tokens, ["CHATHISTORY=500"], "{burst:#?}");
     let after = c.drain(Duration::from_millis(300)).await;
     assert!(
         !contains(&after, "old message"),
@@ -545,4 +638,92 @@ async fn bouncer_networks_for_modern_clients() {
     c.send("BOUNCER DELNETWORK 99999").await;
     c.read_until("FAIL BOUNCER INVALID_NETID DELNETWORK 99999")
         .await;
+}
+
+/// TAGMSG from a client keeps its client-only tags on the way to the
+/// network, and the user's other clients see it if they have message-tags.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn tagmsg_reaches_the_network_with_its_tags() {
+    let mut h = Harness::start().await;
+    let (mut a, _) = Client::login_caps(h.addr, "alice/fake@laptop", "message-tags").await;
+    let (mut b, _) = Client::login_caps(h.addr, "alice/fake@phone", "message-tags").await;
+    let (mut plain, _) = Client::login(h.addr, "alice/fake@old").await;
+    a.send("@+typing=active;label=x TAGMSG #test").await;
+    let got = h.ircd.expect("TAGMSG #test").await;
+    assert_eq!(got, "@+typing=active TAGMSG #test");
+    let seen = b.read_until("TAGMSG #test").await;
+    assert!(seen.last().unwrap().contains("+typing=active"), "{seen:#?}");
+    // A TAGMSG without client-only tags carries nothing: not sent.
+    a.send("TAGMSG #test").await;
+    a.send("PRIVMSG #test :after now").await;
+    let got = h.ircd.expect("PRIVMSG #test :after now").await;
+    assert!(
+        !h.ircd.history.iter().any(|l| l == "TAGMSG #test"),
+        "{got} / {:#?}",
+        h.ircd.history
+    );
+    // Clients without message-tags never get TAGMSG.
+    h.ircd.send("@+typing=paused :bob!b@fake TAGMSG #test");
+    h.ircd.send(":bob!b@fake PRIVMSG #test :marker line");
+    let lines = plain.read_until("marker line").await;
+    assert!(!contains(&lines, "TAGMSG"), "{lines:#?}");
+}
+
+/// On a network without message-tags, TAGMSG from a client (mIRC sends it)
+/// is dropped quietly: the server would answer "421 TAGMSG Unknown command".
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn tagmsg_is_dropped_when_the_network_has_no_message_tags() {
+    let mut h = Harness::start().await;
+    let (mut c, _) = Client::login_caps(h.addr, "alice/fake@laptop", "message-tags").await;
+    h.ircd
+        .no_tags
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    h.ircd.send("__CLOSE__");
+    c.read_until("Reconnecting in").await;
+    h.ircd.expect("CAP LS").await;
+    c.read_until(" JOIN #test").await;
+    c.send("@+typing=active TAGMSG #test").await;
+    c.send("PRIVMSG #test :after now").await;
+    h.ircd.expect("PRIVMSG #test :after now").await;
+    assert!(
+        !h.ircd.history.iter().any(|l| l.contains("TAGMSG")),
+        "{:#?}",
+        h.ircd.history
+    );
+}
+
+/// Nickname errors at login, as the IRC documentation gives them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nickname_errors_at_login() {
+    let h = Harness::start().await;
+    let mut c = Client::connect(h.addr).await;
+    c.send("NICK").await;
+    c.read_until(" 431 * :No nickname given").await;
+    c.send("NICK bad*nick").await;
+    c.read_until(" 432 * bad*nick :Erroneous nickname").await;
+}
+
+/// A server that gives whole seconds in server-time (ircu): a message that
+/// arrives in the same second as something the user wrote in the channel
+/// is still played back to a device that was away.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn whole_second_server_time_is_still_played_back() {
+    let mut h = Harness::start().await;
+    let (mut c, _) = Client::login(h.addr, "alice/fake@laptop").await;
+    c.send("PRIVMSG #test :I write here").await;
+    h.ircd.expect("PRIVMSG #test :I write here").await;
+    c.send("QUIT").await;
+    drop(c);
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    let now = xbncd::db::now_ms();
+    let second = xbncd::util::format_server_time(now - now % 1000);
+    h.ircd.send(&format!(
+        "@time={second} :bob!b@fake PRIVMSG #test :in the same second"
+    ));
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let mut c = Client::connect(h.addr).await;
+    c.send(&format!("PASS alice/fake@laptop:{PASSWORD}")).await;
+    c.send("NICK alice").await;
+    c.send("USER alice 0 * :Alice").await;
+    c.read_until("in the same second").await;
 }

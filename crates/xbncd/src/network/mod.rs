@@ -384,12 +384,18 @@ struct Member {
     nick: String,
     /// Membership prefix symbols, highest first (e.g. "@+").
     symbols: String,
+    /// "user@host", when the network told us (JOIN, userhost-in-names).
+    mask: Option<String>,
 }
 
 #[derive(Debug)]
 struct Chan {
     name: String,
     topic: Option<String>,
+    /// Who set the topic and when (RPL_TOPICWHOTIME 333): (setter, unix time).
+    topic_who: Option<(String, String)>,
+    /// Channel type from RPL_NAMREPLY 353: '=' public, '@' secret, '*' private.
+    kind: char,
     members: HashMap<String, Member>,
     names_done: bool,
 }
@@ -399,11 +405,31 @@ impl Chan {
         Chan {
             name: name.to_string(),
             topic: None,
+            topic_who: None,
+            kind: '=',
             members: HashMap::new(),
             names_done: false,
         }
     }
 }
+
+/// What the IRC server said about itself when we registered, so clients
+/// that attach later get the network's real greeting (001-004, LUSERS)
+/// and user modes, as a direct connection would.
+#[derive(Debug, Default)]
+struct ServerInfo {
+    /// The server's name (source of RPL_WELCOME).
+    name: Option<String>,
+    /// 001-004 and the LUSERS numerics, as received.
+    greeting: Vec<Message>,
+    /// Our user modes on the network, e.g. "+ix".
+    umodes: String,
+}
+
+/// Registration numerics kept for clients that attach later.
+const GREETING_NUMERICS: &[&str] = &[
+    "001", "002", "003", "004", "250", "251", "252", "253", "254", "255", "265", "266",
+];
 
 enum Ev {
     Cmd(Option<NetCmd>),
@@ -426,6 +452,9 @@ pub struct NetActor {
     phase: Phase,
     nick: String,
     own_prefix: Option<String>,
+    /// The nick attached clients were last told about (welcome or NICK).
+    told_nick: String,
+    server: ServerInfo,
     isupport: Isupport,
     channels: HashMap<String, Chan>,
     caps_ls: Vec<String>,
@@ -502,6 +531,8 @@ pub fn spawn(
         writer: None,
         phase: Phase::Disconnected,
         own_prefix: None,
+        told_nick: String::new(),
+        server: ServerInfo::default(),
         isupport: Isupport::default(),
         channels: HashMap::new(),
         caps_ls: Vec::new(),
@@ -872,6 +903,8 @@ pub fn render_for(msg: &Message, caps: &ClientCaps) -> String {
 pub fn adapt_for(msg: &Message, caps: &ClientCaps, me: &str) -> Option<Message> {
     let mut m = msg.clone();
     match m.command.as_str() {
+        // TAGMSG only exists with message-tags.
+        "TAGMSG" if !caps.message_tags => return None,
         "AWAY" if !caps.away_notify => return None,
         "ACCOUNT" if !caps.account_notify => return None,
         "CHGHOST" if !caps.chghost => return None,
@@ -1000,6 +1033,27 @@ impl NetActor {
 
     fn host(&self) -> &str {
         &self.ctx.config.hostname
+    }
+
+    /// The source of numerics replayed to clients: the IRC server we are
+    /// connected to, or xBNC's own name before the first registration.
+    fn server_name(&self) -> &str {
+        self.server.name.as_deref().unwrap_or(self.host())
+    }
+
+    /// Keeps the registration numerics (001-004, LUSERS) and the server's
+    /// name for clients that attach later.
+    fn keep_greeting(&mut self, msg: &Message) {
+        if !GREETING_NUMERICS.contains(&msg.command.as_str()) {
+            return;
+        }
+        if msg.command == "001" {
+            self.server.greeting.clear();
+            self.server.name = msg.prefix.clone().filter(|p| !p.is_empty());
+        }
+        if self.server.greeting.len() < 32 {
+            self.server.greeting.push(msg.clone());
+        }
     }
 
     fn current_nick(&self) -> String {
@@ -1318,6 +1372,7 @@ impl NetActor {
         self.phase = Phase::Registering;
         self.nick = self.net.nick.clone();
         self.own_prefix = None;
+        self.server = ServerInfo::default();
         self.isupport = Isupport::default();
         self.channels.clear();
         self.caps_ls.clear();
@@ -1763,6 +1818,16 @@ impl NetActor {
         if let Some(n) = msg.param(0) {
             self.nick = n.to_string();
         }
+        // After a reconnection the network may give another nick (ours was
+        // taken): clients still attached must use the one in RPL_WELCOME.
+        if !self.told_nick.is_empty() && self.told_nick != self.nick && !self.clients.is_empty() {
+            let line = format!(":{} NICK {}", self.told_nick, self.nick);
+            let ids: Vec<ClientId> = self.clients.iter().map(|c| c.h.id).collect();
+            for id in ids {
+                self.send_to(id, line.clone());
+            }
+        }
+        self.told_nick = self.nick.clone();
         self.phase = Phase::Connected;
         self.ctx.events.send(crate::events::Event::NetworksChanged {
             user_id: self.net.user_id,
@@ -1914,6 +1979,9 @@ impl NetActor {
         };
         if matches!(cmd.as_str(), "375" | "372" | "376" | "422") {
             self.on_motd_numeric(&msg);
+        }
+        if numeric && !self.burst_done {
+            self.keep_greeting(&msg);
         }
         match cmd.as_str() {
             "PING" => {
@@ -2094,6 +2162,9 @@ impl NetActor {
                 let chans = self.channels_of(&old);
                 self.on_nick(&msg);
                 if was_me {
+                    if let Some(new) = msg.param(0) {
+                        self.told_nick = new.to_string();
+                    }
                     self.rt.keepnick_attempt = false;
                 } else {
                     self.keepnick_on_release(&old);
@@ -2107,6 +2178,11 @@ impl NetActor {
                 }
             }
             "MODE" => {
+                if let (Some(t), Some(m)) = (msg.param(0), msg.param(1)) {
+                    if self.is_me(t) {
+                        self.server.umodes = apply_umodes(&self.server.umodes, m);
+                    }
+                }
                 self.on_mode(&msg);
                 if let (Some(c), Some(m)) = (msg.param(0), msg.param(1)) {
                     if self.isupport.is_channel(c) {
@@ -2119,6 +2195,12 @@ impl NetActor {
                 if let (Some(nick), Some(user), Some(host)) =
                     (msg.source_nick(), msg.param(0), msg.param(1))
                 {
+                    let ncf = self.fold(nick);
+                    for ch in self.channels.values_mut() {
+                        if let Some(m) = ch.members.get_mut(&ncf) {
+                            m.mask = Some(format!("{user}@{host}"));
+                        }
+                    }
                     if self.is_me(nick) {
                         self.own_prefix = Some(format!("{nick}!{user}@{host}"));
                         if self.hide_pending() {
@@ -2145,9 +2227,27 @@ impl NetActor {
             "TOPIC" => {
                 if let (Some(c), Some(t)) = (msg.param(0), msg.param(1)) {
                     let cf = self.fold(c);
+                    let setter = msg.prefix.clone().unwrap_or_default();
+                    let when = (db::now_ms() / 1000).to_string();
                     if let Some(ch) = self.channels.get_mut(&cf) {
                         ch.topic = (!t.is_empty()).then(|| t.to_string());
+                        ch.topic_who =
+                            (!t.is_empty() && !setter.is_empty()).then_some((setter, when));
                     }
+                }
+            }
+            "333" => {
+                if let (Some(c), Some(who), Some(when)) = (msg.param(1), msg.param(2), msg.param(3))
+                {
+                    let cf = self.fold(c);
+                    if let Some(ch) = self.channels.get_mut(&cf) {
+                        ch.topic_who = Some((who.to_string(), when.to_string()));
+                    }
+                }
+            }
+            "221" => {
+                if let Some(m) = msg.param(1) {
+                    self.server.umodes = normalize_umodes(m);
                 }
             }
             "332" => {
@@ -2163,6 +2263,7 @@ impl NetActor {
                     let cf = self.fold(c);
                     if let Some(ch) = self.channels.get_mut(&cf) {
                         ch.topic = None;
+                        ch.topic_who = None;
                     }
                 }
             }
@@ -2269,11 +2370,17 @@ impl NetActor {
             }
         } else if let Some(ch) = self.channels.get_mut(&cf) {
             let ncf = self.isupport.casemapping.fold(nick);
+            let mask = msg
+                .prefix
+                .as_deref()
+                .and_then(|p| p.split_once('!'))
+                .map(|(_, m)| m.to_string());
             ch.members.insert(
                 ncf,
                 Member {
                     nick: nick.to_string(),
                     symbols: String::new(),
+                    mask,
                 },
             );
         }
@@ -2407,21 +2514,33 @@ impl NetActor {
             ch.members.clear();
             ch.names_done = false;
         }
+        if let Some(k) = msg.param(1).and_then(|k| k.chars().next()) {
+            if matches!(k, '=' | '@' | '*') {
+                ch.kind = k;
+            }
+        }
         for item in names.split_whitespace() {
             let symbols: String = item
                 .chars()
                 .take_while(|c| isupport.is_prefix_symbol(*c))
                 .collect();
             let rest = &item[symbols.len()..];
-            let nick = rest.split('!').next().unwrap_or(rest);
+            let (nick, mask) = match rest.split_once('!') {
+                Some((n, m)) => (n, Some(m.to_string())),
+                None => (rest, None),
+            };
             if nick.is_empty() {
                 continue;
             }
+            let fold = isupport.casemapping.fold(nick);
+            // A NAMES reply without userhost-in-names keeps the mask we know.
+            let mask = mask.or_else(|| ch.members.get(&fold).and_then(|m| m.mask.clone()));
             ch.members.insert(
-                isupport.casemapping.fold(nick),
+                fold,
                 Member {
                     nick: nick.to_string(),
                     symbols: isupport.sort_symbols(&symbols),
+                    mask,
                 },
             );
         }
@@ -2491,10 +2610,7 @@ impl NetActor {
                 None => true,
                 Some(c) => c.eq_ignore_ascii_case("ACTION") && msg.command == "PRIVMSG",
             };
-        let ts = msg
-            .tag("time")
-            .and_then(parse_server_time)
-            .unwrap_or_else(db::now_ms);
+        let ts = message_ts(&msg);
 
         let mut out = msg.clone();
         if out.params.len() >= 2 {
@@ -2806,21 +2922,45 @@ impl NetActor {
         }
     }
 
+    /// The greeting for a client that attaches: the network's own 001-004
+    /// (server name and version, as a direct connection gets them), 005,
+    /// LUSERS, MOTD and user modes. Before the first registration, xBNC's
+    /// own 001-004.
     fn welcome_lines(&self, caps: &ClientCaps) -> Vec<String> {
-        let host = self.host();
+        let host = self.server_name();
         let nick = self.current_nick();
-        let mut lines = vec![
-            format!(":{host} 001 {nick} :{}", self.t("welcome_001", &[&nick])),
-            format!(
-                ":{host} 002 {nick} :{}",
-                self.t("welcome_002", &[host, BRAND])
-            ),
-            format!(
-                ":{host} 003 {nick} :{}",
-                self.t("welcome_003", &[&self.net.name])
-            ),
-            format!(":{host} 004 {nick} {host} xbnc-{VERSION} iow biklmnopstv"),
-        ];
+        let replay = |m: &Message| -> String {
+            let mut m = m.clone();
+            m.tags.clear();
+            m.prefix = Some(host.to_string());
+            if let Some(p) = m.params.first_mut() {
+                *p = nick.clone();
+            }
+            m.to_string()
+        };
+        let has = |n: &str| self.server.greeting.iter().any(|m| m.command == n);
+        let real = ["001", "002", "003", "004"].iter().all(|n| has(n));
+        let mut lines: Vec<String> = if real {
+            self.server
+                .greeting
+                .iter()
+                .filter(|m| matches!(m.command.as_str(), "001" | "002" | "003" | "004"))
+                .map(replay)
+                .collect()
+        } else {
+            vec![
+                format!(":{host} 001 {nick} :{}", self.t("welcome_001", &[&nick])),
+                format!(
+                    ":{host} 002 {nick} :{}",
+                    self.t("welcome_002", &[host, BRAND])
+                ),
+                format!(
+                    ":{host} 003 {nick} :{}",
+                    self.t("welcome_003", &[&self.net.name])
+                ),
+                format!(":{host} 004 {nick} {host} xbnc-{VERSION} iow biklmnopstv"),
+            ]
+        };
         let mut tokens: Vec<String> = if self.isupport.tokens.is_empty() {
             vec![
                 "CASEMAPPING=rfc1459".into(),
@@ -2830,6 +2970,14 @@ impl NetActor {
         } else {
             self.isupport.tokens.clone()
         };
+        // Tokens xBNC answers itself replace the network's: one reply must
+        // not list the same parameter twice.
+        let ours = |t: &String| {
+            let name = t.trim_start_matches('-').split('=').next().unwrap_or("");
+            (caps.chathistory && matches!(name, "CHATHISTORY" | "MSGREFTYPES"))
+                || (caps.bouncer_networks && name == "BOUNCER_NETID")
+        };
+        tokens.retain(|t| !ours(t));
         if caps.chathistory {
             tokens.push(format!(
                 "CHATHISTORY={}",
@@ -2846,7 +2994,17 @@ impl NetActor {
                 chunk.join(" ")
             ));
         }
+        lines.extend(
+            self.server
+                .greeting
+                .iter()
+                .filter(|m| !matches!(m.command.as_str(), "001" | "002" | "003" | "004"))
+                .map(replay),
+        );
         lines.extend(self.motd_lines());
+        if self.server.umodes.len() > 1 {
+            lines.push(format!(":{host} 221 {nick} {}", self.server.umodes));
+        }
         lines
     }
 
@@ -2857,7 +3015,7 @@ impl NetActor {
     /// JOIN, topic and NAMES for every visible channel, or only for `only`
     /// (folded name).
     fn channel_lines_for(&self, caps: &ClientCaps, only: Option<&str>) -> Vec<String> {
-        let host = self.host();
+        let host = self.server_name();
         let nick = self.current_nick();
         let me = self.self_prefix();
         let mut lines = Vec::new();
@@ -2879,6 +3037,9 @@ impl NetActor {
             }
             if let Some(t) = &ch.topic {
                 lines.push(format!(":{host} 332 {nick} {} :{t}", ch.name));
+                if let Some((who, when)) = &ch.topic_who {
+                    lines.push(format!(":{host} 333 {nick} {} {who} {when}", ch.name));
+                }
             }
             let names: Vec<String> = ch
                 .members
@@ -2893,11 +3054,17 @@ impl NetActor {
                             .map(String::from)
                             .unwrap_or_default()
                     };
-                    format!("{syms}{}", m.nick)
+                    match (&m.mask, caps.userhost_in_names) {
+                        (Some(mask), true) => format!("{syms}{}!{mask}", m.nick),
+                        _ => format!("{syms}{}", m.nick),
+                    }
                 })
                 .collect();
             for chunk in xbnc_proto::chunk_words(names.iter().map(String::as_str), 400) {
-                lines.push(format!(":{host} 353 {nick} = {} :{chunk}", ch.name));
+                lines.push(format!(
+                    ":{host} 353 {nick} {} {} :{chunk}",
+                    ch.kind, ch.name
+                ));
             }
             lines.push(format!(
                 ":{host} 366 {nick} {} :End of /NAMES list.",
@@ -2947,7 +3114,12 @@ impl NetActor {
     async fn on_attach(&mut self, h: ClientHandle) {
         info!(user = %self.owner, network = %self.net.name, client = %h.name, "client attached");
         let caps = h.caps;
+        self.told_nick = self.current_nick();
         let mut lines = self.welcome_lines(&caps);
+        // IRC clients only: the panel chat (no socket address) shows it already.
+        if h.peer_addr.is_some() {
+            lines.push(self.status_line("NOTICE", BRAND));
+        }
         lines.extend(self.channel_lines(&caps));
         self.ensure_markers().await;
         if caps.read_marker {
@@ -3268,6 +3440,7 @@ impl NetActor {
                 }
             }
             "CHATHISTORY" => self.chathistory(id, &msg).await,
+            "TAGMSG" => self.client_tagmsg(id, &caps, &msg),
             "DETACH" | "ATTACH" => {
                 let chan = msg.param(0).unwrap_or("").to_string();
                 let attach = msg.command == "ATTACH";
@@ -3306,6 +3479,40 @@ impl NetActor {
                     self.send_to(id, line);
                 }
             }
+        }
+    }
+
+    /// TAGMSG from a client (typing notifications, reactions): its
+    /// client-only tags (`+name`) go to the network when the network has
+    /// message-tags, and to the user's other clients. Without message-tags
+    /// on the network there is nothing to deliver, so it is dropped quietly
+    /// instead of being sent bare (the server would answer 421).
+    fn client_tagmsg(&mut self, id: ClientId, caps: &ClientCaps, msg: &Message) {
+        let Some(target) = msg.param(0).map(str::to_string) else {
+            return;
+        };
+        let tags: Vec<(String, Option<String>)> = msg
+            .tags
+            .iter()
+            .filter(|(k, _)| k.starts_with('+'))
+            .cloned()
+            .collect();
+        if tags.is_empty()
+            || target.starts_with('*')
+            || self.phase != Phase::Connected
+            || !self.caps_acked.contains("message-tags")
+        {
+            return;
+        }
+        let mut up = Message::new("TAGMSG", vec![target.clone()]);
+        up.tags = tags.clone();
+        self.send(up);
+        let mut echo = Message::new("TAGMSG", vec![target]).with_prefix(self.self_prefix());
+        echo.tags = tags;
+        echo.set_tag("time", Some(format_server_time(db::now_ms())));
+        self.broadcast_except(&echo, None, Some(id));
+        if caps.echo_message && caps.message_tags {
+            self.send_to(id, render_for(&echo, caps));
         }
     }
 
@@ -3638,6 +3845,50 @@ fn sets_own_hidden_host(m: &Message, nick: &str) -> bool {
     false
 }
 
+/// When a message from the network happened: its server-time tag, or now.
+/// Servers that give whole seconds (ircu, for example) round down: a
+/// message received in that same second gets the time it arrived, so it is
+/// never older than something the user did a moment before (the read
+/// marker set by writing in the channel), which would hide it from the
+/// playback of missed messages.
+pub(super) fn message_ts(msg: &Message) -> i64 {
+    let now = db::now_ms();
+    match msg.tag("time").and_then(parse_server_time) {
+        Some(ts) if ts % 1000 == 0 && (0..1000).contains(&(now - ts)) => now,
+        Some(ts) => ts,
+        None => now,
+    }
+}
+
+/// User modes as "+abc" (sorted, no duplicates), from RPL_UMODEIS.
+fn normalize_umodes(m: &str) -> String {
+    apply_umodes("+", m)
+}
+
+/// Applies a MODE change ("+x-w") to our user modes.
+fn apply_umodes(current: &str, change: &str) -> String {
+    let mut set: Vec<char> = current
+        .chars()
+        .filter(|c| c.is_ascii_alphabetic())
+        .collect();
+    let mut adding = true;
+    for c in change.chars() {
+        match c {
+            '+' => adding = true,
+            '-' => adding = false,
+            c if c.is_ascii_alphabetic() => {
+                set.retain(|x| *x != c);
+                if adding {
+                    set.push(c);
+                }
+            }
+            _ => {}
+        }
+    }
+    set.sort_unstable();
+    format!("+{}", set.into_iter().collect::<String>())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3761,5 +4012,32 @@ mod tests {
         ));
         let d = jitter(Duration::from_secs(10));
         assert!(d >= Duration::from_secs(8) && d < Duration::from_secs(12));
+    }
+
+    #[test]
+    fn user_modes_follow_changes() {
+        assert_eq!(super::normalize_umodes("+wi"), "+iw");
+        assert_eq!(super::apply_umodes("+iw", "+x-w"), "+ix");
+        assert_eq!(super::apply_umodes("+i", "-i"), "+");
+        assert_eq!(super::apply_umodes("+", "+ii"), "+i");
+    }
+
+    #[test]
+    fn whole_second_server_time_keeps_the_arrival_time() {
+        let now = crate::db::now_ms();
+        let second = now - now % 1000;
+        let mut m = Message::parse("PRIVMSG #xbnc :hi").unwrap();
+        m.set_tag("time", Some(crate::util::format_server_time(second)));
+        let ts = super::message_ts(&m);
+        assert!(ts >= now && ts < second + 1000 + 50, "{ts} {now}");
+        // Older times (history from the server) are kept as they are.
+        m.set_tag(
+            "time",
+            Some(crate::util::format_server_time(second - 60_000)),
+        );
+        assert_eq!(super::message_ts(&m), second - 60_000);
+        let exact = now - 1500;
+        m.set_tag("time", Some(crate::util::format_server_time(exact)));
+        assert_eq!(super::message_ts(&m), exact);
     }
 }

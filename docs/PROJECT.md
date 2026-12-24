@@ -1,6 +1,6 @@
 # Project
 
-*Part of the xBNC 1.1.10 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.11 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [What's new](#changelog)
 - [Roadmap](#roadmap)
@@ -13,23 +13,30 @@
 
 ## What's new
 
-xBNC 1.1.10, published on 23 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.11, published on 24 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
 
-"Update now" in the panel now works when updating from 1.1.8 or 1.1.9 on Ubuntu, Debian and every other system, and a security hardening after a full review of the 106 open GitHub code-scanning (CodeQL) alerts. None was a leaked key or a flaw that could be used against an installed xBNC; the real improvements are below, and the rest were closed on GitHub as false positives, each with its written reason.
+IRC clients and their scripts see the network as if they were connected to it directly: the network's own welcome, with the real server name and version, as the modern IRC documentation (modern.ircdocs.horse) describes it.
 
 ### Fixed
 
-- **"Update now" in the panel failed on Ubuntu and Debian** with "The ready-made binary does not run on this system": the panel unpacks the release in `/run`, which these systems mount `noexec`, so the program in `bin/` could not run there (and neither could `scripts/backup.sh`). Now the checked program is copied to `/var/cache/xbnc` and run from there, downloads also go there instead of `/tmp`, and `update.sh` runs its helper scripts through `bash`. Tested on a real `noexec` mount, with regression tests. Until this version, update from 1.1.8 with `scripts/update.sh` as always (it is not affected).
-- **A failed start during an update now always goes back** to the previous version and its database: if `systemctl start` itself failed, `update.sh` stopped half done with xBNC stopped. Tested end to end, also from the panel.
-- **Installing and updating are tested end to end in CI before every version is published** (`testenv/e2e/run.sh`, on the `release/vX.Y.Z` branch): *Update now* from the last two published versions with `/run` mounted `noexec`, going back when the new program does not start, `unzip -o` over an older folder and a fresh install, with the real `.zip`. With 1.1.9 these tests fail exactly as the reported problem did.
+- **Clients got xBNC's welcome instead of the network's** (001 to 004): the server name was xBNC's address and the version was xBNC's, so scripts that read the server (`$server` in mIRC) or match the server software (for example `ircu2.*` or `snircd`) did not work. Now a client that connects gets the network's own 001 to 004, its ISUPPORT, its user count (LUSERS) and its MOTD, all with the real server name, and then a notice from `*status` with xBNC's name and version. Before the network has connected for the first time, xBNC's welcome is sent as before.
+- **Your user modes** (for example `+ix`) are sent when a client connects (RPL\_UMODEIS 221), and follow every change.
+- **Who set the topic and when** (RPL\_TOPICWHOTIME 333) is sent with the topic when a client connects.
+- **The user list keeps the channel type** (`=` public, `@` secret, `*` private) instead of always `=`.
+- **Clients with `userhost-in-names`** now get `nick!user@host` in the user list when they connect, as xBNC already announced, instead of the nick alone.
+- **After a reconnection with another nick** (because yours was taken), clients that stayed connected are told the new nick with `NICK`; they kept using the old one.
+- **TAGMSG** (typing notifications and reactions, which mIRC sends with message-tags) reaches the network with its tags, and the user's other clients see it. On networks without message-tags it is dropped quietly: before, it was sent without its tags and the server answered `421 TAGMSG Unknown command`. Clients without message-tags no longer get TAGMSG.
+- **Missed channel messages on servers that give whole seconds** (ircu, the Undernet server): a message that arrived in the same second as something you wrote in that channel was taken as already read and was not played back. Messages received in that second now keep the time they arrived.
+- **The nickname errors at login** follow the IRC documentation: `431` when no nick is given, and `432` with the rejected nick.
+- **The parameters of the network (005)** are not listed twice when xBNC answers one itself (`CHATHISTORY`, `MSGREFTYPES`, `BOUNCER_NETID`).
 
-### Security
+All with regression tests that fail with 1.1.10.
 
-- **GitHub Actions are pinned to their exact commit** (with the version in a comment) in every workflow, instead of a movable tag such as `@v7`: a compromised or moved tag of a third-party action can no longer run code in the checks or in the release builds. Dependabot keeps them up to date.
-- **The CI and fuzzing workflows get a read-only token** (`permissions: contents: read`); only the jobs that need more ask for it, as the release workflow already did.
-- **Panel: IRCv3 message tags from the server are kept in a `Map`**, so no tag name (not even `__proto__`) can change how the panel's objects behave, whatever an IRC server sends. With a regression test.
-- **CodeQL no longer analyses test code, fuzz targets and examples** (`.github/codeql/codeql-config.yml`), which use fixed keys on purpose; the program's code is still analysed in full with the security-extended queries.
-- **CodeQL also runs on the release branch**, so `xbnc-admin` (1.3.0) refuses to publish a version while CodeQL, Dependabot or secret scanning report an open alert for that code.
+### Tested with real IRC clients and servers
+
+- **Clients:** irssi, WeeChat, EPIC5 (the BitchX family) and HexChat through xBNC, and exactly what mIRC sends (`testenv/clients/run.py`): login, channels with topic and users, messages both ways and no error replies. CI runs them on release branches.
+- **Servers:** a client of xBNC gets the same greeting as a direct client of the server (`tests/real_ircd.rs`). CI now also runs the real-server tests against ircu (the Undernet server, with no CAP), Hybrid and ngIRCd, besides Ergo, InspIRCd, UnrealIRCd, Solanum and miniircd.
+- **Documented** in English and Spanish: compatibility with IRC clients and what xBNC does with each IRCv3 capability (wiki, *How it works*).
 
 <a id="roadmap"></a>
 

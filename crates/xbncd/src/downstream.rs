@@ -477,7 +477,7 @@ async fn control_session(
     send(format!(
         ":{host} 005 {nick} CASEMAPPING=ascii :are supported by this server"
     ));
-    send(format!(":{host} 375 {nick} :- {host} -"));
+    send(format!(":{host} 375 {nick} :- {host} Message of the day -"));
     send(format!(":{host} 372 {nick} :- {}", crate::network::BRAND));
     send(format!(":{host} 376 {nick} :End of /MOTD command."));
     let mut cap = CapState {
@@ -552,7 +552,9 @@ async fn register(
                 Some(n) if !n.is_empty() && !n.contains([' ', ',', '*', '?', '!', '@', ':']) => {
                     reg.nick = Some(n.to_string())
                 }
-                _ => send(format!(":{host} 432 {nick} * :Erroneous nickname")),
+                // ERR_NONICKNAMEGIVEN / ERR_ERRONEUSNICKNAME, as the IRC documentation gives them.
+                None | Some("") => send(format!(":{host} 431 {nick} :No nickname given")),
+                Some(n) => send(format!(":{host} 432 {nick} {n} :Erroneous nickname")),
             },
             "USER" => reg.user = msg.param(0).map(str::to_string),
             "BOUNCER" => {

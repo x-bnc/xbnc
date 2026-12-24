@@ -2,7 +2,7 @@
 
 # Networks
 
-*Part of the xBNC 1.1.10 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.11 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 ### Settings of a network
 
@@ -47,7 +47,7 @@ Networks with the **X** service often have neither SASL nor TLS. Turn on [Servic
 ```text
 *** Your host is now y2k.users.example.org
 * y2k has joined #xbnc
-<*status> xBNC v1.1.10 - https://xbnc.org
+<*status> xBNC v1.1.11 - https://xbnc.org
 ```
 
 - With [Invite and unban](MODULES.md#mod-invite), if you cannot join one of your channels, xBNC asks X for `INVITE` or `UNBAN`.

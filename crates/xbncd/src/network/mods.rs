@@ -796,10 +796,7 @@ impl NetActor {
         msg: &Message,
         rows: Vec<(String, String)>,
     ) -> Option<i64> {
-        let ts = msg
-            .tag("time")
-            .and_then(parse_server_time)
-            .unwrap_or_else(db::now_ms);
+        let ts = super::message_ts(msg);
         let sender = msg.prefix.clone().unwrap_or_default();
         let mut last = None;
         for (chan, text) in rows {
@@ -915,7 +912,7 @@ impl NetActor {
     }
 
     pub(super) fn motd_lines(&self) -> Vec<String> {
-        let host = self.host();
+        let host = self.server_name();
         let nick = self.current_nick();
         if self.mods.block_motd || self.rt.motd.is_empty() {
             let why = if self.mods.block_motd {

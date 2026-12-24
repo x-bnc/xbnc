@@ -2,6 +2,31 @@
 
 Traducción al español de [CHANGELOG.md](CHANGELOG.md). Las versiones anteriores a la 1.0.0 fueron de desarrollo y no se publicaron; su historial está en `CHANGELOG.md` (en inglés).
 
+## [1.1.11] - 2026-12-24
+
+Los clientes IRC y sus scripts ven la red como si estuvieran conectados a ella directamente: la bienvenida de la propia red, con el nombre y la versión reales del servidor, tal como la describe la documentación moderna de IRC (modern.ircdocs.horse).
+
+### Corregido
+
+- **Los clientes recibían la bienvenida de xBNC en lugar de la de la red** (001 a 004): el nombre del servidor era la dirección de xBNC y la versión era la de xBNC, así que los scripts que leen el servidor (`$server` en mIRC) o comprueban su software (por ejemplo `ircu2.*` o `snircd`) no funcionaban. Ahora un cliente que se conecta recibe el 001 a 004 de la propia red, su ISUPPORT, su recuento de usuarios (LUSERS) y su MOTD, todo con el nombre real del servidor, y después un aviso de `*status` con el nombre y la versión de xBNC. Antes de que la red se conecte por primera vez, se envía la bienvenida de xBNC como antes.
+- **Tus modos de usuario** (por ejemplo `+ix`) se envían al conectarse un cliente (RPL_UMODEIS 221) y siguen cada cambio.
+- **Quién puso el tema y cuándo** (RPL_TOPICWHOTIME 333) se envía con el tema al conectarse un cliente.
+- **La lista de usuarios mantiene el tipo de canal** (`=` público, `@` secreto, `*` privado) en lugar de enviar siempre `=`.
+- **Los clientes con `userhost-in-names`** reciben ahora `nick!usuario@host` en la lista de usuarios al conectarse, como xBNC ya anunciaba, en lugar de solo el nick.
+- **Tras una reconexión con otro nick** (porque el tuyo estaba ocupado), los clientes que seguían conectados reciben el nick nuevo con `NICK`; seguían usando el anterior.
+- **TAGMSG** (avisos de «escribiendo» y reacciones, que mIRC envía con message-tags) llega a la red con sus etiquetas, y los otros clientes del usuario lo ven. En redes sin message-tags se descarta sin avisar: antes se enviaba sin sus etiquetas y el servidor respondía `421 TAGMSG Unknown command`. Los clientes sin message-tags ya no reciben TAGMSG.
+- **Mensajes de canal perdidos en servidores que dan segundos enteros** (ircu, el servidor de Undernet): un mensaje llegado en el mismo segundo que algo que escribiste en ese canal se daba por leído y no se reproducía. Los mensajes recibidos en ese segundo guardan ahora la hora en que llegaron.
+- **Los errores de nick al entrar** siguen la documentación de IRC: `431` si no se da nick y `432` con el nick rechazado.
+- **Los parámetros de la red (005)** no se repiten cuando xBNC responde uno él mismo (`CHATHISTORY`, `MSGREFTYPES`, `BOUNCER_NETID`).
+
+Todo con pruebas de regresión que fallan con la 1.1.10.
+
+### Probado con clientes y servidores IRC reales
+
+- **Clientes:** irssi, WeeChat, EPIC5 (la familia de BitchX) y HexChat a través de xBNC, y exactamente lo que envía mIRC (`testenv/clients/run.py`): entrada, canales con su tema y sus usuarios, mensajes en los dos sentidos y ninguna respuesta de error. El CI los ejecuta en las ramas de versión.
+- **Servidores:** un cliente de xBNC recibe la misma bienvenida que un cliente directo del servidor (`tests/real_ircd.rs`). El CI ejecuta ahora las pruebas con servidores reales también contra ircu (el servidor de Undernet, sin CAP), Hybrid y ngIRCd, además de Ergo, InspIRCd, UnrealIRCd, Solanum y miniircd.
+- **Documentado** en inglés y español: la compatibilidad con los clientes IRC y qué hace xBNC con cada capacidad IRCv3 (wiki, *Cómo funciona*).
+
 ## [1.1.10] - 2026-12-23
 
 «Actualizar ahora» del panel ya funciona al actualizar desde la 1.1.8 o la 1.1.9 en Ubuntu, Debian y cualquier otro sistema, y un refuerzo de seguridad tras revisar uno por uno los 106 avisos abiertos del análisis de código de GitHub (CodeQL). Ninguno era una clave expuesta ni un fallo aprovechable contra un xBNC instalado; las mejoras reales están abajo, y el resto se cerraron en GitHub como falsos positivos, cada uno con su motivo escrito.

@@ -1,6 +1,6 @@
 # Testing
 
-*Part of the xBNC 1.1.10 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.11 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Test environment](#test-environment)
 - [Test report](#test-report)
@@ -35,7 +35,7 @@ xbncd locales check locales/*.json                       # language files
 python3 ../xbnc-wiki/build.py --app .                   # the wiki (a separate project)
 ```
 
-They cover the protocol, the units, the API against a real bouncer, IRC end to end, every `*status` command, the switch to a backup server, the trusted certificate with a real TLS handshake, a language added as a file, modules and plugins against a simulated IRC server, the panel, SSO and real IRC servers in CI (Ergo, InspIRCd, UnrealIRCd, Solanum and miniircd). *Fuzzing* (`fuzz/`) runs every week. `testenv/ui/language_check.py` checks in a real browser that every way of changing the language works.
+They cover the protocol, the units, the API against a real bouncer, IRC end to end, every `*status` command, the switch to a backup server, the trusted certificate with a real TLS handshake, a language added as a file, modules and plugins against a simulated IRC server, the panel, SSO, real IRC servers in CI (Ergo, InspIRCd, UnrealIRCd, Solanum, ircu, Hybrid, ngIRCd and miniircd) and real IRC clients (irssi, WeeChat, EPIC5, HexChat and what mIRC sends). *Fuzzing* (`fuzz/`) runs every week. `testenv/ui/language_check.py` checks in a real browser that every way of changing the language works.
 
 ### Tests on real networks
 
@@ -46,9 +46,9 @@ The test plan per network, module and plugin is in `testenv/real/PLAN.md`. See [
 | Set | Where | What it covers |
 | --- | --- | --- |
 | Protocol (16) | `crates/xbnc-proto` | Parser and serialiser, tag escaping, prefixes, casemapping, ISUPPORT, CTCP. |
-| Units of the service (200) | `crates/xbncd/src` | Configuration, Argon2id, encryption and key permissions, database and migrations (SQLite and PostgreSQL, and upgrading an old schema), history and search, cursors, sessions, backups, login, brute-force limiter, log masking, codec, CAP, roles, settings, TOTP (RFC 6238 vectors), metrics, tokens, cookies, origin, IP behind a proxy, OpenAPI coverage, HTTP→HTTPS redirect, module catalogue and validation, globs, mentions, aliases, logs, client and trusted certificates (with a real TLS handshake), FiSH, time zones, languages (every key used exists, Spanish complete, files checked and loaded), plugins (permissions, limits, fuzzing regressions), DCC, HTTP client, release signatures, the update helper and connection limits, which names a TLS certificate is valid for, and the panel address shown after installing, and the texts of the installer (complete in English and Spanish, checked in any language file, and every key the scripts use exists). |
+| Units of the service (202) | `crates/xbncd/src` | Configuration, Argon2id, encryption and key permissions, database and migrations (SQLite and PostgreSQL, and upgrading an old schema), history and search, cursors, sessions, backups, login, brute-force limiter, log masking, codec, CAP, roles, settings, TOTP (RFC 6238 vectors), metrics, tokens, cookies, origin, IP behind a proxy, OpenAPI coverage, HTTP→HTTPS redirect, module catalogue and validation, globs, mentions, aliases, logs, client and trusted certificates (with a real TLS handshake), FiSH, time zones, languages (every key used exists, Spanish complete, files checked and loaded), plugins (permissions, limits, fuzzing regressions), DCC, HTTP client, release signatures, the update helper and connection limits, which names a TLS certificate is valid for, and the panel address shown after installing, and the texts of the installer (complete in English and Spanish, checked in any language file, and every key the scripts use exists). |
 | API (18) | `tests/api.rs` | First run with a one-time code, login, sessions, CSRF, origin, headers, brute force, networks, channels, history, export, isolation between users, roles, live settings, 2FA, panel, OpenAPI, modules, certificates, notes, language, tokens, metrics, alerts, import and plugins. |
-| End to end (16) | `tests/e2e.rs` | The whole bouncer against a simulated IRC server (scenarios below). |
+| End to end (23) | `tests/e2e.rs` | The whole bouncer against a simulated IRC server (scenarios below). |
 | Modules (19 + 13) | `tests/modules.rs`, `tests/modules_v1.rs` | Each module against the simulated server: away and summary, keep nick, replies to the device that asked, events, CTCP, sticky channels, aliases, auto op, rejoin after a kick, watch words, MOTD and logs; and the modules of 1.0: IRCv3 extras only for clients that asked, services login (X with the hidden host and Login on Connect), invite, ignore and remove colours, FiSH in both directions and DH1080, detached channels, flooding channels, autocycle, Latin-1 and scheduled tasks. |
 | `*status` commands (13) | `tests/status_commands.rs` | Grouped help, other bouncers' command names, backup servers (added, jumped to, promoted and automatic switch), trusted fingerprints, bind hosts, disabled and ordered channels, buffers, MOTD and broadcast, permissions, networks from IRC and a language added as a file. |
 | Plugins (2 + 5 + 7) | `tests/plugins.rs`, `tests/plugins_v1.rs`, `tests/official_plugins.rs` | Plugins answering on the network and to the user, and each official plugin: seen, trivia, greet, factoids, karma, quotes, games, badwords, web access only to approved sites, reminders, tell, polls, channel stats, anti-flood, dice and autoresponder. |
@@ -57,7 +57,7 @@ The test plan per network, module and plugin is in `testenv/real/PLAN.md`. See [
 | SSO (4) | `tests/sso.rs` | Passkeys, OpenID Connect and LDAP. |
 | Command line (2) | `tests/cli.rs` | `xbncd info` run as a real process: the panel at the address given at installation, and no error when its output goes into `head`. |
 | PostgreSQL (3) | `tests/postgres.rs` | Moving an SQLite database to PostgreSQL (with `XBNC_TEST_POSTGRES`). |
-| Real IRC server (1) | `tests/real_ircd.rs` | A real xBNC against a real IRC server (see below). |
+| Real IRC server (2) | `tests/real_ircd.rs` | A real xBNC against a real IRC server (see below). |
 | Rust SDK (3) | `sdk/rust` | Events and answers of the SDK. |
 
 ### End-to-end scenarios
@@ -87,7 +87,18 @@ The test plan per network, module and plugin is in `testenv/real/PLAN.md`. See [
 XBNC_IRCD=127.0.0.1:6667 cargo test -p xbncd --test real_ircd -- --ignored
 ```
 
-CI runs it against Ergo, InspIRCd, UnrealIRCd, Solanum and miniircd (`testenv/ci/start-ircd.sh` builds or installs each one with a minimal configuration).
+It also checks that a client of xBNC gets the same greeting as a direct client of that server (server name, version, modes and every ISUPPORT token), and that `TAGMSG` never comes back as `421`. CI runs it against Ergo, InspIRCd, UnrealIRCd, Solanum, ircu (the Undernet server, with no CAP), Hybrid, ngIRCd and miniircd (`testenv/ci/start-ircd.sh` builds or installs each one with a minimal configuration).
+
+### Real IRC clients
+
+`testenv/clients/run.py` runs irssi, WeeChat, EPIC5 and HexChat (without a screen) through xBNC to a real IRC server, and sends what mIRC sends. A helper user connected directly to the server talks with each client. It checks the server's own greeting, the channel with its topic and users, messages in both directions, the lag check, and that xBNC causes no error reply:
+
+```sh
+python3 testenv/clients/run.py target/debug/xbncd 6667            # all
+python3 testenv/clients/run.py target/debug/xbncd 6667 irssi mirc # some
+```
+
+It needs irssi, weechat-headless, epic5, hexchat, xvfb and tmux. On release branches CI runs it against Ergo and InspIRCd.
 
 ### Fuzzing
 
@@ -154,7 +165,7 @@ In *Your account → Test report → Download report* (or `GET /api/v1/diagnosti
 | Field | Contents |
 | --- | --- |
 | `report`, `format` | xbnc-diagnostics, format version 1. |
-| `version`, `brand` | xBNC version and “xBNC v1.1.10 - https://xbnc.org”. |
+| `version`, `brand` | xBNC version and “xBNC v1.1.11 - https://xbnc.org”. |
 | `os`, `arch`, `database` | System, architecture and database (sqlite or postgresql). |
 | `started_at`, `generated_at` | When xBNC started and when the report was generated. |
 | `timezone`, `language` | Your time zone and language. |
@@ -166,7 +177,7 @@ In *Your account → Test report → Download report* (or `GET /api/v1/diagnosti
 
 ## Tested on real networks
 
-Before being declared stable, version 1.1.10 went through the whole real-network test plan (`testenv/real/PLAN.md`) on real networks with NickServ, X, Q and without services: the installer on x86\_64 and on ARM (Raspberry Pi) with real systemd; TLS and SASL (PLAIN and EXTERNAL with a client certificate); login with the services; invite and unban; the modules and the official plugins, including the ones with web access; FiSH against real clients; DCC; the importer. What came up was fixed before publishing it.
+Before being declared stable, version 1.1.11 went through the whole real-network test plan (`testenv/real/PLAN.md`) on real networks with NickServ, X, Q and without services: the installer on x86\_64 and on ARM (Raspberry Pi) with real systemd; TLS and SASL (PLAIN and EXTERNAL with a client certificate); login with the services; invite and unban; the modules and the official plugins, including the ones with web access; FiSH against real clients; DCC; the importer. What came up was fixed before publishing it.
 
 ### Reporting a problem
 

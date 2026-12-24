@@ -1,6 +1,6 @@
 # Installation and first steps
 
-*Part of the xBNC 1.1.10 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.11 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [Installation](#install)
 - [Step-by-step guide for beginners](#beginner-guide)
@@ -34,7 +34,7 @@ cd xbnc
 sudo ./scripts/install.sh
 ```
 
-That is all. When the clone is exactly a published version (for example `git clone --branch v1.1.10 …`, or `main` right after a release) and has no local changes, the installer downloads the ready-made program of that version from GitHub Releases, checked against its `SHA256SUMS`, and nothing is compiled. Otherwise it builds it on your server: it installs the build tools and Rust, compiles xBNC (several minutes; more on a small VPS) and installs it. If you have never set up a server, follow the [step-by-step guide](#beginner-guide).
+That is all. When the clone is exactly a published version (for example `git clone --branch v1.1.11 …`, or `main` right after a release) and has no local changes, the installer downloads the ready-made program of that version from GitHub Releases, checked against its `SHA256SUMS`, and nothing is compiled. Otherwise it builds it on your server: it installs the build tools and Rust, compiles xBNC (several minutes; more on a small VPS) and installs it. If you have never set up a server, follow the [step-by-step guide](#beginner-guide).
 
 <a id="install-zip"></a>
 
@@ -43,7 +43,7 @@ That is all. When the clone is exactly a published version (for example `git clo
 Each stable version published on [GitHub Releases](https://github.com/x-bnc/xbnc/releases) has a `.zip`, and GitHub builds from the version's tag the ready-made program for 64-bit PCs and servers (x86\_64, the usual on a VPS) and for 64-bit ARM (aarch64: Raspberry Pi 3, 4, 5 and Zero 2 with the 64-bit system, ARM VPS). The .zip brings those programs in `bin/`, with their checksums in `bin/SHA256SUMS`: the installer uses the one for your machine after checking it. It works on any distribution from 2019 on (glibc 2.28 or later), and nothing has to be compiled:
 
 ```sh
-unzip xbnc-1.1.10.zip && cd xbnc
+unzip xbnc-1.1.11.zip && cd xbnc
 sudo ./scripts/install.sh
 ```
 
@@ -53,7 +53,7 @@ To check that a download comes from the xBNC repository, compare it with the rel
 
 ```sh
 sha256sum -c SHA256SUMS --ignore-missing
-gh attestation verify xbnc-1.1.10.zip --repo x-bnc/xbnc
+gh attestation verify xbnc-1.1.11.zip --repo x-bnc/xbnc
 ```
 
 ### The installer's questions

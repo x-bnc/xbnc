@@ -1,6 +1,6 @@
 # Pruebas
 
-*Parte de la documentación de xBNC 1.1.10. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.11. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Entorno de pruebas](#test-environment)
 - [Informe para pruebas](#test-report)
@@ -35,7 +35,7 @@ xbncd locales check locales/*.json                       # ficheros de idioma
 python3 ../xbnc-wiki/build.py --app .                   # la wiki (proyecto aparte)
 ```
 
-Incluyen el protocolo, las unidades, la API contra un bouncer real, IRC de extremo a extremo, todos los comandos de `*status`, el cambio a un servidor de reserva, el certificado de confianza con un saludo TLS real, un idioma añadido como fichero, módulos y plugins contra un servidor IRC simulado, el panel, SSO y servidores IRC reales en el CI (Ergo, InspIRCd, UnrealIRCd, Solanum y miniircd). El *fuzzing* (`fuzz/`) se ejecuta cada semana. `testenv/ui/language_check.py` comprueba en un navegador real que todas las formas de cambiar el idioma funcionan.
+Incluyen el protocolo, las unidades, la API contra un bouncer real, IRC de extremo a extremo, todos los comandos de `*status`, el cambio a un servidor de reserva, el certificado de confianza con un saludo TLS real, un idioma añadido como fichero, módulos y plugins contra un servidor IRC simulado, el panel, SSO, servidores IRC reales en el CI (Ergo, InspIRCd, UnrealIRCd, Solanum, ircu, Hybrid, ngIRCd y miniircd) y clientes IRC reales (irssi, WeeChat, EPIC5, HexChat y lo que envía mIRC). El *fuzzing* (`fuzz/`) se ejecuta cada semana. `testenv/ui/language_check.py` comprueba en un navegador real que todas las formas de cambiar el idioma funcionan.
 
 ### Pruebas en redes reales
 
@@ -46,9 +46,9 @@ El plan de pruebas por red, módulo y plugin está en `testenv/real/PLAN.md`. Ve
 | Conjunto | Dónde | Qué cubre |
 | --- | --- | --- |
 | Protocolo (16) | `crates/xbnc-proto` | Parser y serializador, escapado de tags, prefijos, *casemapping*, ISUPPORT, CTCP. |
-| Unitarios del servicio (200) | `crates/xbncd/src` | Configuración, Argon2id, cifrado y permisos de la clave, base de datos y migraciones (SQLite y PostgreSQL, y actualización de un esquema antiguo), historial y búsqueda, cursores, sesiones, copias, login, limitador de fuerza bruta, enmascarado de logs, codec, CAP, roles, ajustes, TOTP (vectores del RFC 6238), métricas, tokens, cookies, origen, IP tras un proxy, cobertura de OpenAPI, redirección HTTP→HTTPS, catálogo y validación de módulos, globs, menciones, alias, registros, certificados de cliente y de confianza (con un *handshake* TLS real), FiSH, zonas horarias, idiomas (todas las claves usadas existen, español completo, ficheros comprobados y cargados), plugins (permisos, límites, regresiones del *fuzzing*), DCC, cliente HTTP, firmas de versiones, el ayudante de actualización y límites de conexiones, para qué nombres es válido un certificado TLS, y la dirección del panel que se muestra al instalar, y los textos del instalador (completos en inglés y en español, comprobados en cualquier fichero de idioma, y que existe cada clave que usan los scripts). |
+| Unitarios del servicio (202) | `crates/xbncd/src` | Configuración, Argon2id, cifrado y permisos de la clave, base de datos y migraciones (SQLite y PostgreSQL, y actualización de un esquema antiguo), historial y búsqueda, cursores, sesiones, copias, login, limitador de fuerza bruta, enmascarado de logs, codec, CAP, roles, ajustes, TOTP (vectores del RFC 6238), métricas, tokens, cookies, origen, IP tras un proxy, cobertura de OpenAPI, redirección HTTP→HTTPS, catálogo y validación de módulos, globs, menciones, alias, registros, certificados de cliente y de confianza (con un *handshake* TLS real), FiSH, zonas horarias, idiomas (todas las claves usadas existen, español completo, ficheros comprobados y cargados), plugins (permisos, límites, regresiones del *fuzzing*), DCC, cliente HTTP, firmas de versiones, el ayudante de actualización y límites de conexiones, para qué nombres es válido un certificado TLS, y la dirección del panel que se muestra al instalar, y los textos del instalador (completos en inglés y en español, comprobados en cualquier fichero de idioma, y que existe cada clave que usan los scripts). |
 | API (18) | `tests/api.rs` | Primera instalación con código de un solo uso, login, sesiones, CSRF, origen, cabeceras, fuerza bruta, redes, canales, historial, exportación, aislamiento entre usuarios, roles, ajustes en caliente, 2FA, panel, OpenAPI, módulos, certificados, notas, idioma, tokens, métricas, alertas, importación y plugins. |
-| Extremo a extremo (16) | `tests/e2e.rs` | El bouncer completo contra un servidor IRC simulado (escenarios abajo). |
+| Extremo a extremo (23) | `tests/e2e.rs` | El bouncer completo contra un servidor IRC simulado (escenarios abajo). |
 | Módulos (19 + 13) | `tests/modules.rs`, `tests/modules_v1.rs` | Cada módulo contra el servidor simulado: ausente y resumen, recuperar nick, respuestas al dispositivo que pregunta, eventos, CTCP, canales fijos, alias, op automático, volver tras un kick, vigilar palabras, MOTD y registros; y los módulos de la 1.0: extras IRCv3 solo para los clientes que los piden, login en servicios (X con la IP oculta y Login on Connect), invitación, ignorar y quitar colores, FiSH en los dos sentidos y DH1080, canales desacoplados, canales inundados, recuperar op, Latin-1 y tareas programadas. |
 | Comandos `*status` (13) | `tests/status_commands.rs` | Ayuda agrupada, nombres de comandos de otros bouncers, servidores de reserva (añadir, saltar, promover y cambio automático), huellas de confianza, direcciones de salida, canales desactivados y ordenados, búferes, MOTD y avisos a todos, permisos, redes desde IRC y un idioma añadido como fichero. |
 | Plugins (2 + 5 + 7) | `tests/plugins.rs`, `tests/plugins_v1.rs`, `tests/official_plugins.rs` | Plugins respondiendo en la red y al usuario, y cada plugin oficial: seen, trivia, greet, factoids, karma, quotes, games, badwords, acceso web solo a sitios aprobados, recordatorios, tell, encuestas, estadísticas, antiflood, dados y respuestas automáticas. |
@@ -57,7 +57,7 @@ El plan de pruebas por red, módulo y plugin está en `testenv/real/PLAN.md`. Ve
 | SSO (4) | `tests/sso.rs` | Passkeys, OpenID Connect y LDAP. |
 | Línea de comandos (2) | `tests/cli.rs` | `xbncd info` ejecutado como un proceso real: el panel en la dirección dada al instalar, y ningún error cuando su salida va a `head`. |
 | PostgreSQL (3) | `tests/postgres.rs` | Paso de una base de datos SQLite a PostgreSQL (con `XBNC_TEST_POSTGRES`). |
-| Servidor IRC real (1) | `tests/real_ircd.rs` | Un xBNC real contra un servidor IRC real (ver abajo). |
+| Servidor IRC real (2) | `tests/real_ircd.rs` | Un xBNC real contra un servidor IRC real (ver abajo). |
 | SDK de Rust (3) | `sdk/rust` | Eventos y respuestas del SDK. |
 
 ### Escenarios de extremo a extremo
@@ -87,7 +87,18 @@ El plan de pruebas por red, módulo y plugin está en `testenv/real/PLAN.md`. Ve
 XBNC_IRCD=127.0.0.1:6667 cargo test -p xbncd --test real_ircd -- --ignored
 ```
 
-El CI lo ejecuta contra Ergo, InspIRCd, UnrealIRCd, Solanum y miniircd (`testenv/ci/start-ircd.sh` compila o instala cada uno con una configuración mínima).
+También comprueba que un cliente de xBNC recibe la misma bienvenida que un cliente directo de ese servidor (nombre, versión, modos y todos los parámetros ISUPPORT), y que `TAGMSG` nunca vuelve como `421`. El CI lo ejecuta contra Ergo, InspIRCd, UnrealIRCd, Solanum, ircu (el servidor de Undernet, sin CAP), Hybrid, ngIRCd y miniircd (`testenv/ci/start-ircd.sh` compila o instala cada uno con una configuración mínima).
+
+### Clientes IRC reales
+
+`testenv/clients/run.py` ejecuta irssi, WeeChat, EPIC5 y HexChat (sin pantalla) a través de xBNC contra un servidor IRC real, y envía lo que envía mIRC. Un usuario de ayuda conectado directamente al servidor habla con cada cliente. Comprueba la bienvenida del propio servidor, el canal con su tema y sus usuarios, los mensajes en los dos sentidos, la medida del lag y que xBNC no provoca ninguna respuesta de error:
+
+```sh
+python3 testenv/clients/run.py target/debug/xbncd 6667            # todos
+python3 testenv/clients/run.py target/debug/xbncd 6667 irssi mirc # algunos
+```
+
+Necesita irssi, weechat-headless, epic5, hexchat, xvfb y tmux. En las ramas de versión, el CI lo ejecuta contra Ergo e InspIRCd.
 
 ### Fuzzing
 
@@ -154,7 +165,7 @@ En *Tu cuenta → Informe para pruebas → Descargar informe* (o `GET /api/v1/di
 | Campo | Contenido |
 | --- | --- |
 | `report`, `format` | xbnc-diagnostics, versión 1 del formato. |
-| `version`, `brand` | Versión de xBNC y «xBNC v1.1.10 - https://xbnc.org». |
+| `version`, `brand` | Versión de xBNC y «xBNC v1.1.11 - https://xbnc.org». |
 | `os`, `arch`, `database` | Sistema, arquitectura y base de datos (sqlite o postgresql). |
 | `started_at`, `generated_at` | Cuándo arrancó xBNC y cuándo se generó el informe. |
 | `timezone`, `language` | Tu zona horaria e idioma. |
@@ -166,7 +177,7 @@ En *Tu cuenta → Informe para pruebas → Descargar informe* (o `GET /api/v1/di
 
 ## Probado en redes reales
 
-Antes de declararla estable, la versión 1.1.10 pasó todo el plan de pruebas en redes reales (`testenv/real/PLAN.md`) en redes reales con NickServ, X, Q y sin servicios: el instalador en x86\_64 y en ARM (Raspberry Pi) con systemd real; TLS y SASL (PLAIN y EXTERNAL con certificado de cliente); el login con los servicios; invitación y desbaneo; los módulos y los plugins oficiales, también los que usan la web; FiSH con clientes reales; DCC; el importador. Lo que salió se corrigió antes de publicarla.
+Antes de declararla estable, la versión 1.1.11 pasó todo el plan de pruebas en redes reales (`testenv/real/PLAN.md`) en redes reales con NickServ, X, Q y sin servicios: el instalador en x86\_64 y en ARM (Raspberry Pi) con systemd real; TLS y SASL (PLAIN y EXTERNAL con certificado de cliente); el login con los servicios; invitación y desbaneo; los módulos y los plugins oficiales, también los que usan la web; FiSH con clientes reales; DCC; el importador. Lo que salió se corrigió antes de publicarla.
 
 ### Avisar de un problema
 
