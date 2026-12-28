@@ -2,7 +2,7 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
-## [1.1.12] - 2026-12-25
+## [1.1.12] - 2026-12-28
 
 A full review of 1.1.11 against the IRC and IRCv3 documentation. No security problem was found; these are the IRC details it found, each with a regression test that fails with 1.1.11.
 
