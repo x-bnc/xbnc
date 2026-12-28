@@ -2,6 +2,25 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [1.1.12] - 2026-12-25
+
+A full review of 1.1.11 against the IRC and IRCv3 documentation. No security problem was found; these are the IRC details it found, each with a regression test that fails with 1.1.11.
+
+### Fixed
+
+- **A message to several targets** (`/msg #a,#b hello`) reached the network well, but the user's other devices, the history and the read marker showed it as one conversation called "#a,#b". Each target is now its own conversation. With encryption on, each target is sent separately with its own key.
+- **Read markers** (`draft/read-marker`, used by Goguma and gamja): each channel's marker now comes after its JOIN and before the end of the user list, as the specification requires, also when joining a channel and with `*` when there is none. `MARKREAD *` and lists of targets are refused.
+- **Client-only tags** (such as `+draft/reply`, a reply to a message) now reach the network with PRIVMSG and NOTICE when it supports `message-tags`, as the specification requires. More than 4094 bytes of tags is refused with `417`, never cut.
+- **Capability replies after logging in** (`CAP LIST`, `CAP REQ`…) carry the nick instead of `*`.
+- **SASL again after logging in** answers `907` (already logged in) instead of `904`.
+- **The channel type** (secret `@`, private `*`) follows `MODE +s`/`+p` for devices that connect later.
+- **A device that connects while the network is reconnecting** no longer makes another device miss the new nick.
+- **C plugin SDK:** very long numbers (`u_atoi`, `xbnc_int`, `u_num_round`) stop at the largest value instead of overflowing, and durations over ten years are refused. Found by fuzzing the SDK helpers with sanitizers. The official plugins behave the same.
+
+### Tests
+
+- CI runs InspIRCd with its own configuration: the Docker image limits connections from one address, which the tests make several of. The tests against real servers run one at a time, and a refused connection shows the server's reason.
+
 ## [1.1.11] - 2026-12-24
 
 IRC clients and their scripts see the network as if they were connected to it directly: the network's own welcome, with the real server name and version, as the modern IRC documentation (modern.ircdocs.horse) describes it.

@@ -1,6 +1,6 @@
 # Proyecto
 
-*Parte de la documentación de xBNC 1.1.11. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.12. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Novedades](#changelog)
 - [Hoja de ruta](#roadmap)
@@ -13,30 +13,24 @@
 
 ## Novedades
 
-xBNC 1.1.11, publicada el 24 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.12, publicada el 25 de diciembre de 2026. Estas son las notas de esta versión, las mismas que en la versión de GitHub. El historial completo está en [CHANGELOG.es.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.es.md), y cada versión con su descarga en [Releases](https://github.com/x-bnc/xbnc/releases).
 
-Los clientes IRC y sus scripts ven la red como si estuvieran conectados a ella directamente: la bienvenida de la propia red, con el nombre y la versión reales del servidor, tal como la describe la documentación moderna de IRC (modern.ircdocs.horse).
+Una revisión completa de la 1.1.11 frente a la documentación de IRC e IRCv3. No se encontró ningún problema de seguridad; estos son los detalles de IRC que encontró, cada uno con una prueba de regresión que falla con la 1.1.11.
 
 ### Corregido
 
-- **Los clientes recibían la bienvenida de xBNC en lugar de la de la red** (001 a 004): el nombre del servidor era la dirección de xBNC y la versión era la de xBNC, así que los scripts que leen el servidor (`$server` en mIRC) o comprueban su software (por ejemplo `ircu2.*` o `snircd`) no funcionaban. Ahora un cliente que se conecta recibe el 001 a 004 de la propia red, su ISUPPORT, su recuento de usuarios (LUSERS) y su MOTD, todo con el nombre real del servidor, y después un aviso de `*status` con el nombre y la versión de xBNC. Antes de que la red se conecte por primera vez, se envía la bienvenida de xBNC como antes.
-- **Tus modos de usuario** (por ejemplo `+ix`) se envían al conectarse un cliente (RPL\_UMODEIS 221) y siguen cada cambio.
-- **Quién puso el tema y cuándo** (RPL\_TOPICWHOTIME 333) se envía con el tema al conectarse un cliente.
-- **La lista de usuarios mantiene el tipo de canal** (`=` público, `@` secreto, `*` privado) en lugar de enviar siempre `=`.
-- **Los clientes con `userhost-in-names`** reciben ahora `nick!usuario@host` en la lista de usuarios al conectarse, como xBNC ya anunciaba, en lugar de solo el nick.
-- **Tras una reconexión con otro nick** (porque el tuyo estaba ocupado), los clientes que seguían conectados reciben el nick nuevo con `NICK`; seguían usando el anterior.
-- **TAGMSG** (avisos de «escribiendo» y reacciones, que mIRC envía con message-tags) llega a la red con sus etiquetas, y los otros clientes del usuario lo ven. En redes sin message-tags se descarta sin avisar: antes se enviaba sin sus etiquetas y el servidor respondía `421 TAGMSG Unknown command`. Los clientes sin message-tags ya no reciben TAGMSG.
-- **Mensajes de canal perdidos en servidores que dan segundos enteros** (ircu, el servidor de Undernet): un mensaje llegado en el mismo segundo que algo que escribiste en ese canal se daba por leído y no se reproducía. Los mensajes recibidos en ese segundo guardan ahora la hora en que llegaron.
-- **Los errores de nick al entrar** siguen la documentación de IRC: `431` si no se da nick y `432` con el nick rechazado.
-- **Los parámetros de la red (005)** no se repiten cuando xBNC responde uno él mismo (`CHATHISTORY`, `MSGREFTYPES`, `BOUNCER_NETID`).
+- **Un mensaje a varios destinos** (`/msg #a,#b hola`) llegaba bien a la red, pero en los otros dispositivos del usuario, en el historial y en la marca de leído aparecía como una conversación llamada «#a,#b». Ahora cada destino es su propia conversación. Con el cifrado activado, cada destino se envía por separado con su propia clave.
+- **Marcas de leído** (`draft/read-marker`, las usan Goguma y gamja): la marca de cada canal llega ahora después de su JOIN y antes del final de la lista de usuarios, como exige la especificación, también al entrar en un canal y con `` cuando no hay ninguna. Se rechazan `MARKREAD ` y las listas de destinos.
+- **Las etiquetas de cliente** (como `+draft/reply`, la respuesta a un mensaje) llegan ahora a la red con PRIVMSG y NOTICE si admite `message-tags`, como exige la especificación. Más de 4094 bytes de etiquetas se rechazan con `417`, nunca se recortan.
+- **Las respuestas de capacidades tras entrar** (`CAP LIST`, `CAP REQ`…) llevan el nick en lugar de `*`.
+- **Repetir SASL tras entrar** responde `907` (ya has entrado) en lugar de `904`.
+- **El tipo de canal** (secreto `@`, privado `*`) sigue `MODE +s`/`+p` para los dispositivos que se conectan después.
+- **Un dispositivo que se conecta mientras la red se reconecta** ya no hace que otro dispositivo no se entere del nick nuevo.
+- **SDK de plugins en C:** los números muy largos (`u_atoi`, `xbnc_int`, `u_num_round`) se quedan en el valor máximo en lugar de desbordarse, y se rechazan las duraciones de más de diez años. Encontrado con fuzzing de las funciones del SDK con sanitizers. Los plugins oficiales funcionan igual.
 
-Todo con pruebas de regresión que fallan con la 1.1.10.
+### Pruebas
 
-### Probado con clientes y servidores IRC reales
-
-- **Clientes:** irssi, WeeChat, EPIC5 (la familia de BitchX) y HexChat a través de xBNC, y exactamente lo que envía mIRC (`testenv/clients/run.py`): entrada, canales con su tema y sus usuarios, mensajes en los dos sentidos y ninguna respuesta de error. El CI los ejecuta en las ramas de versión.
-- **Servidores:** un cliente de xBNC recibe la misma bienvenida que un cliente directo del servidor (`tests/real_ircd.rs`). El CI ejecuta ahora las pruebas con servidores reales también contra ircu (el servidor de Undernet, sin CAP), Hybrid y ngIRCd, además de Ergo, InspIRCd, UnrealIRCd, Solanum y miniircd.
-- **Documentado** en inglés y español: la compatibilidad con los clientes IRC y qué hace xBNC con cada capacidad IRCv3 (wiki, *Cómo funciona*).
+- El CI ejecuta InspIRCd con su propia configuración: la imagen de Docker limita las conexiones desde una misma dirección, y las pruebas abren varias. Las pruebas con servidores reales se ejecutan una detrás de otra, y una conexión rechazada muestra el motivo que da el servidor.
 
 <a id="roadmap"></a>
 

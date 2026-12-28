@@ -116,6 +116,16 @@ struct Session {
     caps: ClientCaps,
 }
 
+/// The most tag data a client may send (message-tags).
+const MAX_CLIENT_TAG_DATA: usize = 4094;
+
+/// Bytes of tag data of a raw line (after `@`, up to the first space).
+fn tag_data_len(line: &str) -> usize {
+    line.strip_prefix('@')
+        .map(|r| r.split(' ').next().unwrap_or("").len())
+        .unwrap_or(0)
+}
+
 fn cap_list(version: u32, external: bool) -> String {
     let mut v: Vec<String> = crate::network::CLIENT_CAPS
         .iter()
@@ -327,7 +337,6 @@ pub async fn serve(
     }
 
     let mut writer_done = false;
-    let nick_hint = "*".to_string();
     let mut cap = CapState {
         caps,
         ..Default::default()
@@ -358,6 +367,17 @@ pub async fn serve(
             }
             None => break,
         };
+        // message-tags: more than 4094 bytes of tag data is refused with
+        // ERR_INPUTTOOLONG, never truncated.
+        if tag_data_len(&line) > MAX_CLIENT_TAG_DATA {
+            if let Some(t) = own.upgrade() {
+                let _ = t.try_send(format!(
+                    ":{host} 417 {} :Input line was too long",
+                    net.current_nick()
+                ));
+            }
+            continue;
+        }
         let Ok(msg) = Message::parse(&line) else {
             continue;
         };
@@ -375,7 +395,9 @@ pub async fn serve(
             "QUIT" => break,
             "CAP" => {
                 if let Some(t) = own.upgrade() {
-                    let changed = handle_cap(&host, &nick_hint, &msg, &mut cap, true, &t);
+                    // Registered: replies carry the nick (capability-negotiation).
+                    let nick = net.current_nick();
+                    let changed = handle_cap(&host, &nick, &msg, &mut cap, true, &t);
                     if changed && net.tx.send(NetCmd::UpdateCaps(id, cap.caps)).await.is_err() {
                         break;
                     }
@@ -605,7 +627,13 @@ async fn sasl_step(
         let _ = tx.try_send(l);
     };
     let arg = msg.param(0).unwrap_or("");
-    if !reg.cap.sasl || reg.sasl_ok.is_some() {
+    if reg.sasl_ok.is_some() {
+        send(format!(
+            ":{host} 907 {nick} :You have already authenticated using SASL"
+        ));
+        return None;
+    }
+    if !reg.cap.sasl {
         send(format!(":{host} 904 {nick} :SASL authentication failed"));
         return None;
     }

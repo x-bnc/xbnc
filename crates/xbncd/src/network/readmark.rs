@@ -26,20 +26,47 @@ impl NetActor {
         self.read_markers.get(&self.fold(target)).map(|m| m.1)
     }
 
-    fn markread_line(&self, target: &str, ts: Option<i64>) -> String {
+    pub(super) fn markread_line(&self, target: &str, ts: Option<i64>) -> String {
         let value = ts.map_or("*".to_string(), |t| {
             format!("timestamp={}", crate::util::format_server_time(t))
         });
         format!(":{} MARKREAD {} {}", self.host(), target, value)
     }
 
-    /// MARKREAD lines for a client that just attached.
+    /// MARKREAD lines for a client that just attached, for the targets that
+    /// are not joined channels (those come with their JOIN).
     pub(super) fn marker_lines(&self) -> Vec<String> {
-        let mut v: Vec<&(String, i64)> = self.read_markers.values().collect();
+        let mut v: Vec<&(String, i64)> = self
+            .read_markers
+            .iter()
+            .filter(|(cf, _)| !self.channels.contains_key(*cf))
+            .map(|(_, m)| m)
+            .collect();
         v.sort_by(|a, b| a.0.cmp(&b.0));
         v.into_iter()
             .map(|(t, ts)| self.markread_line(t, Some(*ts)))
             .collect()
+    }
+
+    /// After we join a channel: its marker to the clients with read markers,
+    /// before the RPL_ENDOFNAMES that follows the JOIN.
+    pub(super) async fn send_join_marker(&mut self, chan: &str) {
+        // A hidden (detached) channel's JOIN did not reach the clients.
+        if !self.clients.iter().any(|c| c.h.caps.read_marker) || self.is_hidden(chan) {
+            return;
+        }
+        self.ensure_markers().await;
+        let ts = self.read_markers.get(&self.fold(chan)).map(|m| m.1);
+        let line = self.markread_line(chan, ts);
+        let ids: Vec<ClientId> = self
+            .clients
+            .iter()
+            .filter(|c| c.h.caps.read_marker)
+            .map(|c| c.h.id)
+            .collect();
+        for id in ids {
+            self.send_to(id, line.clone());
+        }
     }
 
     /// Moves the marker of `target` to `ts` if it is newer and tells every
@@ -85,6 +112,16 @@ impl NetActor {
             return;
         };
         let target = target.to_string();
+        // One buffer: a channel or a nick, not "*" or a list of targets.
+        if target == "*" || target.contains(',') {
+            let line = format!(
+                ":{} FAIL MARKREAD INVALID_PARAMS {} :Invalid target",
+                self.host(),
+                target
+            );
+            self.send_to(id, line);
+            return;
+        }
         self.ensure_markers().await;
         if let Some(v) = msg.param(1) {
             let ts = v

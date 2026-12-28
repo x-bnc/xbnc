@@ -32,6 +32,8 @@ pub struct FakeIrcd {
     pub taken: Arc<std::sync::Mutex<Vec<String>>>,
     /// The next connections do not offer message-tags (as older servers).
     pub no_tags: Arc<std::sync::atomic::AtomicBool>,
+    /// The next connections wait 1.5 s before RPL_WELCOME.
+    pub slow_welcome: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl FakeIrcd {
@@ -47,6 +49,8 @@ impl FakeIrcd {
         let in_use = taken.clone();
         let no_tags = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let plain = no_tags.clone();
+        let slow_welcome = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let slow = slow_welcome.clone();
         tokio::spawn(async move {
             loop {
                 let Ok((sock, peer)) = listener.accept().await else {
@@ -59,6 +63,7 @@ impl FakeIrcd {
                     inj_rx.clone(),
                     in_use.clone(),
                     plain.load(std::sync::atomic::Ordering::SeqCst),
+                    slow.load(std::sync::atomic::Ordering::SeqCst),
                 )
                 .await;
             }
@@ -71,6 +76,7 @@ impl FakeIrcd {
             peers,
             taken,
             no_tags,
+            slow_welcome,
         }
     }
 
@@ -103,6 +109,7 @@ async fn serve_fake(
     inject: Arc<Mutex<mpsc::UnboundedReceiver<String>>>,
     taken: Arc<std::sync::Mutex<Vec<String>>>,
     no_tags: bool,
+    slow_welcome: bool,
 ) {
     let (r, mut w) = sock.into_split();
     let mut reader = BufReader::new(r);
@@ -162,6 +169,9 @@ async fn serve_fake(
                 }
                 if !registered && !nick.is_empty() && user && !cap_open {
                     registered = true;
+                    if slow_welcome {
+                        tokio::time::sleep(Duration::from_millis(1500)).await;
+                    }
                     out.push(format!(":fake 001 {nick} :Welcome to FakeNet {nick}"));
                     out.push(format!(":fake 002 {nick} :Your host is fake, running version fakeircd-2.10.12"));
                     out.push(format!(":fake 003 {nick} :This server was created Mon Jan 1 2024"));

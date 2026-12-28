@@ -113,8 +113,6 @@ jobs:
         include:
           - ircd: ergo
             image: ghcr.io/ergochat/ergo:stable
-          - ircd: inspircd
-            image: inspircd/inspircd-docker:latest
     services:
       ircd:
         image: ${{ matrix.image }}
@@ -126,24 +124,25 @@ jobs:
       - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
       - name: Wait for the server
         run: for _ in $(seq 30); do nc -z 127.0.0.1 6667 && break; sleep 2; done
-      - run: cargo test -p xbncd --test real_ircd -- --ignored --nocapture
+      - run: cargo test -p xbncd --test real_ircd -- --ignored --nocapture --test-threads=1
         env:
           XBNC_IRCD: 127.0.0.1:6667
 
   real-ircd-built:
     name: Against a real IRC server (${{ matrix.ircd }})
-    runs-on: ubuntu-latest
+    # InspIRCd: the Ubuntu 24.04 package (InspIRCd 3) that the tests use.
+    runs-on: ${{ matrix.ircd == 'inspircd' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        ircd: [unrealircd, solanum, ircu, hybrid, ngircd]
+        ircd: [inspircd, unrealircd, solanum, ircu, hybrid, ngircd]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
       - run: sudo apt-get update >/dev/null
       - run: ./testenv/ci/start-ircd.sh ${{ matrix.ircd }}
-      - run: cargo test -p xbncd --test real_ircd -- --ignored --nocapture
+      - run: cargo test -p xbncd --test real_ircd -- --ignored --nocapture --test-threads=1
         env:
           XBNC_IRCD: 127.0.0.1:6667
 
@@ -155,32 +154,34 @@ jobs:
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
       - run: pip install miniircd && (miniircd --ports 6667 --listen 127.0.0.1 &) && sleep 2
-      - run: cargo test -p xbncd --test real_ircd -- --ignored --nocapture
+      - run: cargo test -p xbncd --test real_ircd -- --ignored --nocapture --test-threads=1
         env:
           XBNC_IRCD: 127.0.0.1:6667
 
   clients:
     name: Real IRC clients (${{ matrix.ircd }})
     if: startsWith(github.ref, 'refs/heads/release/') || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    # The clients and InspIRCd 3 as packaged in Ubuntu 24.04, where the
+    # tests were made.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - ircd: ergo
-            image: ghcr.io/ergochat/ergo:stable
-          - ircd: inspircd
-            image: inspircd/inspircd-docker:latest
-    services:
-      ircd:
-        image: ${{ matrix.image }}
-        ports:
-          - 6667:6667
+        ircd: [ergo, inspircd]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
       - run: sudo apt-get update >/dev/null && sudo apt-get install -y irssi weechat-headless epic5 hexchat xvfb tmux >/dev/null
+      # Ergo from its image; InspIRCd with our configuration (the Docker
+      # image throttles connections, which the tests make several of).
+      - name: Start the server
+        run: |
+          if [ "${{ matrix.ircd }}" = ergo ]; then
+            docker run -d --name ircd -p 6667:6667 ghcr.io/ergochat/ergo:stable
+          else
+            ./testenv/ci/start-ircd.sh inspircd
+          fi
       - run: cargo build --locked -p xbncd
       - name: Wait for the server
         run: for _ in $(seq 30); do nc -z 127.0.0.1 6667 && break; sleep 2; done

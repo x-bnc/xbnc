@@ -363,6 +363,16 @@ pub struct NetHandle {
     pub user_id: i64,
     pub name: String,
     pub tx: mpsc::Sender<NetCmd>,
+    /// Our nick on the network, for replies the client session writes
+    /// itself (CAP after registration).
+    pub nick: Arc<std::sync::Mutex<String>>,
+}
+
+impl NetHandle {
+    /// Our current nick on the network.
+    pub fn current_nick(&self) -> String {
+        self.nick.lock().map(|n| n.clone()).unwrap_or_default()
+    }
 }
 
 struct Client {
@@ -370,6 +380,8 @@ struct Client {
     /// Highest message id delivered to this client.
     last_id: i64,
     connected_at: i64,
+    /// The nick this client was last told about (welcome or NICK).
+    told_nick: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -398,6 +410,9 @@ struct Chan {
     kind: char,
     members: HashMap<String, Member>,
     names_done: bool,
+    /// We just joined: the read marker goes to clients before the first
+    /// RPL_ENDOFNAMES (draft/read-marker).
+    marker_due: bool,
 }
 
 impl Chan {
@@ -409,6 +424,7 @@ impl Chan {
             kind: '=',
             members: HashMap::new(),
             names_done: false,
+            marker_due: false,
         }
     }
 }
@@ -447,13 +463,13 @@ pub struct NetActor {
     /// To post results of background work back to this actor.
     self_tx: mpsc::WeakSender<NetCmd>,
     clients: Vec<Client>,
+    /// Shared with the handle: the nick after registration and changes.
+    shared_nick: Arc<std::sync::Mutex<String>>,
     reader: Option<Reader>,
     writer: Option<mpsc::Sender<String>>,
     phase: Phase,
     nick: String,
     own_prefix: Option<String>,
-    /// The nick attached clients were last told about (welcome or NICK).
-    told_nick: String,
     server: ServerInfo,
     isupport: Isupport,
     channels: HashMap<String, Chan>,
@@ -517,6 +533,7 @@ pub fn spawn(
         user_id: net.user_id,
         name: net.name.clone(),
         tx,
+        nick: Arc::new(std::sync::Mutex::new(net.nick.clone())),
     };
     let now = Instant::now();
     let actor = NetActor {
@@ -525,13 +542,13 @@ pub fn spawn(
         net,
         owner,
         self_tx: handle.tx.downgrade(),
+        shared_nick: handle.nick.clone(),
         rx,
         clients: Vec::new(),
         reader: None,
         writer: None,
         phase: Phase::Disconnected,
         own_prefix: None,
-        told_nick: String::new(),
         server: ServerInfo::default(),
         isupport: Isupport::default(),
         channels: HashMap::new(),
@@ -1033,6 +1050,13 @@ impl NetActor {
 
     fn host(&self) -> &str {
         &self.ctx.config.hostname
+    }
+
+    /// Shares the nick with the client sessions (CAP replies).
+    fn publish_nick(&self) {
+        if let Ok(mut n) = self.shared_nick.lock() {
+            n.clone_from(&self.nick);
+        }
     }
 
     /// The source of numerics replayed to clients: the IRC server we are
@@ -1817,17 +1841,21 @@ impl NetActor {
     async fn on_welcome(&mut self, msg: &Message) {
         if let Some(n) = msg.param(0) {
             self.nick = n.to_string();
+            self.publish_nick();
         }
         // After a reconnection the network may give another nick (ours was
-        // taken): clients still attached must use the one in RPL_WELCOME.
-        if !self.told_nick.is_empty() && self.told_nick != self.nick && !self.clients.is_empty() {
-            let line = format!(":{} NICK {}", self.told_nick, self.nick);
-            let ids: Vec<ClientId> = self.clients.iter().map(|c| c.h.id).collect();
-            for id in ids {
-                self.send_to(id, line.clone());
-            }
+        // taken): each client still attached must use the one in
+        // RPL_WELCOME, whatever it was told before.
+        let nick = self.nick.clone();
+        let stale: Vec<(ClientId, String)> = self
+            .clients
+            .iter_mut()
+            .filter(|c| c.told_nick != nick)
+            .map(|c| (c.h.id, std::mem::replace(&mut c.told_nick, nick.clone())))
+            .collect();
+        for (id, old) in stale {
+            self.send_to(id, format!(":{old} NICK {nick}"));
         }
-        self.told_nick = self.nick.clone();
         self.phase = Phase::Connected;
         self.ctx.events.send(crate::events::Event::NetworksChanged {
             user_id: self.net.user_id,
@@ -2163,7 +2191,9 @@ impl NetActor {
                 self.on_nick(&msg);
                 if was_me {
                     if let Some(new) = msg.param(0) {
-                        self.told_nick = new.to_string();
+                        for c in &mut self.clients {
+                            c.told_nick = new.to_string();
+                        }
                     }
                     self.rt.keepnick_attempt = false;
                 } else {
@@ -2271,6 +2301,13 @@ impl NetActor {
             "366" => {
                 if let Some(c) = msg.param(1) {
                     let cf = self.fold(c);
+                    if self
+                        .channels
+                        .get_mut(&cf)
+                        .is_some_and(|ch| std::mem::take(&mut ch.marker_due))
+                    {
+                        self.send_join_marker(c).await;
+                    }
                     let mut members = None;
                     if let Some(ch) = self.channels.get_mut(&cf) {
                         ch.names_done = true;
@@ -2357,7 +2394,9 @@ impl NetActor {
         let cf = self.fold(chan);
         if self.is_me(nick) {
             self.own_prefix = msg.prefix.clone();
-            self.channels.insert(cf.clone(), Chan::new(chan));
+            let mut ch = Chan::new(chan);
+            ch.marker_due = true;
+            self.channels.insert(cf.clone(), ch);
             let nid = self.net.id;
             let name = chan.to_string();
             if let Err(e) = self
@@ -2447,6 +2486,7 @@ impl NetActor {
         let (old, new) = (old.to_string(), new.to_string());
         if self.is_me(&old) {
             self.nick = new.clone();
+            self.publish_nick();
             if let Some(p) = &self.own_prefix {
                 let rest = p.find('!').map(|i| p[i..].to_string()).unwrap_or_default();
                 self.own_prefix = Some(format!("{new}{rest}"));
@@ -2479,6 +2519,15 @@ impl NetActor {
             match m {
                 '+' => adding = true,
                 '-' => adding = false,
+                // The channel type of RPL_NAMREPLY: secret (@), private (*).
+                's' | 'p' if isupport.symbol_for_mode(m).is_none() => {
+                    let sym = if m == 's' { '@' } else { '*' };
+                    if adding {
+                        ch.kind = sym;
+                    } else if ch.kind == sym {
+                        ch.kind = '=';
+                    }
+                }
                 _ => {
                     let arg = if isupport.mode_takes_param(m, adding) {
                         args.next()
@@ -3066,6 +3115,12 @@ impl NetActor {
                     ch.kind, ch.name
                 ));
             }
+            // draft/read-marker: the channel's marker after JOIN, before
+            // RPL_ENDOFNAMES ("*" when there is none).
+            if caps.read_marker {
+                let ts = self.read_markers.get(&self.fold(&ch.name)).map(|m| m.1);
+                lines.push(self.markread_line(&ch.name, ts));
+            }
             lines.push(format!(
                 ":{host} 366 {nick} {} :End of /NAMES list.",
                 ch.name
@@ -3114,14 +3169,14 @@ impl NetActor {
     async fn on_attach(&mut self, h: ClientHandle) {
         info!(user = %self.owner, network = %self.net.name, client = %h.name, "client attached");
         let caps = h.caps;
-        self.told_nick = self.current_nick();
+        let told_nick = self.current_nick();
         let mut lines = self.welcome_lines(&caps);
         // IRC clients only: the panel chat (no socket address) shows it already.
         if h.peer_addr.is_some() {
             lines.push(self.status_line("NOTICE", BRAND));
         }
-        lines.extend(self.channel_lines(&caps));
         self.ensure_markers().await;
+        lines.extend(self.channel_lines(&caps));
         if caps.read_marker {
             lines.extend(self.marker_lines());
         }
@@ -3198,6 +3253,7 @@ impl NetActor {
             h,
             last_id: max_id,
             connected_at: db::now_ms(),
+            told_nick,
         });
         self.away_on_attach(id);
         for line in self.ctx.server_motd() {
@@ -3290,65 +3346,103 @@ impl NetActor {
                     Some(t) if self.mods.crypt.is_some() => (t.to_string(), true),
                     _ => (text, false),
                 };
-                match self.crypt_outgoing(&target, &text).filter(|_| !plain) {
-                    Some(parts) => {
-                        for p in parts {
-                            self.send(Message::new(msg.command.clone(), vec![target.clone(), p]));
+                // Client-only tags (+draft/reply...) go with the message, as
+                // message-tags requires, when the network has message-tags.
+                let client_tags: Vec<(String, Option<String>)> = msg
+                    .tags
+                    .iter()
+                    .filter(|(k, _)| k.starts_with('+'))
+                    .cloned()
+                    .collect();
+                let up_tags = if self.caps_acked.contains("message-tags") {
+                    client_tags.clone()
+                } else {
+                    Vec::new()
+                };
+                let outgoing = |cmd: &str, t: &str, body: String| {
+                    let mut m = Message::new(cmd.to_string(), vec![t.to_string(), body]);
+                    m.tags = up_tags.clone();
+                    m
+                };
+                // With encryption on, several targets go one by one: each
+                // one with its own key, never in clear to a protected one.
+                let sends: Vec<String> = if self.mods.crypt.is_some() && !plain {
+                    target
+                        .split(',')
+                        .filter(|t| !t.is_empty())
+                        .map(str::to_string)
+                        .collect()
+                } else {
+                    vec![target.clone()]
+                };
+                for t in &sends {
+                    match self.crypt_outgoing(t, &text).filter(|_| !plain) {
+                        Some(parts) => {
+                            for p in parts {
+                                self.send(outgoing(&msg.command, t, p));
+                            }
                         }
+                        None => self.send(outgoing(&msg.command, t, text.clone())),
                     }
-                    None => self.send(Message::new(
-                        msg.command.clone(),
-                        vec![target.clone(), text.clone()],
-                    )),
                 }
                 let ctcp = ctcp_command(&text);
                 let storable = match ctcp {
                     None => true,
                     Some(c) => c.eq_ignore_ascii_case("ACTION") && msg.command == "PRIVMSG",
                 };
-                let mut echo =
-                    Message::new(msg.command.clone(), vec![target.clone(), text.clone()])
-                        .with_prefix(self.self_prefix());
-                let ts = db::now_ms();
-                echo.set_tag("time", Some(format_server_time(ts)));
-                let mut new_id = None;
-                if storable {
-                    let conv = self.isupport.strip_statusmsg(&target).to_string();
-                    let nm = NewMessage {
-                        network_id: self.net.id,
-                        target_cf: self.fold(&conv),
-                        target: conv,
-                        ts,
-                        sender: self.self_prefix(),
-                        command: msg.command.clone(),
-                        text: text.clone(),
-                        outgoing: true,
-                        mention: false,
-                    };
-                    if let Some(i) = self.record(nm).await {
-                        echo.set_tag("msgid", Some(format!("x{i}")));
-                        new_id = Some(i);
+                // "PRIVMSG #a,#b :text" reaches both: each one is its own
+                // conversation for the history, the echo and the read marker.
+                let targets: Vec<String> = target
+                    .split(',')
+                    .filter(|t| !t.is_empty())
+                    .map(str::to_string)
+                    .collect();
+                for target in targets {
+                    let mut echo =
+                        Message::new(msg.command.clone(), vec![target.clone(), text.clone()])
+                            .with_prefix(self.self_prefix());
+                    echo.tags = client_tags.clone();
+                    let ts = db::now_ms();
+                    echo.set_tag("time", Some(format_server_time(ts)));
+                    let mut new_id = None;
+                    if storable {
+                        let conv = self.isupport.strip_statusmsg(&target).to_string();
+                        let nm = NewMessage {
+                            network_id: self.net.id,
+                            target_cf: self.fold(&conv),
+                            target: conv,
+                            ts,
+                            sender: self.self_prefix(),
+                            command: msg.command.clone(),
+                            text: text.clone(),
+                            outgoing: true,
+                            mention: false,
+                        };
+                        if let Some(i) = self.record(nm).await {
+                            echo.set_tag("msgid", Some(format!("x{i}")));
+                            new_id = Some(i);
+                        }
                     }
-                }
-                // Other clients of this user see what was sent from this one.
-                self.broadcast_except(&echo, new_id, Some(id));
-                if let Some(c) = self.clients.iter_mut().find(|c| c.h.id == id) {
-                    if let Some(i) = new_id {
-                        c.last_id = c.last_id.max(i);
+                    // Other clients of this user see what was sent from this one.
+                    self.broadcast_except(&echo, new_id, Some(id));
+                    if let Some(c) = self.clients.iter_mut().find(|c| c.h.id == id) {
+                        if let Some(i) = new_id {
+                            c.last_id = c.last_id.max(i);
+                        }
                     }
-                }
-                if caps.echo_message {
-                    self.send_to(id, render_for(&echo, &caps));
-                }
-                if storable {
-                    let conv = self.isupport.strip_statusmsg(&target).to_string();
-                    let me = self.self_prefix();
-                    // Writing in a conversation means it has been read.
-                    if msg.command == "PRIVMSG" {
-                        self.mark_read(&conv, db::now_ms()).await;
+                    if caps.echo_message {
+                        self.send_to(id, render_for(&echo, &caps));
                     }
-                    self.plugin_message(&msg.command, &conv, &me, &text, true)
-                        .await;
+                    if storable {
+                        let conv = self.isupport.strip_statusmsg(&target).to_string();
+                        let me = self.self_prefix();
+                        // Writing in a conversation means it has been read.
+                        if msg.command == "PRIVMSG" {
+                            self.mark_read(&conv, db::now_ms()).await;
+                        }
+                        self.plugin_message(&msg.command, &conv, &me, &text, true)
+                            .await;
+                    }
                 }
             }
             "JOIN" => {

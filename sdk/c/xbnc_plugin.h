@@ -20,6 +20,7 @@
 
 typedef unsigned int xbnc_u32;
 typedef long long xbnc_i64;
+#define XBNC_I64_MAX 9223372036854775807LL
 
 #define XBNC_EXPORT(name) __attribute__((export_name(name)))
 #define XBNC_IMPORT(name) __attribute__((import_module("xbnc"), import_name(name)))
@@ -185,7 +186,10 @@ static xbnc_i64 xbnc_int(xbnc_span v, xbnc_i64 fallback) {
     xbnc_u32 i = 0; int neg = 0; xbnc_i64 r = 0;
     if (v.p[0] == '-') { neg = 1; i = 1; }
     if (i >= v.n || v.p[i] < '0' || v.p[i] > '9') return fallback;
-    for (; i < v.n && v.p[i] >= '0' && v.p[i] <= '9'; i++) r = r * 10 + (v.p[i] - '0');
+    for (; i < v.n && v.p[i] >= '0' && v.p[i] <= '9'; i++) {
+        int d = v.p[i] - '0';
+        r = r > (XBNC_I64_MAX - d) / 10 ? XBNC_I64_MAX : r * 10 + d; /* no overflow */
+    }
     return neg ? -r : r;
 }
 

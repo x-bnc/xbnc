@@ -42,6 +42,7 @@ async fn direct_greeting(
         .unwrap()
         .next()
         .unwrap();
+    let mut why = String::from("closed");
     for _ in 0..6 {
         let mut c = Client::connect(addr).await;
         c.send(&format!("NICK {nick}")).await;
@@ -53,11 +54,15 @@ async fn direct_greeting(
             let l = tokio::time::timeout_at(deadline, c.lines.next_line())
                 .await
                 .expect("registration timed out");
-            let Ok(Some(l)) = l else { break };
+            let Ok(Some(l)) = l else {
+                why = "connection closed".into();
+                break;
+            };
             if let Some(rest) = l.strip_prefix("PING ") {
                 c.send(&format!("PONG {rest}")).await;
             }
             if l.starts_with("ERROR") {
+                why = l;
                 break;
             }
             let done = until.iter().any(|u| l.contains(u));
@@ -68,7 +73,7 @@ async fn direct_greeting(
         }
         tokio::time::sleep(Duration::from_secs(5)).await;
     }
-    panic!("the server did not accept a direct connection");
+    panic!("the server did not accept a direct connection: {why}");
 }
 
 async fn start_bouncer(
@@ -239,10 +244,14 @@ async fn clients_see_the_network_as_if_connected_directly() {
     let addr = running.local_addrs[0];
     tokio::time::sleep(Duration::from_secs(3)).await;
 
-    // What a direct client gets.
-    let mut bob = direct(&host, port, &bob_nick).await;
-    let (_c, direct_lines) =
+    // What a direct client gets. Servers limit connections per address
+    // (InspIRCd allows 3 by default), so this one closes before bob comes.
+    let (mut yc, direct_lines) =
         direct_greeting(&host, port, &format!("yc{s}"), &[" 376 ", " 422 "]).await;
+    yc.send("QUIT").await;
+    drop(yc);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let mut bob = direct(&host, port, &bob_nick).await;
     let pick = |lines: &[String], n: &str| {
         lines
             .iter()

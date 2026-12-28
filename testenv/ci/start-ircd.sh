@@ -2,7 +2,7 @@
 # Builds or installs an IRC server and starts it on 127.0.0.1:6667 for the
 # real-IRCd tests (tests/real_ircd.rs). Used by the CI; works on Ubuntu.
 #
-#   testenv/ci/start-ircd.sh unrealircd|solanum|ircu|hybrid|ngircd
+#   testenv/ci/start-ircd.sh unrealircd|solanum|ircu|hybrid|ngircd|inspircd
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 case "${1:-}" in
@@ -47,7 +47,7 @@ case "${1:-}" in
         mkdir -p "$HOME/ircu/run"
         cp "$HERE/ircu.conf" "$HOME/ircu/run/ircd.conf"
         echo "ircu test server" > "$HOME/ircu/run/ircd.motd"
-        "$HOME/ircu/bin/ircd" -d "$HOME/ircu/run" -f "$HOME/ircu/run/ircd.conf"
+        "$HOME/ircu/bin/ircd" -d "$HOME/ircu/run" -f "$HOME/ircu/run/ircd.conf" >/dev/null 2>&1
         ;;
     hybrid)
         # The packaged server starts on install; it only needs its connection
@@ -63,8 +63,28 @@ case "${1:-}" in
         sudo install -m 0644 "$HERE/ngircd.conf" /etc/ngircd/ngircd.conf
         sudo systemctl start ngircd
         ;;
+    inspircd)
+        # The packaged InspIRCd 3 (Ubuntu 24.04) as a service, with our
+        # configuration: the Docker image throttles connections, which the
+        # tests make several of. Its AppArmor profile only allows files in
+        # /etc/inspircd, so the configuration goes there.
+        sudo apt-get install -y inspircd >/dev/null
+        /usr/sbin/inspircd --version || true
+        sudo install -m 0644 "$HERE/inspircd.conf" /etc/inspircd/inspircd.conf
+        echo "InspIRCd test server" | sudo tee /etc/inspircd/motd.txt >/dev/null
+        sudo systemctl restart inspircd
+        for _ in $(seq 30); do
+            ss -ltn | grep -q '127.0.0.1:6667 ' && break
+            sleep 1
+        done
+        if ! ss -ltn | grep -q '127.0.0.1:6667 '; then
+            echo "InspIRCd did not start:" >&2
+            sudo journalctl -u inspircd --no-pager -n 60 >&2 || true
+            exit 1
+        fi
+        ;;
     *)
-        echo "usage: $0 unrealircd|solanum|ircu|hybrid|ngircd" >&2
+        echo "usage: $0 unrealircd|solanum|ircu|hybrid|ngircd|inspircd" >&2
         exit 2 ;;
 esac
 for _ in $(seq 60); do

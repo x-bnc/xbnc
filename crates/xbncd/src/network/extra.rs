@@ -695,6 +695,7 @@ impl NetActor {
             })
             .await
             .unwrap_or_default();
+        self.ensure_markers().await;
         let ids: Vec<ClientId> = self.clients.iter().map(|c| c.h.id).collect();
         for id in ids {
             let Some(caps) = self.clients.iter().find(|c| c.h.id == id).map(|c| c.h.caps) else {

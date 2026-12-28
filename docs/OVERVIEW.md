@@ -1,6 +1,6 @@
 # What xBNC is
 
-*Part of the xBNC 1.1.11 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.12 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [What xBNC is](#intro)
 - [How it works](#how-it-works)
@@ -42,7 +42,7 @@ You install it on a server of your own (a VPS, a Raspberry Pi, a computer at hom
 - **Security:** [RBL / DNSBL blocklists](USERS_AND_SECURITY.md#security), blocking of password attacks by address (IPv6 by /64) and by account, sign-in with IRC client certificates, Argon2id, encrypted credentials, CSRF, CSP, an unprivileged service, sandboxed plugins and continuous *fuzzing*.
 - **Updates:** releases built by GitHub with checksums, a signature and a provenance attestation, a notice when a new version is out and updating with one click from the panel.
 
-> **Version 1.1.11, stable.** Every version is tested on real networks before it is published. What was tested and how to report a problem: [Tested on real networks](TESTING.md#beta).
+> **Version 1.1.12, stable.** Every version is tested on real networks before it is published. What was tested and how to report a problem: [Tested on real networks](TESTING.md#beta).
 
 <a id="how-it-works"></a>
 
@@ -94,13 +94,13 @@ Other clients (Textual, KVIrc, Konversation, Quassel, Goguma, The Lounge…) are
 | Capability | What xBNC does |
 | --- | --- |
 | `server-time` | The time of each message, also in the playback. Without it, played-back messages start with the date and time in brackets. |
-| `message-tags` | Tags of the messages. `TAGMSG` (typing, reactions) reaches the network with its tags when the network has `message-tags`, and the user's other clients see it; on networks without it, it is dropped quietly. Clients without `message-tags` never get `TAGMSG`. |
+| `message-tags` | Tags of the messages. Client-only tags (such as `+draft/reply`) reach the network with `PRIVMSG`, `NOTICE` and `TAGMSG` (typing, reactions) when the network has `message-tags`, and the user's other clients see them; on networks without it, a `TAGMSG` is dropped quietly. More than 4094 bytes of tags is refused with `417`. Clients without `message-tags` never get `TAGMSG`. |
 | `echo-message` | The client gets back what it sent, with the time and the message id. |
 | `batch`, `draft/chathistory`, `draft/event-playback` | The history comes in batches on request, from xBNC's own history. |
 | `multi-prefix`, `userhost-in-names` | All the prefixes and `nick!user@host` in the user list; without them, only the highest prefix and the nick. |
 | `extended-join`, `away-notify`, `account-notify`, `account-tag`, `chghost`, `invite-notify`, `setname` | Only for clients that asked for each one; the others get the classic messages. |
 | `sasl` | Login with SASL PLAIN, or with a client certificate (EXTERNAL) when the client presents one, instead of the server password. |
-| `draft/read-marker` | Read markers shared between the user's devices. |
+| `draft/read-marker` | Read markers shared between the user's devices; each channel's marker comes with its JOIN. |
 | `soju.im/bouncer-networks` | Clients that list and choose networks themselves (Goguma, gamja). |
 
 Tested with the servers Ergo, InspIRCd, UnrealIRCd, Solanum, ircu (Undernet, with no CAP), Hybrid, ngIRCd and miniircd (see [Test environment](TESTING.md#test-environment)).

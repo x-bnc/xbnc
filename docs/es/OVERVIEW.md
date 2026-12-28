@@ -1,6 +1,6 @@
 # Qué es xBNC
 
-*Parte de la documentación de xBNC 1.1.11. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
+*Parte de la documentación de xBNC 1.1.12. El mismo contenido, con buscador, está publicado como la wiki de xBNC, una web aparte. Estos ficheros se generan a partir de la wiki; para cambiarlos, cambia la wiki.*
 
 - [Qué es xBNC](#intro)
 - [Cómo funciona](#how-it-works)
@@ -42,7 +42,7 @@ Se instala en un servidor propio (un VPS, una Raspberry Pi, un ordenador de casa
 - **Seguridad:** [listas de bloqueo RBL / DNSBL](USERS_AND_SECURITY.md#security), bloqueo de ataques de contraseña por dirección (IPv6 por /64) y por cuenta, entrada con certificados de cliente IRC, Argon2id, credenciales cifradas, CSRF, CSP, servicio sin privilegios, plugins aislados y *fuzzing* continuo.
 - **Actualizaciones:** versiones construidas por GitHub con sumas, firma y atestación de procedencia, aviso cuando sale una versión nueva y actualizar con un clic desde el panel.
 
-> **Versión 1.1.11, estable.** Cada versión se prueba en redes reales antes de publicarla. Qué se ha probado y cómo avisar de un problema: [Probado en redes reales](TESTING.md#beta).
+> **Versión 1.1.12, estable.** Cada versión se prueba en redes reales antes de publicarla. Qué se ha probado y cómo avisar de un problema: [Probado en redes reales](TESTING.md#beta).
 
 <a id="how-it-works"></a>
 
@@ -94,13 +94,13 @@ Los demás clientes (Textual, KVIrc, Konversation, Quassel, Goguma, The Lounge�
 | Capacidad | Qué hace xBNC |
 | --- | --- |
 | `server-time` | La hora de cada mensaje, también en la reproducción. Sin ella, los mensajes reproducidos llevan delante la fecha y la hora entre corchetes. |
-| `message-tags` | Las etiquetas de los mensajes. `TAGMSG` («escribiendo», reacciones) llega a la red con sus etiquetas si la red tiene `message-tags`, y los otros clientes del usuario lo ven; en redes sin ella se descarta sin avisar. Los clientes sin `message-tags` nunca reciben `TAGMSG`. |
+| `message-tags` | Las etiquetas de los mensajes. Las etiquetas de cliente (como `+draft/reply`) llegan a la red con `PRIVMSG`, `NOTICE` y `TAGMSG` («escribiendo», reacciones) si la red tiene `message-tags`, y los otros clientes del usuario las ven; en redes sin ella, un `TAGMSG` se descarta sin avisar. Más de 4094 bytes de etiquetas se rechazan con `417`. Los clientes sin `message-tags` nunca reciben `TAGMSG`. |
 | `echo-message` | El cliente recibe de vuelta lo que envió, con la hora y el identificador del mensaje. |
 | `batch`, `draft/chathistory`, `draft/event-playback` | El historial llega por lotes cuando se pide, desde el historial de xBNC. |
 | `multi-prefix`, `userhost-in-names` | Todos los prefijos y `nick!usuario@host` en la lista de usuarios; sin ellas, solo el prefijo más alto y el nick. |
 | `extended-join`, `away-notify`, `account-notify`, `account-tag`, `chghost`, `invite-notify`, `setname` | Solo para los clientes que pidieron cada una; los demás reciben los mensajes clásicos. |
 | `sasl` | Entrada con SASL PLAIN, o con un certificado de cliente (EXTERNAL) cuando el cliente presenta uno, en lugar de la contraseña de servidor. |
-| `draft/read-marker` | Marcas de leído compartidas entre los dispositivos del usuario. |
+| `draft/read-marker` | Marcas de leído compartidas entre los dispositivos del usuario; la de cada canal llega con su JOIN. |
 | `soju.im/bouncer-networks` | Clientes que listan y eligen las redes ellos mismos (Goguma, gamja). |
 
 Probado con los servidores Ergo, InspIRCd, UnrealIRCd, Solanum, ircu (Undernet, sin CAP), Hybrid, ngIRCd y miniircd (ver [Entorno de pruebas](TESTING.md#test-environment)).

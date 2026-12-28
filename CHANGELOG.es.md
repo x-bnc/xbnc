@@ -2,6 +2,25 @@
 
 Traducción al español de [CHANGELOG.md](CHANGELOG.md). Las versiones anteriores a la 1.0.0 fueron de desarrollo y no se publicaron; su historial está en `CHANGELOG.md` (en inglés).
 
+## [1.1.12] - 2026-12-25
+
+Una revisión completa de la 1.1.11 frente a la documentación de IRC e IRCv3. No se encontró ningún problema de seguridad; estos son los detalles de IRC que encontró, cada uno con una prueba de regresión que falla con la 1.1.11.
+
+### Corregido
+
+- **Un mensaje a varios destinos** (`/msg #a,#b hola`) llegaba bien a la red, pero en los otros dispositivos del usuario, en el historial y en la marca de leído aparecía como una conversación llamada «#a,#b». Ahora cada destino es su propia conversación. Con el cifrado activado, cada destino se envía por separado con su propia clave.
+- **Marcas de leído** (`draft/read-marker`, las usan Goguma y gamja): la marca de cada canal llega ahora después de su JOIN y antes del final de la lista de usuarios, como exige la especificación, también al entrar en un canal y con `*` cuando no hay ninguna. Se rechazan `MARKREAD *` y las listas de destinos.
+- **Las etiquetas de cliente** (como `+draft/reply`, la respuesta a un mensaje) llegan ahora a la red con PRIVMSG y NOTICE si admite `message-tags`, como exige la especificación. Más de 4094 bytes de etiquetas se rechazan con `417`, nunca se recortan.
+- **Las respuestas de capacidades tras entrar** (`CAP LIST`, `CAP REQ`…) llevan el nick en lugar de `*`.
+- **Repetir SASL tras entrar** responde `907` (ya has entrado) en lugar de `904`.
+- **El tipo de canal** (secreto `@`, privado `*`) sigue `MODE +s`/`+p` para los dispositivos que se conectan después.
+- **Un dispositivo que se conecta mientras la red se reconecta** ya no hace que otro dispositivo no se entere del nick nuevo.
+- **SDK de plugins en C:** los números muy largos (`u_atoi`, `xbnc_int`, `u_num_round`) se quedan en el valor máximo en lugar de desbordarse, y se rechazan las duraciones de más de diez años. Encontrado con fuzzing de las funciones del SDK con sanitizers. Los plugins oficiales funcionan igual.
+
+### Pruebas
+
+- El CI ejecuta InspIRCd con su propia configuración: la imagen de Docker limita las conexiones desde una misma dirección, y las pruebas abren varias. Las pruebas con servidores reales se ejecutan una detrás de otra, y una conexión rechazada muestra el motivo que da el servidor.
+
 ## [1.1.11] - 2026-12-24
 
 Los clientes IRC y sus scripts ven la red como si estuvieran conectados a ella directamente: la bienvenida de la propia red, con el nombre y la versión reales del servidor, tal como la describe la documentación moderna de IRC (modern.ircdocs.horse).

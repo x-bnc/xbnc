@@ -1,6 +1,6 @@
 # Project
 
-*Part of the xBNC 1.1.11 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
+*Part of the xBNC 1.1.12 documentation. The same content, with search, is published as the xBNC wiki, a website of its own. These files are generated from the wiki; to change them, change the wiki.*
 
 - [What's new](#changelog)
 - [Roadmap](#roadmap)
@@ -13,30 +13,24 @@
 
 ## What's new
 
-xBNC 1.1.11, published on 24 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
+xBNC 1.1.12, published on 25 December 2026. These are the notes of this version, the same as in the release on GitHub. The full history is in [CHANGELOG.md](https://github.com/x-bnc/xbnc/blob/main/CHANGELOG.md), and every version with its download in [Releases](https://github.com/x-bnc/xbnc/releases).
 
-IRC clients and their scripts see the network as if they were connected to it directly: the network's own welcome, with the real server name and version, as the modern IRC documentation (modern.ircdocs.horse) describes it.
+A full review of 1.1.11 against the IRC and IRCv3 documentation. No security problem was found; these are the IRC details it found, each with a regression test that fails with 1.1.11.
 
 ### Fixed
 
-- **Clients got xBNC's welcome instead of the network's** (001 to 004): the server name was xBNC's address and the version was xBNC's, so scripts that read the server (`$server` in mIRC) or match the server software (for example `ircu2.*` or `snircd`) did not work. Now a client that connects gets the network's own 001 to 004, its ISUPPORT, its user count (LUSERS) and its MOTD, all with the real server name, and then a notice from `*status` with xBNC's name and version. Before the network has connected for the first time, xBNC's welcome is sent as before.
-- **Your user modes** (for example `+ix`) are sent when a client connects (RPL\_UMODEIS 221), and follow every change.
-- **Who set the topic and when** (RPL\_TOPICWHOTIME 333) is sent with the topic when a client connects.
-- **The user list keeps the channel type** (`=` public, `@` secret, `*` private) instead of always `=`.
-- **Clients with `userhost-in-names`** now get `nick!user@host` in the user list when they connect, as xBNC already announced, instead of the nick alone.
-- **After a reconnection with another nick** (because yours was taken), clients that stayed connected are told the new nick with `NICK`; they kept using the old one.
-- **TAGMSG** (typing notifications and reactions, which mIRC sends with message-tags) reaches the network with its tags, and the user's other clients see it. On networks without message-tags it is dropped quietly: before, it was sent without its tags and the server answered `421 TAGMSG Unknown command`. Clients without message-tags no longer get TAGMSG.
-- **Missed channel messages on servers that give whole seconds** (ircu, the Undernet server): a message that arrived in the same second as something you wrote in that channel was taken as already read and was not played back. Messages received in that second now keep the time they arrived.
-- **The nickname errors at login** follow the IRC documentation: `431` when no nick is given, and `432` with the rejected nick.
-- **The parameters of the network (005)** are not listed twice when xBNC answers one itself (`CHATHISTORY`, `MSGREFTYPES`, `BOUNCER_NETID`).
+- **A message to several targets** (`/msg #a,#b hello`) reached the network well, but the user's other devices, the history and the read marker showed it as one conversation called "#a,#b". Each target is now its own conversation. With encryption on, each target is sent separately with its own key.
+- **Read markers** (`draft/read-marker`, used by Goguma and gamja): each channel's marker now comes after its JOIN and before the end of the user list, as the specification requires, also when joining a channel and with `` when there is none. `MARKREAD ` and lists of targets are refused.
+- **Client-only tags** (such as `+draft/reply`, a reply to a message) now reach the network with PRIVMSG and NOTICE when it supports `message-tags`, as the specification requires. More than 4094 bytes of tags is refused with `417`, never cut.
+- **Capability replies after logging in** (`CAP LIST`, `CAP REQ`…) carry the nick instead of `*`.
+- **SASL again after logging in** answers `907` (already logged in) instead of `904`.
+- **The channel type** (secret `@`, private `*`) follows `MODE +s`/`+p` for devices that connect later.
+- **A device that connects while the network is reconnecting** no longer makes another device miss the new nick.
+- **C plugin SDK:** very long numbers (`u_atoi`, `xbnc_int`, `u_num_round`) stop at the largest value instead of overflowing, and durations over ten years are refused. Found by fuzzing the SDK helpers with sanitizers. The official plugins behave the same.
 
-All with regression tests that fail with 1.1.10.
+### Tests
 
-### Tested with real IRC clients and servers
-
-- **Clients:** irssi, WeeChat, EPIC5 (the BitchX family) and HexChat through xBNC, and exactly what mIRC sends (`testenv/clients/run.py`): login, channels with topic and users, messages both ways and no error replies. CI runs them on release branches.
-- **Servers:** a client of xBNC gets the same greeting as a direct client of the server (`tests/real_ircd.rs`). CI now also runs the real-server tests against ircu (the Undernet server, with no CAP), Hybrid and ngIRCd, besides Ergo, InspIRCd, UnrealIRCd, Solanum and miniircd.
-- **Documented** in English and Spanish: compatibility with IRC clients and what xBNC does with each IRCv3 capability (wiki, *How it works*).
+- CI runs InspIRCd with its own configuration: the Docker image limits connections from one address, which the tests make several of. The tests against real servers run one at a time, and a refused connection shows the server's reason.
 
 <a id="roadmap"></a>
 

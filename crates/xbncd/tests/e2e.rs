@@ -727,3 +727,126 @@ async fn whole_second_server_time_is_still_played_back() {
     c.send("USER alice 0 * :Alice").await;
     c.read_until("in the same second").await;
 }
+
+/// "PRIVMSG #a,#b :text" goes to the network as sent, and each target is
+/// its own conversation for the user's other devices and the history.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn several_targets_are_separate_conversations() {
+    let mut h = Harness::start().await;
+    let (mut a, _) = Client::login_caps(h.addr, "alice/fake@laptop", "server-time").await;
+    let (mut b, _) = Client::login_caps(h.addr, "alice/fake@phone", "server-time").await;
+    a.send("PRIVMSG #test,bob :to both").await;
+    h.ircd.expect("PRIVMSG #test,bob :to both").await;
+    let seen = b.read_until("PRIVMSG bob :to both").await;
+    assert!(contains(&seen, "PRIVMSG #test :to both"), "{seen:#?}");
+    assert!(!contains(&seen, "#test,bob"), "{seen:#?}");
+}
+
+/// draft/read-marker: the marker of each channel comes after its JOIN and
+/// before RPL_ENDOFNAMES, on attach and when joining ("*" if none).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn read_marker_comes_with_each_join() {
+    let h = Harness::start().await;
+    let (mut c, lines) =
+        Client::login_caps(h.addr, "alice/fake@laptop", "server-time draft/read-marker").await;
+    let pos = |ls: &[String], n: &str| ls.iter().position(|l| l.contains(n)).unwrap_or(usize::MAX);
+    let (j, m, e) = (
+        pos(&lines, " JOIN #test"),
+        pos(&lines, "MARKREAD #test *"),
+        pos(&lines, " 366 alice #test"),
+    );
+    assert!(j < m && m < e && e != usize::MAX, "{lines:#?}");
+    c.send("JOIN #fresh").await;
+    let lines = c.read_until(" 366 alice #fresh").await;
+    let (j, m) = (
+        pos(&lines, " JOIN #fresh"),
+        pos(&lines, "MARKREAD #fresh *"),
+    );
+    assert!(j < m && m != usize::MAX, "{lines:#?}");
+    c.send("MARKREAD *").await;
+    c.read_until("FAIL MARKREAD INVALID_PARAMS * :Invalid target")
+        .await;
+}
+
+/// Client-only tags (+draft/reply) go to the network with PRIVMSG; other
+/// tags of the client do not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn client_only_tags_reach_the_network() {
+    let mut h = Harness::start().await;
+    let (mut c, _) = Client::login_caps(h.addr, "alice/fake@laptop", "message-tags").await;
+    c.send("@+draft/reply=x1;label=abc PRIVMSG #test :a reply")
+        .await;
+    let got = h.ircd.expect("PRIVMSG #test :a reply").await;
+    assert_eq!(got, "@+draft/reply=x1 PRIVMSG #test :a reply");
+    // More than 4094 bytes of tags: refused with 417, nothing sent.
+    let big = format!("@+x={} PRIVMSG #test :too much", "a".repeat(4100));
+    c.send(&big).await;
+    c.read_until(" 417 alice :Input line was too long").await;
+    c.send("PRIVMSG #test :after the big one").await;
+    h.ircd.expect("PRIVMSG #test :after the big one").await;
+    assert!(!h.ircd.history.iter().any(|l| l.contains("too much")));
+}
+
+/// Capability replies after registration carry the nick.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cap_replies_after_registration_carry_the_nick() {
+    let h = Harness::start().await;
+    let (mut c, _) = Client::login(h.addr, "alice/fake@laptop").await;
+    c.send("CAP LIST").await;
+    c.read_until(" CAP alice LIST ").await;
+}
+
+/// AUTHENTICATE after a successful SASL login: 907, not 904.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sasl_twice_is_already_authenticated() {
+    use base64::Engine;
+    let h = Harness::start().await;
+    let mut c = Client::connect(h.addr).await;
+    c.send("CAP LS 302").await;
+    c.send("CAP REQ :sasl").await;
+    c.send("NICK alice").await;
+    c.send("USER alice 0 * :Alice").await;
+    c.read_until(" ACK ").await;
+    c.send("AUTHENTICATE PLAIN").await;
+    c.read_until("AUTHENTICATE +").await;
+    let tok = base64::engine::general_purpose::STANDARD
+        .encode(format!("\0alice/fake@laptop\0{PASSWORD}"));
+    c.send(&format!("AUTHENTICATE {tok}")).await;
+    c.read_until(" 903 ").await;
+    c.send("AUTHENTICATE PLAIN").await;
+    c.read_until(" 907 ").await;
+}
+
+/// MODE +s makes the channel secret for clients that attach later.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn secret_mode_changes_the_channel_type() {
+    let h = Harness::start().await;
+    let (mut c, _) = Client::login(h.addr, "alice/fake@laptop").await;
+    h.ircd.send(":bob!b@fake MODE #test +s");
+    c.read_until("MODE #test +s").await;
+    let (_d, lines) = Client::login(h.addr, "alice/fake@phone").await;
+    assert!(contains(&lines, " 353 alice @ #test :"), "{lines:#?}");
+}
+
+/// A device that attaches while the network registers with another nick
+/// does not make an older device miss the NICK.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn every_device_follows_the_nick_after_reconnecting() {
+    let mut h = Harness::start().await;
+    let (mut a, _) = Client::login(h.addr, "alice/fake@laptop").await;
+    h.ircd.taken.lock().unwrap().push("alice".into());
+    h.ircd
+        .slow_welcome
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    h.ircd.send("__CLOSE__");
+    a.read_until("Reconnecting in").await;
+    // While the server holds RPL_WELCOME back, xBNC already uses alice_.
+    h.ircd.expect("NICK alice_").await;
+    let mut b = Client::connect(h.addr).await;
+    b.send(&format!("PASS alice/fake@phone:{PASSWORD}")).await;
+    b.send("NICK alice").await;
+    b.send("USER alice 0 * :Alice").await;
+    a.read_until(":alice NICK alice_").await;
+    let lines = b.read_until(" 001 ").await;
+    assert!(!lines.is_empty());
+}

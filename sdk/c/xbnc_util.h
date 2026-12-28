@@ -118,6 +118,7 @@ static xbnc_i64 u_parse_duration(const char *s) {
         else if (c == 'w') mul = 7 * 86400000LL;
         else return -1;
         total += n * mul; n = 0; digits = 0; units = 1;
+        if (total > 3650 * 86400000LL) return -1; /* over ten years */
     }
     (void)units;
     if (digits) total += n * 60000; /* a bare number is minutes */
@@ -151,10 +152,15 @@ static void u_pad(xbnc_i64 v, char *out, int width) {
     out[o] = 0;
 }
 
+/* Whole number at the start of s; very long numbers stop at the largest
+ * value instead of overflowing. */
 static xbnc_i64 u_atoi(const char *s) {
     xbnc_i64 v = 0; int neg = 0;
     if (*s == '-') { neg = 1; s++; }
-    while (*s >= '0' && *s <= '9') v = v * 10 + (*s++ - '0');
+    while (*s >= '0' && *s <= '9') {
+        int d = *s++ - '0';
+        v = v > (XBNC_I64_MAX - d) / 10 ? XBNC_I64_MAX : v * 10 + d;
+    }
     return neg ? -v : v;
 }
 
@@ -321,7 +327,11 @@ static xbnc_i64 u_num_round(xbnc_span v, xbnc_i64 fallback) {
     int neg = 0, any = 0;
     if (v.p[i] == '-') { neg = 1; i++; }
     xbnc_i64 whole = 0;
-    while (i < v.n && v.p[i] >= '0' && v.p[i] <= '9') { whole = whole * 10 + (v.p[i] - '0'); i++; any = 1; }
+    while (i < v.n && v.p[i] >= '0' && v.p[i] <= '9') {
+        int d = v.p[i] - '0';
+        whole = whole > (XBNC_I64_MAX - d) / 10 ? XBNC_I64_MAX - 1 : whole * 10 + d;
+        i++; any = 1;
+    }
     if (i < v.n && v.p[i] == '.' && i + 1 < v.n && v.p[i + 1] >= '5' && v.p[i + 1] <= '9') whole++;
     if (!any) return fallback;
     return neg ? -whole : whole;
