@@ -2,7 +2,7 @@
 
 Traducción al español de [CHANGELOG.md](CHANGELOG.md). Las versiones anteriores a la 1.0.0 fueron de desarrollo y no se publicaron; su historial está en `CHANGELOG.md` (en inglés).
 
-## [1.1.12] - 2026-12-25
+## [1.1.12] - 2026-12-28
 
 Una revisión completa de la 1.1.11 frente a la documentación de IRC e IRCv3. No se encontró ningún problema de seguridad; estos son los detalles de IRC que encontró, cada uno con una prueba de regresión que falla con la 1.1.11.
 
